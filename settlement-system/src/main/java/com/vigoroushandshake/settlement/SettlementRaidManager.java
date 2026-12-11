@@ -270,6 +270,7 @@ public final class SettlementRaidManager {
         if (now - raid.lastBallistaTick >= 30L) {
             raid.lastBallistaTick = now;
             for (BlockPos pos : settlement.positions("ballista")) {
+                if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(SettlementBlocks.BALLISTA.get())) continue;
                 Mob target = nearest(mobs, pos, 18.0D);
                 if (target != null) {
                     target.hurt(level.damageSources().magic(), 4.0F);
@@ -281,6 +282,7 @@ public final class SettlementRaidManager {
         if (now - raid.lastTrapTick >= 60L) {
             raid.lastTrapTick = now;
             for (BlockPos pos : settlement.positions("trap")) {
+                if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(SettlementBlocks.TRAP.get())) continue;
                 Mob target = nearest(mobs, pos, 3.5D);
                 if (target != null) {
                     target.hurt(level.damageSources().magic(), 6.0F);
