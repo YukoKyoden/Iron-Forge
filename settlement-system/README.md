@@ -1,4 +1,4 @@
-# The Vigorous Handshake — Settlement System 1.1 development build
+# The Vigorous Handshake — Settlement System 0.2.0 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements, territory protection, gradual wall construction, defensive structures and promotion raids. Install on both client and dedicated server.
 
@@ -24,6 +24,7 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 - Costs are committed once and remain invested after a failed raid. Repair the Town Center with `/settlement core repair` (8 iron ingots + 3 XP levels restores up to 50 integrity) and retry.
 - If a settlement has enclosing walls, place a Gatehouse Marker in the entrance. The marker is non-colliding, and the Wall Planner leaves a three-block-high opening around it. With no walls, raiders approach by natural paths. The system does not teleport mobs through walls or destroy ordinary player-built blocks.
 - Promotion raids are manual and start when the owner runs `/settlement upgrade`. Bad Omen and random scheduled PvE raids are not enabled in this build.
+- Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
 ## Wall Planner
 1. Craft a Builder's Wand.
