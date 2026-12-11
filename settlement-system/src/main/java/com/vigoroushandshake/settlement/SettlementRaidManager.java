@@ -17,7 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.level.Heightmap;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
@@ -326,7 +326,8 @@ public final class SettlementRaidManager {
     private static final class Raid {
         final UUID id, settlement, owner;
         final ResourceLocation dimension;
-        final long startedAt, nextActionAt;
+        final long startedAt;
+        long nextActionAt;
         int wave;
         final int totalWaves, targetTier;
         final boolean promotion;
