@@ -20,7 +20,7 @@ public final class SettlementProtection {
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) return;
         if (player.getItemInHand(event.getHand()).is(SettlementBlocks.BUILDERS_WAND.get())) {
-            SettlementConstructionData.select(player, event.getPos(), player.isShiftKeyDown());
+            SettlementConstructionData.select(player, event.getPos().above(), player.isShiftKeyDown());
             event.setCanceled(true);
             return;
         }
