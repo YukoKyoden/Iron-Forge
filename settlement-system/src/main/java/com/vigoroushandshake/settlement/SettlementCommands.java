@@ -348,7 +348,13 @@ public final class SettlementCommands {
             return 0;
         }
         var level = source.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, s.dimension));
-        if (level != null && level.getBlockState(s.center).is(SettlementBlocks.CORE.get())) level.removeBlock(s.center, false);
+        SettlementConstructionData.get(source.getServer()).cancel(s);
+        if (level != null) {
+            for (String type : List.of("defense", "industry", "living", "watchtower", "gatehouse", "ballista", "trap")) {
+                for (BlockPos marker : s.positions(type)) level.removeBlock(marker, false);
+            }
+            if (level.getBlockState(s.center).is(SettlementBlocks.CORE.get())) level.removeBlock(s.center, false);
+        }
         data.remove(s.id);
         p.sendSystemMessage(Component.literal("Settlement " + s.name + " disbanded."));
         return 1;
