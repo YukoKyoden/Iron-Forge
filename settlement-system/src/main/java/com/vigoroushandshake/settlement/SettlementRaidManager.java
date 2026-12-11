@@ -54,6 +54,9 @@ public final class SettlementRaidManager {
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = player.serverLevel();
         level.playSound(null, settlement.center, SoundEvents.RAID_HORN, SoundSource.HOSTILE, 1.0F, 1.0F);
+        if (settlement.positions("gatehouse").isEmpty()) {
+            notifySettlement(server, settlement, "Raiders will seek natural paths to the Town Center. If your walls fully enclose it, register a Gatehouse Marker in a clear entrance.");
+        }
         save(server);
         return true;
     }
@@ -102,8 +105,10 @@ public final class SettlementRaidManager {
                     if (mob.distanceToSqr(settlement.center.getX() + 0.5D, settlement.center.getY() + 0.5D,
                             settlement.center.getZ() + 0.5D) <= 16.0D) coreThreat = true;
                     if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
-                        mob.getNavigation().moveTo(settlement.center.getX() + 0.5D,
-                            settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D, 1.0D);
+                        BlockPos gate = nearestGatehouse(settlement, mob.blockPosition());
+                        BlockPos goal = gate != null && mob.blockPosition().distSqr(gate) > 9.0D ? gate : settlement.center;
+                        mob.getNavigation().moveTo(goal.getX() + 0.5D,
+                            goal.getY() + 0.5D, goal.getZ() + 0.5D, 1.0D);
                     }
                 }
                 if (coreThreat && now - raid.lastCoreHit >= 40L) {
@@ -143,7 +148,7 @@ public final class SettlementRaidManager {
             EntityType<? extends Mob> type = mobFor(raid, i);
             Mob mob = type.create(level);
             if (mob == null) continue;
-            BlockPos spawn = findSpawn(level, settlement, i, count);
+            BlockPos spawn = findSpawn(level, SettlementData.get(server), settlement, i, count);
             if (spawn == null) continue;
             mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                 level.random.nextFloat() * 360.0F, 0.0F);
@@ -173,7 +178,7 @@ public final class SettlementRaidManager {
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
     }
 
-    private static BlockPos findSpawn(ServerLevel level, SettlementData.Settlement settlement, int index, int count) {
+    private static BlockPos findSpawn(ServerLevel level, SettlementData data, SettlementData.Settlement settlement, int index, int count) {
         int radius = settlement.tier().radius + 18;
         for (int attempt = 0; attempt < 16; attempt++) {
             double angle = (Math.PI * 2.0D * (index + attempt * 0.25D) / Math.max(1, count));
@@ -185,9 +190,20 @@ public final class SettlementRaidManager {
             if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
             if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())) continue;
             if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(), x, z, settlement.tier().radius + 3)) continue;
+            if (data.findAt(level.dimension().location(), pos) != null) continue;
             return pos;
         }
         return null;
+    }
+
+    private static BlockPos nearestGatehouse(SettlementData.Settlement settlement, BlockPos from) {
+        BlockPos nearest = null;
+        double best = Double.MAX_VALUE;
+        for (BlockPos gate : settlement.positions("gatehouse")) {
+            double distance = from.distSqr(gate);
+            if (distance < best) { best = distance; nearest = gate; }
+        }
+        return nearest;
     }
 
     private static List<Mob> activeMobs(ServerLevel level, SettlementData.Settlement settlement, Raid raid) {
