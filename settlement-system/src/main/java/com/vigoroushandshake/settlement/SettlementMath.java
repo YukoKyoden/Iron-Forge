@@ -1,5 +1,9 @@
 package com.vigoroushandshake.settlement;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+
 public final class SettlementMath {
     private SettlementMath() {}
 
@@ -24,5 +28,44 @@ public final class SettlementMath {
 
     public static int nextTierIndex(SettlementTier current) {
         return Math.min(SettlementTier.values().length - 1, current.ordinal() + 1);
+    }
+
+    public static boolean watchtowersSpaced(List<BlockPos> positions, int required, int minDistance) {
+        if (positions.size() < required) return false;
+        int minSq = minDistance * minDistance;
+        for (int i = 0; i < required; i++) {
+            for (int j = i + 1; j < required; j++) {
+                if (positions.get(i).distSqr(positions.get(j)) < minSq) return false;
+            }
+        }
+        return true;
+    }
+
+    public static List<BlockPos> wallLine(BlockPos start, BlockPos end, int height) {
+        List<BlockPos> result = new ArrayList<>();
+        int dx = end.getX() - start.getX();
+        int dz = end.getZ() - start.getZ();
+        int steps = Math.max(Math.abs(dx), Math.abs(dz));
+        for (int i = 0; i <= steps; i++) {
+            double t = steps == 0 ? 0.0D : i / (double)steps;
+            int x = (int)Math.round(start.getX() + dx * t);
+            int z = (int)Math.round(start.getZ() + dz * t);
+            int y = Math.min(start.getY(), end.getY());
+            BlockPos base = new BlockPos(x, y, z);
+            for (int h = 0; h < height; h++) {
+                BlockPos pos = base.above(h);
+                if (result.isEmpty() || !result.get(result.size() - 1).equals(pos)) result.add(pos);
+            }
+        }
+        return result;
+    }
+
+    public static int promotionCostLevels(SettlementTier target) {
+        return switch (target) {
+            case SETTLEMENT -> 15;
+            case TOWN -> 30;
+            case KINGDOM -> 50;
+            default -> 0;
+        };
     }
 }
