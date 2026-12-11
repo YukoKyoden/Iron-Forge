@@ -343,7 +343,7 @@ public final class SettlementCommands {
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = data.ownedBy(p.getUUID());
         if (s == null) { p.sendSystemMessage(Component.literal("You do not own a settlement.")); return 0; }
-        if (SettlementRaidManager.isActive(s)) {
+        if (SettlementRaidManager.isActive(source.getServer(), s)) {
             p.sendSystemMessage(Component.literal("You cannot disband a settlement during an active promotion raid."));
             return 0;
         }
