@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.pathfinder.Path;
@@ -28,6 +29,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.neoforged.neoforge.event.EventHooks;
 public final class SettlementRaidManager {
     private static final String DATA_NAME = "vigorous_handshake_pve_raids";
     private static final Map<UUID, Raid> RAIDS = new LinkedHashMap<>();
@@ -171,6 +173,9 @@ public final class SettlementRaidManager {
                 if (followRange != null) followRange.setBaseValue(128.0D);
                 mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                     level.random.nextFloat() * 360.0F, 0.0F);
+                EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(spawn), MobSpawnType.EVENT, null);
+                followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
+                if (followRange != null) followRange.setBaseValue(128.0D);
                 BlockPos gate = nearestGatehouse(settlement, spawn);
                 BlockPos goal = gate == null ? settlement.center.above() : gate;
                 Path path = mob.getNavigation().createPath(goal, 0);
@@ -187,7 +192,10 @@ public final class SettlementRaidManager {
                 mob.setPersistenceRequired();
                 mob.setCustomName(Component.literal(raid.wave == raid.totalWaves ? "Raid Champion" : "Settlement Raider"));
                 mob.setCustomNameVisible(raid.wave == raid.totalWaves);
-                level.addFreshEntity(mob);
+                if (!level.addFreshEntity(mob)) {
+                    mob.discard();
+                    continue;
+                }
                 mob.getNavigation().moveTo(path, 1.0D + raid.targetTier * 0.1D);
                 spawned++;
                 break;
