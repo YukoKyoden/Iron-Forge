@@ -80,8 +80,9 @@ public final class SettlementRaidManager {
             if (level == null) continue;
             syncBossBar(server, settlement, raid);
             if (!hasNearbyMember(server, settlement)) continue;
+            raid.activeTicks += 20L;
 
-            if (now - raid.startedAt > 12000L) {
+            if (raid.activeTicks > 12000L) {
                 fail(server, data, settlement, raid, "The raid timed out. Repair the Town Center and try again.");
                 iterator.remove(); save(server); continue;
             }
@@ -388,6 +389,7 @@ public final class SettlementRaidManager {
                 t.putInt("targetTier", r.targetTier); t.putBoolean("promotion", r.promotion);
                 t.putLong("lastWaveSpawned", r.lastWaveSpawned); t.putLong("lastCoreHit", r.lastCoreHit);
                 t.putLong("lastBallistaTick", r.lastBallistaTick); t.putLong("lastTrapTick", r.lastTrapTick);
+                t.putLong("activeTicks", r.activeTicks);
                 list.add(t);
             }
             tag.put("raids", list);
@@ -403,6 +405,7 @@ public final class SettlementRaidManager {
                     t.getInt("wave"),t.getInt("totalWaves"),t.getInt("targetTier"),t.getBoolean("promotion"),
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
+                r.activeTicks=t.getLong("activeTicks");
                 store.saved.put(r.id,r);
                 RAIDS.put(r.id,r);
             }
@@ -418,7 +421,7 @@ public final class SettlementRaidManager {
         int wave;
         final int totalWaves, targetTier;
         final boolean promotion;
-        long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick;
+        long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick, activeTicks;
         Raid(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, long startedAt,
              long nextActionAt, int wave, int totalWaves, int targetTier, boolean promotion,
              long lastWaveSpawned, long lastCoreHit) {
