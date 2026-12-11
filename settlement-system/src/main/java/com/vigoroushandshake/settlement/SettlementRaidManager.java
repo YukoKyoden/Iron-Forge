@@ -106,7 +106,7 @@ public final class SettlementRaidManager {
                             settlement.center.getZ() + 0.5D) <= 16.0D) coreThreat = true;
                     if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
                         BlockPos gate = nearestGatehouse(settlement, mob.blockPosition());
-                        BlockPos goal = gate != null && mob.blockPosition().distSqr(gate) > 9.0D ? gate : settlement.center;
+                        BlockPos goal = gate != null && mob.blockPosition().distSqr(gate) > 9.0D ? gate : settlement.center.above();
                         mob.getNavigation().moveTo(goal.getX() + 0.5D,
                             goal.getY() + 0.5D, goal.getZ() + 0.5D, 1.0D);
                     }
@@ -157,11 +157,11 @@ public final class SettlementRaidManager {
                 mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                     level.random.nextFloat() * 360.0F, 0.0F);
                 BlockPos gate = nearestGatehouse(settlement, spawn);
-                BlockPos goal = gate == null ? settlement.center : gate;
+                BlockPos goal = gate == null ? settlement.center.above() : gate;
                 Path path = mob.getNavigation().createPath(goal, 0);
                 if (path == null || !path.canReach()) {
                     if (gate != null) {
-                        path = mob.getNavigation().createPath(settlement.center, 0);
+                        path = mob.getNavigation().createPath(settlement.center.above(), 0);
                     }
                 }
                 if (path == null || !path.canReach()) {
