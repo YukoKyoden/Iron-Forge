@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="settlement_system"
-version="0.1.0"
+version="0.2.0"
 displayName="The Vigorous Handshake: Settlement System"
-description='''Server-authoritative settlements, territory, buildings, progression and opt-in raids.'''
+description='''Server-authoritative settlements, territory protection, gradual construction, defensive structures and promotion raids.'''
 [[dependencies.settlement_system]]
 modId="neoforge"
 type="required"
