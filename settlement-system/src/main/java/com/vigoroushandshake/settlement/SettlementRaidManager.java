@@ -53,7 +53,7 @@ public final class SettlementRaidManager {
         notifySettlement(server, settlement, "A promotion raid is approaching! " + waves
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = player.serverLevel();
-        level.playSound(null, settlement.center, SoundEvents.RAID_HORN, SoundSource.HOSTILE, 1.0F, 1.0F);
+        level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
         if (settlement.positions("gatehouse").isEmpty()) {
             notifySettlement(server, settlement, "Raiders will seek natural paths to the Town Center. If your walls fully enclose it, register a Gatehouse Marker in a clear entrance.");
         }
