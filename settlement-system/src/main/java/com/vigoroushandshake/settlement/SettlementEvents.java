@@ -33,17 +33,30 @@ public final class SettlementEvents {
             return;
         }
 
+        SettlementData.Settlement settlement = data.findAt(level.dimension().location(), pos);
+        if (settlement != null && !settlement.isMember(player.getUUID()) && !player.hasPermissions(2)) {
+            rejectPlacement(event, player, "This territory is protected by " + settlement.name + ".");
+            return;
+        }
+
         String type = state.is(SettlementBlocks.DEFENSE.get()) ? "defense"
             : state.is(SettlementBlocks.INDUSTRY.get()) ? "industry"
-            : state.is(SettlementBlocks.LIVING.get()) ? "living" : null;
+            : state.is(SettlementBlocks.LIVING.get()) ? "living"
+            : state.is(SettlementBlocks.WATCHTOWER.get()) ? "watchtower"
+            : state.is(SettlementBlocks.GATEHOUSE.get()) ? "gatehouse"
+            : state.is(SettlementBlocks.BALLISTA.get()) ? "ballista"
+            : state.is(SettlementBlocks.TRAP.get()) ? "trap" : null;
         if (type == null) return;
-        SettlementData.Settlement settlement = data.findAt(level.dimension().location(), pos);
         if (settlement == null || !data.canManage(settlement, player.getUUID())) {
             rejectPlacement(event, player, "Building markers must be placed inside a settlement you manage.");
             return;
         }
+        if (type.equals("watchtower") && !data.canPlaceWatchtower(settlement, pos)) {
+            rejectPlacement(event, player, "Watchtowers must be at least 16 blocks apart.");
+            return;
+        }
         if (!data.addBuilding(settlement, pos, type)) {
-            rejectPlacement(event, player, "This settlement has no free building slots.");
+            rejectPlacement(event, player, "This settlement has reached its building or defense capacity.");
             return;
         }
         player.sendSystemMessage(Component.literal("Registered " + type + " building (" + settlement.buildingCount() + "/" + settlement.tier().buildingLimit + ")."));
@@ -57,13 +70,29 @@ public final class SettlementEvents {
     public static void onBreak(BlockEvent.BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player)) return;
         BlockState state = event.getState();
+        SettlementData data = SettlementData.get(((ServerLevel) player.level()).getServer());
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), event.getPos());
         if (state.is(SettlementBlocks.CORE.get())) {
             event.setCanceled(true);
             player.sendSystemMessage(Component.literal("Use /settlement disband to remove your settlement core."));
             return;
         }
-        if (state.is(SettlementBlocks.DEFENSE.get()) || state.is(SettlementBlocks.INDUSTRY.get()) || state.is(SettlementBlocks.LIVING.get())) {
-            SettlementData.get(((ServerLevel) player.level()).getServer()).removeBuilding(player.level().dimension().location(), event.getPos());
+        if (settlement != null && !settlement.isMember(player.getUUID()) && !player.hasPermissions(2)) {
+            event.setCanceled(true);
+            player.sendSystemMessage(Component.literal("This territory is protected by " + settlement.name + "."));
+            return;
+        }
+        boolean marker = state.is(SettlementBlocks.DEFENSE.get()) || state.is(SettlementBlocks.INDUSTRY.get())
+            || state.is(SettlementBlocks.LIVING.get()) || state.is(SettlementBlocks.WATCHTOWER.get())
+            || state.is(SettlementBlocks.GATEHOUSE.get()) || state.is(SettlementBlocks.BALLISTA.get())
+            || state.is(SettlementBlocks.TRAP.get());
+        if (marker) {
+            if (settlement != null && !data.canManage(settlement, player.getUUID()) && !player.hasPermissions(2)) {
+                event.setCanceled(true);
+                player.sendSystemMessage(Component.literal("Only the owner or a steward can remove registered settlement structures."));
+                return;
+            }
+            data.removeBuilding(player.level().dimension().location(), event.getPos());
         }
     }
 
@@ -83,5 +112,7 @@ public final class SettlementEvents {
         if (++serverTickCounter % 20 != 0) return;
         MinecraftServer server = event.getServer();
         SettlementData.get(server).updateRaids(server);
+        SettlementConstructionData.get(server).tick(server);
+        SettlementRaidManager.tick(server);
     }
 }
