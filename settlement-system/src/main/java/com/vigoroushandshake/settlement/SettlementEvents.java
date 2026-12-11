@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -25,7 +24,7 @@ public final class SettlementEvents {
 
         if (state.is(SettlementBlocks.CORE.get())) {
             if (data.ownedBy(player.getUUID()) != null || data.overlaps(level.dimension().location(), pos, SettlementTier.OUTPOST)) {
-                rejectPlacement(level, player, pos, state, "You already own a settlement or this territory overlaps another.");
+                rejectPlacement(event, player, "You already own a settlement or this territory overlaps another.");
                 return;
             }
             String name = player.getGameProfile().getName() + "'s Outpost";
@@ -40,19 +39,18 @@ public final class SettlementEvents {
         if (type == null) return;
         SettlementData.Settlement settlement = data.findAt(level.dimension().location(), pos);
         if (settlement == null || !data.canManage(settlement, player.getUUID())) {
-            rejectPlacement(level, player, pos, state, "Building markers must be placed inside a settlement you manage.");
+            rejectPlacement(event, player, "Building markers must be placed inside a settlement you manage.");
             return;
         }
         if (!data.addBuilding(settlement, pos, type)) {
-            rejectPlacement(level, player, pos, state, "This settlement has no free building slots.");
+            rejectPlacement(event, player, "This settlement has no free building slots.");
             return;
         }
         player.sendSystemMessage(Component.literal("Registered " + type + " building (" + settlement.buildingCount() + "/" + settlement.tier().buildingLimit + ")."));
     }
 
-    private static void rejectPlacement(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state, String message) {
-        level.removeBlock(pos, false);
-        player.getInventory().add(new ItemStack(state.getBlock().asItem()));
+    private static void rejectPlacement(BlockEvent.EntityPlaceEvent event, ServerPlayer player, String message) {
+        event.setCanceled(true);
         player.sendSystemMessage(Component.literal(message));
     }
 
