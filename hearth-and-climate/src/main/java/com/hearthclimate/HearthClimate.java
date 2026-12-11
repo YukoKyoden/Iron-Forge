@@ -58,6 +58,9 @@ public final class HearthClimate {
             return;
         }
 
+        int drinkCooldown = data.getInt("DrinkCooldown");
+        if (drinkCooldown > 0) data.putInt("DrinkCooldown", drinkCooldown - 1);
+
         int temperature = data.getInt("Temperature");
         if (Settings.on("temperatureEnabled") && player.tickCount % Settings.num("temperatureStepTicks", 40, 5, 200) == 0) {
             int target = targetTemperature(player);
@@ -142,7 +145,7 @@ public final class HearthClimate {
 
         if (ClimateMath.isHot(temperature)) {
             hotTicks += Settings.num("temperatureStepTicks", 40, 5, 200);
-            player.getFoodData().addExhaustion(0.0005F);
+            player.getFoodData().addExhaustion(0.02F);
             if (ClimateMath.isSevereHeat(temperature) && hotTicks >= 600 && player.tickCount % 200 == 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, true, false, false));
                 player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 60, 0, true, false, false));
