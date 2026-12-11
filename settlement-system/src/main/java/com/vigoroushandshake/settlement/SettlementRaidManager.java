@@ -17,6 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -70,10 +73,11 @@ public final class SettlementRaidManager {
         while (iterator.hasNext()) {
             Raid raid = iterator.next();
             SettlementData.Settlement settlement = data.get(raid.settlement);
-            if (settlement == null) { iterator.remove(); save(server); continue; }
+            if (settlement == null) { removeBossBar(raid); iterator.remove(); save(server); continue; }
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
             if (level == null) continue;
             syncBossBar(server, settlement, raid);
+            if (!hasNearbyMember(server, settlement)) continue;
 
             if (now - raid.startedAt > 12000L) {
                 fail(server, data, settlement, raid, "The raid timed out. Repair the Town Center and try again.");
@@ -124,7 +128,7 @@ public final class SettlementRaidManager {
                     }
                     raid.wave++;
                     if (spawnWave(server, level, settlement, raid) == 0) {
-                        fail(server, data, settlement, raid, "No safe raid spawn locations were available for the next wave.");
+                        fail(server, data, settlement, raid, "No reachable approach was available for the next wave. Check your Gatehouse opening and keep the settlement area loaded.");
                         iterator.remove(); save(server); continue;
                     }
                     raid.lastWaveSpawned = now;
@@ -140,22 +144,39 @@ public final class SettlementRaidManager {
                                   SettlementData.Settlement settlement, Raid raid) {
         int count = 2 + raid.wave + raid.targetTier * 2;
         int spawned = 0;
+        SettlementData data = SettlementData.get(server);
         for (int i = 0; i < count; i++) {
             EntityType<? extends Mob> type = mobFor(raid, i);
-            Mob mob = type.create(level);
-            if (mob == null) continue;
-            BlockPos spawn = findSpawn(level, SettlementData.get(server), settlement, i, count);
-            if (spawn == null) continue;
-            mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
-                level.random.nextFloat() * 360.0F, 0.0F);
-            mob.addTag(raid.tag());
-            mob.setPersistenceRequired();
-            mob.setCustomName(Component.literal(raid.wave == raid.totalWaves ? "Raid Champion" : "Settlement Raider"));
-            mob.setCustomNameVisible(raid.wave == raid.totalWaves);
-            level.addFreshEntity(mob);
-            mob.getNavigation().moveTo(settlement.center.getX() + 0.5D,
-                settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D, 1.0D + raid.targetTier * 0.1D);
-            spawned++;
+            for (int attempt = 0; attempt < 6; attempt++) {
+                BlockPos spawn = findSpawn(level, data, settlement, i + attempt * count, count * 6);
+                if (spawn == null) continue;
+                Mob mob = type.create(level);
+                if (mob == null) break;
+                AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
+                if (followRange != null) followRange.setBaseValue(128.0D);
+                BlockPos gate = nearestGatehouse(settlement, spawn);
+                BlockPos goal = gate == null ? settlement.center : gate;
+                Path path = mob.getNavigation().createPath(goal, 0);
+                if (path == null || !path.canReach()) {
+                    if (gate != null) {
+                        path = mob.getNavigation().createPath(settlement.center, 0);
+                    }
+                }
+                if (path == null || !path.canReach()) {
+                    mob.discard();
+                    continue;
+                }
+                mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+                    level.random.nextFloat() * 360.0F, 0.0F);
+                mob.addTag(raid.tag());
+                mob.setPersistenceRequired();
+                mob.setCustomName(Component.literal(raid.wave == raid.totalWaves ? "Raid Champion" : "Settlement Raider"));
+                mob.setCustomNameVisible(raid.wave == raid.totalWaves);
+                level.addFreshEntity(mob);
+                mob.getNavigation().moveTo(path, 1.0D + raid.targetTier * 0.1D);
+                spawned++;
+                break;
+            }
         }
         return spawned;
     }
@@ -190,6 +211,18 @@ public final class SettlementRaidManager {
             return pos;
         }
         return null;
+    }
+
+    private static boolean hasNearbyMember(MinecraftServer server, SettlementData.Settlement settlement) {
+        double range = settlement.tier().radius + 96.0D;
+        double rangeSquared = range * range;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (settlement.isMember(player.getUUID())
+                && player.level().dimension().location().equals(settlement.dimension)
+                && player.distanceToSqr(settlement.center.getX() + 0.5D,
+                    settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D) <= rangeSquared) return true;
+        }
+        return false;
     }
 
     private static BlockPos nearestGatehouse(SettlementData.Settlement settlement, BlockPos from) {
