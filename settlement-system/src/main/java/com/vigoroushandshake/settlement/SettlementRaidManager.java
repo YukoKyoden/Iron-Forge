@@ -83,7 +83,10 @@ public final class SettlementRaidManager {
 
             if (raid.wave == 0 && now >= raid.nextActionAt) {
                 raid.wave = 1;
-                spawnWave(server, level, settlement, raid);
+                if (spawnWave(server, level, settlement, raid) == 0) {
+                    fail(server, data, settlement, raid, "No safe raid spawn locations were available. Clear the area around the settlement and retry.");
+                    iterator.remove(); save(server); continue;
+                }
                 raid.lastWaveSpawned = now;
                 raid.nextActionAt = now + 1200L;
                 notifySettlement(server, settlement, "Wave 1/" + raid.totalWaves + " has arrived!");
@@ -119,7 +122,10 @@ public final class SettlementRaidManager {
                         iterator.remove(); save(server); continue;
                     }
                     raid.wave++;
-                    spawnWave(server, level, settlement, raid);
+                    if (spawnWave(server, level, settlement, raid) == 0) {
+                        fail(server, data, settlement, raid, "No safe raid spawn locations were available for the next wave.");
+                        iterator.remove(); save(server); continue;
+                    }
                     raid.lastWaveSpawned = now;
                     raid.nextActionAt = now + 1200L;
                     notifySettlement(server, settlement, "Wave " + raid.wave + "/" + raid.totalWaves + " is approaching!");
@@ -129,7 +135,7 @@ public final class SettlementRaidManager {
         }
     }
 
-    private static void spawnWave(MinecraftServer server, ServerLevel level,
+    private static int spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
         int count = 2 + raid.wave + raid.targetTier * 2;
         int spawned = 0;
@@ -150,9 +156,7 @@ public final class SettlementRaidManager {
                 settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D, 1.0D + raid.targetTier * 0.1D);
             spawned++;
         }
-        if (spawned == 0) {
-            notifySettlement(server, settlement, "Raid paused: no safe, loaded spawn locations were available. Keep the area around the settlement loaded and retry.");
-        }
+        return spawned;
     }
 
     @SuppressWarnings("unchecked")
