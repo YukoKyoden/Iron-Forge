@@ -343,6 +343,10 @@ public final class SettlementCommands {
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = data.ownedBy(p.getUUID());
         if (s == null) { p.sendSystemMessage(Component.literal("You do not own a settlement.")); return 0; }
+        if (SettlementRaidManager.isActive(s)) {
+            p.sendSystemMessage(Component.literal("You cannot disband a settlement during an active promotion raid."));
+            return 0;
+        }
         var level = source.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, s.dimension));
         if (level != null && level.getBlockState(s.center).is(SettlementBlocks.CORE.get())) level.removeBlock(s.center, false);
         data.remove(s.id);
