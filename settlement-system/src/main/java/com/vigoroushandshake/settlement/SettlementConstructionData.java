@@ -104,7 +104,7 @@ public final class SettlementConstructionData extends SavedData {
                 continue;
             }
             BlockState existing = level.getBlockState(pos);
-            if (existing.is(material.defaultBlockState())) continue;
+            if (existing.is(material)) continue;
             if (!existing.canBeReplaced()) return false;
             toBuild.add(pos);
         }
