@@ -38,7 +38,7 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 - The selected offhand block's default state is used. Materials are counted and consumed from inventory before construction starts.
 - Construction places one block every four server ticks (about five blocks per second), only in already-loaded chunks. It never force-loads chunks.
 - Construction resumes automatically when chunks are loaded. A non-replaceable obstruction pauses the project; clear it and run `/settlement wall resume`.
-- One active construction project per settlement. Cancelling does not refund unplaced materials in this build.
+- One active construction project per settlement, with a server-wide cap of eight concurrent projects. Each active project progresses independently. Cancelling does not refund unplaced materials in this build.
 - Preview uses particles at the planned positions. The planner preserves a three-block-tall opening at registered Gatehouse Markers.
 
 ## Defensive structures
