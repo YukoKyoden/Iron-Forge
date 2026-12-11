@@ -92,7 +92,7 @@ public final class SettlementConstructionData extends SavedData {
     public boolean start(ServerPlayer player, SettlementData.Settlement settlement, List<BlockPos> positions,
                          Block material, String style) {
         if (settlement == null || positions.isEmpty() || material == Blocks.AIR) return false;
-        if (projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))) return false;
+        if (projects.size() >= 8 || projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))) return false;
         if (positions.size() > MAX_LENGTH * MAX_HEIGHT) return false;
         ServerLevel level = player.serverLevel();
         List<BlockPos> toBuild = new ArrayList<>();
@@ -193,7 +193,6 @@ public final class SettlementConstructionData extends SavedData {
                 notifyOwner(server, project.owner, "Wall construction completed for " + settlement.name + ".");
             }
             setDirty();
-            break;
         }
     }
 
