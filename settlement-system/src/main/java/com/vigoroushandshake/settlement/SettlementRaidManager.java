@@ -203,7 +203,7 @@ public final class SettlementRaidManager {
         for (int search = 0; search < 16; search++) {
             double angle = (Math.PI * 2.0D * index / Math.max(1, count)) + attempt * (Math.PI / 8.0D) + search * (Math.PI / 32.0D);
             int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * (radius + search % 3 * 4));
-            int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * (radius + attempt % 3 * 4));
+            int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * (radius + search % 3 * 4));
             if (!level.hasChunkAt(new BlockPos(x, level.getMinBuildHeight(), z))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos pos = new BlockPos(x, y, z);
