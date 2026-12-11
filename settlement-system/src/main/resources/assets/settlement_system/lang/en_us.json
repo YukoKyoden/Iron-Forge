@@ -1,0 +1,7 @@
+{
+  "block.settlement_system.settlement_core": "Settlement Core",
+  "block.settlement_system.defense_marker": "Defense Registry",
+  "block.settlement_system.industry_marker": "Industry Registry",
+  "block.settlement_system.living_marker": "Living Registry",
+  "itemGroup.settlement_system.settlements": "Settlements"
+}
