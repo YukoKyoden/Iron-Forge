@@ -47,7 +47,7 @@ public final class SettlementCommands {
         if (s != null) return s;
         return data.ownedBy(player.getUUID());
     }
-    private static int info(CommandSourceStack source) throws Exception {
+    private static int info(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = standingIn(p, data);
@@ -61,7 +61,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int list(CommandSourceStack source) throws Exception {
+    private static int list(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         int found = 0;
@@ -75,7 +75,7 @@ public final class SettlementCommands {
         return found;
     }
 
-    private static int rename(CommandSourceStack source, String name) throws Exception {
+    private static int rename(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
@@ -87,7 +87,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int invite(CommandSourceStack source, ServerPlayer target) throws Exception {
+    private static int invite(CommandSourceStack source, ServerPlayer target) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
@@ -98,7 +98,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int leave(CommandSourceStack source) throws Exception {
+    private static int leave(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = standingIn(p, data);
@@ -109,7 +109,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int setHome(CommandSourceStack source) throws Exception {
+    private static int setHome(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = standingIn(p, data);
@@ -118,7 +118,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int homeInfo(CommandSourceStack source) throws Exception {
+    private static int homeInfo(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData.Settlement s = SettlementData.get(source.getServer()).homeOf(p.getUUID());
         p.sendSystemMessage(Component.literal(s == null ? "You have no Home Settlement. Stand inside a member settlement and run /settlement home set."
@@ -126,7 +126,7 @@ public final class SettlementCommands {
         return s == null ? 0 : 1;
     }
 
-    private static int upgrade(CommandSourceStack source) throws Exception {
+    private static int upgrade(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
@@ -148,7 +148,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int togglePlayerRaids(CommandSourceStack source, boolean enabled) throws Exception {
+    private static int togglePlayerRaids(CommandSourceStack source, boolean enabled) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
@@ -158,7 +158,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int toggleScheduledRaids(CommandSourceStack source, boolean enabled) throws Exception {
+    private static int toggleScheduledRaids(CommandSourceStack source, boolean enabled) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
@@ -168,7 +168,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int raid(CommandSourceStack source, String targetName) throws Exception {
+    private static int raid(CommandSourceStack source, String targetName) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement attacker = managedOrCurrent(p, data);
@@ -176,7 +176,7 @@ public final class SettlementCommands {
         if (attacker == null || !data.canManage(attacker, p.getUUID())) { p.sendSystemMessage(Component.literal("You must manage a settlement to start a raid.")); return 0; }
         if (defender == null) { p.sendSystemMessage(Component.literal("No settlement named " + targetName + " was found.")); return 0; }
         if (!attacker.dimension.equals(defender.dimension)) { p.sendSystemMessage(Component.literal("Raids must be between settlements in the same dimension.")); return 0; }
-        if (!data.startRaid(attacker, defender, false, p.serverLevel().getGameTime())) {
+        if (!data.startRaid(attacker, defender, false, source.getServer().overworld().getGameTime())) {
             p.sendSystemMessage(Component.literal("A raid is already active, or one of the settlements has player raids disabled."));
             return 0;
         }
@@ -184,7 +184,7 @@ public final class SettlementCommands {
         return 1;
     }
 
-    private static int disband(CommandSourceStack source) throws Exception {
+    private static int disband(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = data.ownedBy(p.getUUID());
