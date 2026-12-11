@@ -283,8 +283,17 @@ public final class SettlementRaidManager {
                             SettlementData.Settlement settlement, Raid raid) {
         removeBossBar(raid);
         if (raid.promotion && data.upgrade(settlement)) {
+            data.recordPromotionWin(settlement);
             data.clearPromotionPaid(settlement);
-            notifySettlement(server, settlement, "VICTORY! " + settlement.name + " has advanced to " + settlement.tier().label + ".");
+            int experienceReward = 15 * raid.targetTier;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (settlement.isMember(player.getUUID())
+                    && player.level().dimension().location().equals(settlement.dimension)) {
+                    player.giveExperiencePoints(experienceReward);
+                }
+            }
+            notifySettlement(server, settlement, "VICTORY! " + settlement.name + " has advanced to "
+                + settlement.tier().label + ". Members earned " + experienceReward + " XP.");
         } else {
             notifySettlement(server, settlement, "VICTORY! The settlement survived every wave.");
         }
