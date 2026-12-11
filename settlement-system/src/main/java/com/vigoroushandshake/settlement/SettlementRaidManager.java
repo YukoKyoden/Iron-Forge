@@ -145,7 +145,7 @@ public final class SettlementRaidManager {
 
     private static int spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
-        int count = 2 + raid.wave + raid.targetTier * 2;
+        int count = 1 + raid.wave + raid.targetTier;
         int spawned = 0;
         SettlementData data = SettlementData.get(server);
         for (int i = 0; i < count; i++) {
