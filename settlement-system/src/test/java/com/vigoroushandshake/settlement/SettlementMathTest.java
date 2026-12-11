@@ -1,7 +1,6 @@
 package com.vigoroushandshake.settlement;
 
 import java.util.List;
-import net.minecraft.core.BlockPos;
 
 public final class SettlementMathTest {
     private static int checks;
@@ -32,9 +31,9 @@ public final class SettlementMathTest {
         check(SettlementMath.promotionCostLevels(SettlementTier.SETTLEMENT) == 15, "settlement promotion level cost");
         check(SettlementMath.promotionCostLevels(SettlementTier.TOWN) == 30, "town promotion level cost");
         check(SettlementMath.promotionCostLevels(SettlementTier.KINGDOM) == 50, "kingdom promotion level cost");
-        check(SettlementMath.watchtowersSpaced(List.of(new BlockPos(0, 64, 0), new BlockPos(20, 64, 0)), 2, 16), "spaced watchtowers");
-        check(!SettlementMath.watchtowersSpaced(List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), 2, 16), "clustered watchtowers");
-        check(SettlementMath.wallLine(new BlockPos(0, 64, 0), new BlockPos(3, 64, 0), 3).size() == 12, "wall line block count");
+        check(SettlementMath.watchtowersSpaced(new int[]{0, 20}, new int[]{0, 0}, 2, 16), "spaced watchtowers");
+        check(!SettlementMath.watchtowersSpaced(new int[]{0, 10}, new int[]{0, 0}, 2, 16), "clustered watchtowers");
+        check(SettlementMath.watchtowersSpaced(new int[]{0}, new int[]{0}, 0, 16), "no tower requirement");
         System.out.println("PASS: " + checks + " settlement assertions");
     }
 }
