@@ -228,7 +228,7 @@ public final class SettlementRaidManager {
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos pos = new BlockPos(x, y, z);
             if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
-            if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())) continue;
+            if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above()) || !level.isEmptyBlock(pos.above(2))) continue;
             if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(), x, z, settlement.tier().radius + 3)) continue;
             if (data.findAt(level.dimension().location(), pos) != null) continue;
             return pos;
