@@ -8,6 +8,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.BossEvent;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -26,6 +28,7 @@ import net.minecraft.sounds.SoundSource;
 public final class SettlementRaidManager {
     private static final String DATA_NAME = "vigorous_handshake_pve_raids";
     private static final Map<UUID, Raid> RAIDS = new LinkedHashMap<>();
+    private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static int tickCounter;
     private SettlementRaidManager() {}
 
@@ -41,6 +44,7 @@ public final class SettlementRaidManager {
         Raid raid = new Raid(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             now, now + 600L + towers * 200L, 0, waves, next.ordinal(), true, 0L, 0L);
         RAIDS.put(raid.id, raid);
+        syncBossBar(server, settlement, raid);
         notifySettlement(server, settlement, "A promotion raid is approaching! " + waves
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = player.serverLevel();
@@ -69,6 +73,7 @@ public final class SettlementRaidManager {
             if (settlement == null) { iterator.remove(); save(server); continue; }
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
             if (level == null) continue;
+            syncBossBar(server, settlement, raid);
 
             if (now - raid.startedAt > 12000L) {
                 fail(server, data, settlement, raid, "The raid timed out. Repair the Town Center and try again.");
@@ -243,6 +248,7 @@ public final class SettlementRaidManager {
 
     private static void win(MinecraftServer server, SettlementData data,
                             SettlementData.Settlement settlement, Raid raid) {
+        removeBossBar(raid);
         if (raid.promotion && data.upgrade(settlement)) {
             data.clearPromotionPaid(settlement);
             notifySettlement(server, settlement, "VICTORY! " + settlement.name + " has advanced to " + settlement.tier().label + ".");
@@ -254,9 +260,36 @@ public final class SettlementRaidManager {
 
     private static void fail(MinecraftServer server, SettlementData data,
                              SettlementData.Settlement settlement, Raid raid, String message) {
+        removeBossBar(raid);
         notifySettlement(server, settlement, message + " Current Town Center integrity: "
             + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity()) + ".");
         removeRaidMobs(server, settlement, raid);
+    }
+
+    private static void syncBossBar(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
+        ServerBossEvent bar = BARS.computeIfAbsent(raid.id, id -> new ServerBossEvent(
+            Component.literal(settlement.name + " — Raid approaching"),
+            BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
+        String phase = raid.wave == 0 ? "Preparation" : "Wave " + raid.wave + "/" + raid.totalWaves;
+        bar.setName(Component.literal(settlement.name + " — " + phase + " — Town Center "
+            + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity())));
+        bar.setProgress(Math.max(0.0F, Math.min(1.0F, settlement.coreIntegrity() / settlement.maxCoreIntegrity())));
+        bar.setVisible(true);
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (settlement.isMember(online.getUUID()) && online.level().dimension().location().equals(settlement.dimension)) {
+                if (!bar.getPlayers().contains(online)) bar.addPlayer(online);
+            } else if (bar.getPlayers().contains(online)) {
+                bar.removePlayer(online);
+            }
+        }
+    }
+
+    private static void removeBossBar(Raid raid) {
+        ServerBossEvent bar = BARS.remove(raid.id);
+        if (bar != null) {
+            bar.setVisible(false);
+            bar.removeAllPlayers();
+        }
     }
 
     private static void removeRaidMobs(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
