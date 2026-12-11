@@ -138,7 +138,11 @@ public final class SettlementData extends SavedData {
     public boolean canPlaceWatchtower(Settlement s, BlockPos pos) {
         if (s == null) return false;
         List<BlockPos> towers = s.positions("watchtower");
-        for (BlockPos tower : towers) if (tower.distSqr(pos) < 16 * 16) return false;
+        for (BlockPos tower : towers) {
+            long dx = (long)tower.getX() - pos.getX();
+            long dz = (long)tower.getZ() - pos.getZ();
+            if (dx * dx + dz * dz < 16L * 16L) return false;
+        }
         return true;
     }
 
