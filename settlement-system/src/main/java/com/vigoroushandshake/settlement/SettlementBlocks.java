@@ -21,7 +21,7 @@ public final class SettlementBlocks {
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, SettlementSystem.ID);
 
     public static final DeferredBlock<Block> CORE = BLOCKS.registerSimpleBlock("settlement_core",
-        BlockBehaviour.Properties.of().strength(4.0F).requiresCorrectToolForDrops());
+        BlockBehaviour.Properties.of().strength(4.0F, 1200.0F));
     public static final DeferredBlock<Block> DEFENSE = BLOCKS.registerSimpleBlock("defense_marker",
         BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<Block> INDUSTRY = BLOCKS.registerSimpleBlock("industry_marker",
