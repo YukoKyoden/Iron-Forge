@@ -26,7 +26,7 @@ public record ClimateReading(int temperature) implements CustomPacketPayload {
         registrar.playToClient(Exhaustion.TYPE, Exhaustion.CODEC,
             (payload, context) -> context.enqueueWork(() -> exhaustion = payload.value));
         registrar.playToClient(ThirstReading.TYPE, ThirstReading.CODEC,
-            (payload, context) -> context.enqueueWork(() -> thirst = payload.value));
+            (payload, context) -> context.enqueueWork(() -> thirst = payload.value()));
     }
 
     static void send(ServerPlayer player, int temperature, int exhaustionValue, int thirstValue) {
