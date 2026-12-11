@@ -151,7 +151,7 @@ public final class SettlementRaidManager {
         for (int i = 0; i < count; i++) {
             EntityType<? extends Mob> type = mobFor(raid, i);
             for (int attempt = 0; attempt < 6; attempt++) {
-                BlockPos spawn = findSpawn(level, data, settlement, i + attempt * count, count * 6);
+                BlockPos spawn = findSpawn(level, data, settlement, i, count, attempt);
                 if (spawn == null) continue;
                 Mob mob = type.create(level);
                 if (mob == null) break;
@@ -198,11 +198,11 @@ public final class SettlementRaidManager {
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
     }
 
-    private static BlockPos findSpawn(ServerLevel level, SettlementData data, SettlementData.Settlement settlement, int index, int count) {
+    private static BlockPos findSpawn(ServerLevel level, SettlementData data, SettlementData.Settlement settlement, int index, int count, int attempt) {
         int radius = settlement.tier().radius + 18;
-        for (int attempt = 0; attempt < 16; attempt++) {
-            double angle = (Math.PI * 2.0D * (index + attempt * 0.25D) / Math.max(1, count));
-            int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * (radius + attempt % 3 * 4));
+        for (int search = 0; search < 16; search++) {
+            double angle = (Math.PI * 2.0D * index / Math.max(1, count)) + attempt * (Math.PI / 8.0D) + search * (Math.PI / 32.0D);
+            int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * (radius + search % 3 * 4));
             int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * (radius + attempt % 3 * 4));
             if (!level.hasChunkAt(new BlockPos(x, level.getMinBuildHeight(), z))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
