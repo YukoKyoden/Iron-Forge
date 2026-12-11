@@ -63,6 +63,7 @@ public final class SettlementRaidManager {
     }
 
     public static void tick(MinecraftServer server) {
+        RaidStore.get(server);
         if (++tickCounter % 20 != 0 || RAIDS.isEmpty()) return;
         SettlementData data = SettlementData.get(server);
         long now = server.overworld().getGameTime();
