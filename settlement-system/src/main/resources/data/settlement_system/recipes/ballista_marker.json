@@ -1,0 +1,6 @@
+{
+  "type":"minecraft:crafting_shaped",
+  "pattern":["ISI","SDS","ISI"],
+  "key":{"I":{"item":"minecraft:iron_ingot"},"S":{"item":"minecraft:stick"},"D":{"item":"minecraft:dispenser"}},
+  "result":{"id":"settlement_system:ballista_marker","count":1}
+}
