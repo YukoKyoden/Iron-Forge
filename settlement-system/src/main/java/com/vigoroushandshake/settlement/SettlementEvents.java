@@ -109,10 +109,10 @@ public final class SettlementEvents {
     }
 
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (++serverTickCounter % 20 != 0) return;
         MinecraftServer server = event.getServer();
-        SettlementData.get(server).updateRaids(server);
         SettlementConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);
+        if (++serverTickCounter % 20 != 0) return;
+        SettlementData.get(server).updateRaids(server);
     }
 }
