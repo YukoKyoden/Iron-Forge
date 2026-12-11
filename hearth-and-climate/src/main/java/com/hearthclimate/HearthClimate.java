@@ -338,7 +338,7 @@ public final class HearthClimate {
         ItemStack item = event.getItem();
         if (!item.is(Items.POTION)) return;
         PotionContents contents = item.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-        if (contents.potion().is(Potions.WATER)) hydrate(player);
+        if (contents.potion().map(potion -> potion.is(Potions.WATER)).orElse(false)) hydrate(player);
     }
 
     private void hydrate(ServerPlayer player) {
