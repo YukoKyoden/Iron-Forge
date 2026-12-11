@@ -154,6 +154,8 @@ public final class SettlementRaidManager {
                 if (mob == null) break;
                 AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
                 if (followRange != null) followRange.setBaseValue(128.0D);
+                mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+                    level.random.nextFloat() * 360.0F, 0.0F);
                 BlockPos gate = nearestGatehouse(settlement, spawn);
                 BlockPos goal = gate == null ? settlement.center : gate;
                 Path path = mob.getNavigation().createPath(goal, 0);
@@ -166,8 +168,6 @@ public final class SettlementRaidManager {
                     mob.discard();
                     continue;
                 }
-                mob.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
-                    level.random.nextFloat() * 360.0F, 0.0F);
                 mob.addTag(raid.tag());
                 mob.setPersistenceRequired();
                 mob.setCustomName(Component.literal(raid.wave == raid.totalWaves ? "Raid Champion" : "Settlement Raider"));
