@@ -56,6 +56,8 @@ public final class SettlementConstructionData extends SavedData {
     public static List<BlockPos> plan(BlockPos start, BlockPos end, int height, String style,
                                       Collection<BlockPos> gatehouses) {
         if (start == null || end == null || height < 2 || height > MAX_HEIGHT) return List.of();
+        if (style.equals("stone") && height < 3) return List.of();
+        if (style.equals("fortified") && height < 4) return List.of();
         List<BlockPos> line = new ArrayList<>();
         int dx = end.getX() - start.getX(), dz = end.getZ() - start.getZ();
         int steps = Math.max(Math.abs(dx), Math.abs(dz));
@@ -93,18 +95,27 @@ public final class SettlementConstructionData extends SavedData {
         if (projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))) return false;
         if (positions.size() > MAX_LENGTH * MAX_HEIGHT) return false;
         ServerLevel level = player.serverLevel();
+        List<BlockPos> toBuild = new ArrayList<>();
         for (BlockPos pos : positions) {
             if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
                     pos.getX(), pos.getZ(), settlement.tier().radius)) return false;
-            if (!level.hasChunkAt(pos) || !level.getBlockState(pos).canBeReplaced()) return false;
+            if (!level.hasChunkAt(pos)) {
+                toBuild.add(pos);
+                continue;
+            }
+            BlockState existing = level.getBlockState(pos);
+            if (existing.is(material.defaultBlockState())) continue;
+            if (!existing.canBeReplaced()) return false;
+            toBuild.add(pos);
         }
+        if (toBuild.isEmpty()) return false;
         Item item = material.asItem();
-        int required = positions.size();
+        int required = toBuild.size();
         if (count(player.getInventory(), item) < required) return false;
         consume(player.getInventory(), item, required);
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(),
             settlement.dimension, BuiltInRegistries.BLOCK.getKey(material).toString(), style,
-            positions.stream().map(BlockPos::asLong).toList(), 0, false);
+            toBuild.stream().map(BlockPos::asLong).toList(), 0, false);
         projects.put(project.id, project);
         setDirty();
         return true;
