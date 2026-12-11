@@ -46,7 +46,7 @@ public final class SettlementRaidManager {
         long now = server.overworld().getGameTime();
         int towers = settlement.count("watchtower");
         Raid raid = new Raid(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
-            now, now + 600L + towers * 200L, 0, waves, next.ordinal(), true, 0L, 0L);
+            now, 600L + towers * 200L, 0, waves, next.ordinal(), true, 0L, 0L);
         RAIDS.put(raid.id, raid);
         syncBossBar(server, settlement, raid);
         notifySettlement(server, settlement, "A promotion raid is approaching! " + waves
@@ -87,7 +87,9 @@ public final class SettlementRaidManager {
                 iterator.remove(); save(server); continue;
             }
 
-            if (raid.wave == 0 && now >= raid.nextActionAt) {
+            if (raid.wave == 0) {
+                raid.nextActionAt = Math.max(0L, raid.nextActionAt - 20L);
+                if (raid.nextActionAt > 0L) { syncBossBar(server, settlement, raid); save(server); continue; }
                 raid.wave = 1;
                 if (spawnWave(server, level, settlement, raid) == 0) {
                     fail(server, data, settlement, raid, "No safe raid spawn locations were available. Clear the area around the settlement and retry.");
@@ -325,7 +327,7 @@ public final class SettlementRaidManager {
         ServerBossEvent bar = BARS.computeIfAbsent(raid.id, id -> new ServerBossEvent(
             Component.literal(settlement.name + " — Raid approaching"),
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
-        String phase = raid.wave == 0 ? "Preparation" : "Wave " + raid.wave + "/" + raid.totalWaves;
+        String phase = raid.wave == 0 ? "Preparation (" + Math.max(0L, raid.nextActionAt / 20L) + "s)" : "Wave " + raid.wave + "/" + raid.totalWaves;
         bar.setName(Component.literal(settlement.name + " — " + phase + " — Town Center "
             + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity())));
         bar.setProgress(Math.max(0.0F, Math.min(1.0F, settlement.coreIntegrity() / settlement.maxCoreIntegrity())));
