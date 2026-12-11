@@ -139,6 +139,10 @@ public final class SettlementCommands {
                 + " Defense, " + required + " Industry, and " + required + " Living buildings."));
             return 0;
         }
+        if (!data.canUpgrade(s)) {
+            p.sendSystemMessage(Component.literal("The expanded territory would overlap another settlement."));
+            return 0;
+        }
         if (!data.upgrade(s)) return 0;
         p.sendSystemMessage(Component.literal(s.name + " is now a " + s.tier().label + ". Territory radius: " + s.tier().radius + " blocks."));
         return 1;
