@@ -249,7 +249,7 @@ public final class SettlementCommands {
                 pos.getZ() + 0.5D, 1, 0, 0, 0, 0);
         }
         p.sendSystemMessage(Component.literal("Wall preview: " + positions.size() + " blocks of "
-            + material.getName().getString() + ". Style: " + style + ". Gatehouse openings remain clear."));
+            + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(material).toString() + ". Style: " + style + ". Gatehouse openings remain clear."));
         return 1;
     }
 
