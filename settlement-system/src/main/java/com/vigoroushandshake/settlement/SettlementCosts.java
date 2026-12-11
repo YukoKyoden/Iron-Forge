@@ -54,10 +54,10 @@ public final class SettlementCosts {
     public static String describe(SettlementTier target) {
         StringBuilder text = new StringBuilder();
         for (var entry : materials(target).entrySet()) {
-            if (!text.isEmpty()) text.append(", ");
-            text.append(entry.getValue()).append(" ").append(entry.getKey().getDescription().getString());
+            if (text.length() > 0) text.append(", ");
+            text.append(entry.getValue()).append(" ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(entry.getKey()).toString());
         }
-        if (!text.isEmpty()) text.append(" and ");
+        if (text.length() > 0) text.append(" and ");
         text.append(levels(target)).append(" XP levels");
         return text.toString();
     }
