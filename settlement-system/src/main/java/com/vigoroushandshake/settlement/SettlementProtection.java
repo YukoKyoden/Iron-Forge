@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 
 public final class SettlementProtection {
@@ -37,6 +38,14 @@ public final class SettlementProtection {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) return;
         Entity target = event.getTarget();
         if (!mayBuild(player, target.blockPosition())) event.setCanceled(true);
+    }
+
+    public static void onMobGriefing(EntityMobGriefingEvent event) {
+        if (!(event.getEntity().level() instanceof ServerLevel level)) return;
+        SettlementData data = SettlementData.get(level.getServer());
+        if (data.findAt(level.dimension().location(), event.getEntity().blockPosition()) != null) {
+            event.setCanGrief(false);
+        }
     }
 
     public static void onExplosion(ExplosionEvent.Detonate event) {
