@@ -70,9 +70,8 @@ public final class SettlementConstructionData extends SavedData {
             BlockPos base = new BlockPos(x, Math.min(start.getY(), end.getY()), z);
             line.add(base);
             for (int y = 0; y < height; y++) {
-                boolean battlement = style.equals("stone") || style.equals("fortified");
-                if (battlement && y == height - 1 && (i % 2 == 1)) continue;
-                if (style.equals("fortified") && y == height - 1 && i % 5 != 0) continue;
+                if (style.equals("stone") && y == height - 1 && i % 2 == 1) continue;
+                if (style.equals("fortified") && y == height - 1 && i % 4 != 0) continue;
                 BlockPos pos = base.above(y);
                 boolean doorway = false;
                 for (BlockPos gate : gatehouses) {
