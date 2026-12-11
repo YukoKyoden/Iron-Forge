@@ -100,6 +100,8 @@ public final class SettlementData extends SavedData {
         SettlementTier next = s.tier().next();
         int required = SettlementMath.buildingsRequiredFor(next);
         if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
+        List<BlockPos> towers = s.positions("watchtower");
+        if (!SettlementMath.watchtowersSpaced(towers, next.requiredWatchtowers, 16)) return false;
         for (Settlement other : settlements.values()) {
             if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
             if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.tier().radius,
@@ -111,16 +113,43 @@ public final class SettlementData extends SavedData {
     public boolean upgrade(Settlement s) {
         if (!canUpgrade(s)) return false;
         s.tier = s.tier().next().ordinal();
+        s.coreIntegrity = s.maxCoreIntegrity();
         setDirty();
         return true;
     }
 
     public boolean addBuilding(Settlement s, BlockPos pos, String type) {
-        if (s == null || s.buildings.containsKey(pos.asLong()) || s.buildings.size() >= s.tier().buildingLimit) return false;
-        if (BuildingType.fromId(type) == null) return false;
+        if (s == null || s.buildings.containsKey(pos.asLong())) return false;
+        BuildingType buildingType = BuildingType.fromId(type);
+        if (buildingType == null) return false;
+        if (buildingType.defensiveStructure) {
+            if (s.defenseStructureCount() >= s.tier().defenseCapacity) return false;
+        } else if (s.buildingCount() >= s.tier().buildingLimit) {
+            return false;
+        }
         s.buildings.put(pos.asLong(), type);
         setDirty();
         return true;
+    }
+
+    public boolean canPlaceWatchtower(Settlement s, BlockPos pos) {
+        if (s == null) return false;
+        List<BlockPos> towers = s.positions("watchtower");
+        for (BlockPos tower : towers) if (tower.distSqr(pos) < 16 * 16) return false;
+        return true;
+    }
+
+    public boolean damageCore(Settlement s, float amount) {
+        if (s == null || amount <= 0) return false;
+        s.coreIntegrity = Math.max(0.0F, s.coreIntegrity - amount);
+        setDirty();
+        return s.coreIntegrity <= 0.0F;
+    }
+
+    public void repairCore(Settlement s, float amount) {
+        if (s == null || amount <= 0) return;
+        s.coreIntegrity = Math.min(s.maxCoreIntegrity(), s.coreIntegrity + amount);
+        setDirty();
     }
 
     public void removeBuilding(ResourceLocation dimension, BlockPos pos) {
@@ -218,6 +247,7 @@ public final class SettlementData extends SavedData {
             st.putUUID("id", s.id); st.putUUID("owner", s.owner);
             st.putString("name", s.name); st.putString("dimension", s.dimension.toString());
             st.putLong("center", s.center.asLong()); st.putInt("tier", s.tier);
+            st.putFloat("coreIntegrity", s.coreIntegrity);
             st.putBoolean("playerRaidsEnabled", s.playerRaidsEnabled);
             st.putBoolean("scheduledRaidsOptIn", s.scheduledRaidsOptIn);
             st.putInt("raidWins", s.raidWins); st.putInt("raidDefenses", s.raidDefenses);
@@ -258,6 +288,7 @@ public final class SettlementData extends SavedData {
             Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
             s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
+            s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F;
             s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
             s.scheduledRaidsOptIn = st.getBoolean("scheduledRaidsOptIn");
             s.raidWins = st.getInt("raidWins"); s.raidDefenses = st.getInt("raidDefenses");
@@ -302,13 +333,30 @@ public final class SettlementData extends SavedData {
         boolean scheduledRaidsOptIn;
         int raidWins;
         int raidDefenses;
+        float coreIntegrity = 100.0F;
 
         Settlement(UUID id, UUID owner, String name, ResourceLocation dimension, BlockPos center) {
             this.id = id; this.owner = owner; this.name = name; this.dimension = dimension; this.center = center;
         }
         public SettlementTier tier() { return SettlementTier.values()[tier]; }
         public int memberCount() { return members.size(); }
-        public int buildingCount() { return buildings.size(); }
+        public int buildingCount() {
+            int n = 0;
+            for (String value : buildings.values()) if (!BuildingType.isDefensiveStructure(value)) n++;
+            return n;
+        }
+        public int defenseStructureCount() {
+            int n = 0;
+            for (String value : buildings.values()) if (BuildingType.isDefensiveStructure(value)) n++;
+            return n;
+        }
+        public List<BlockPos> positions(String type) {
+            List<BlockPos> result = new ArrayList<>();
+            for (var entry : buildings.entrySet()) if (entry.getValue().equals(type)) result.add(BlockPos.of(entry.getKey()));
+            return result;
+        }
+        public float coreIntegrity() { return coreIntegrity; }
+        public float maxCoreIntegrity() { return 100.0F + tier * 50.0F; }
         public int count(String type) {
             int n = 0; for (String value : buildings.values()) if (value.equals(type)) n++;
             return n;
