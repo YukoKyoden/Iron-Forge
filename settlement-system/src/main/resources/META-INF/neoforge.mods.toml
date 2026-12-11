@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="settlement_system"
+version="0.1.0"
+displayName="The Vigorous Handshake: Settlement System"
+description='''Server-authoritative settlements, territory, buildings, progression and opt-in raids.'''
+[[dependencies.settlement_system]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.settlement_system]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
