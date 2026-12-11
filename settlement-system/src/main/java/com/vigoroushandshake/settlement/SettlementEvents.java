@@ -59,7 +59,13 @@ public final class SettlementEvents {
             rejectPlacement(event, player, "This settlement has reached its building or defense capacity.");
             return;
         }
-        player.sendSystemMessage(Component.literal("Registered " + type + " building (" + settlement.buildingCount() + "/" + settlement.tier().buildingLimit + ")."));
+        if (BuildingType.isDefensiveStructure(type)) {
+            player.sendSystemMessage(Component.literal("Registered " + type + " (" + settlement.defenseStructureCount()
+                + "/" + settlement.tier().defenseCapacity + " defense structures)."));
+        } else {
+            player.sendSystemMessage(Component.literal("Registered " + type + " building ("
+                + settlement.buildingCount() + "/" + settlement.tier().buildingLimit + ")."));
+        }
     }
 
     private static void rejectPlacement(BlockEvent.EntityPlaceEvent event, ServerPlayer player, String message) {
