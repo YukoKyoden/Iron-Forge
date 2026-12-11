@@ -249,7 +249,7 @@ public final class SettlementRaidManager {
     }
 
     private static List<Mob> activeMobs(ServerLevel level, SettlementData.Settlement settlement, Raid raid) {
-        int radius = settlement.tier().radius + 64;
+        int radius = settlement.tier().radius + 128;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         return level.getEntitiesOfClass(Mob.class, area, mob -> mob.getTags().contains(raid.tag()) && mob.isAlive());
     }
