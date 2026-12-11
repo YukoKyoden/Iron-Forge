@@ -22,7 +22,7 @@ Server-authoritative settlements, territory protection, gradual wall constructio
   - Town: 16 diamonds, 32 gold ingots, 16 emeralds and 30 XP levels.
   - Kingdom: 32 diamonds, 32 emeralds, 4 netherite ingots and 50 XP levels.
 - Costs are committed once and remain invested after a failed raid. Repair the Town Center with `/settlement core repair` (8 iron ingots + 3 XP levels restores up to 50 integrity) and retry.
-- If a settlement has enclosing walls, place a Gatehouse Marker in the entrance. The marker is non-colliding, and the Wall Planner leaves a three-block-high opening around it. With no walls, raiders approach by natural paths. The system does not teleport mobs through walls or destroy ordinary player-built blocks.
+- If a settlement has enclosing walls, place a Gatehouse Marker in the entrance. The marker is non-colliding and acts as a pathfinding entrance marker, not a destructible gate. The Wall Planner leaves a three-block-high opening around it; manually built walls must leave a matching opening. With no walls, raiders approach by natural paths. The system does not teleport mobs through walls or destroy ordinary player-built blocks. If no valid route exists, the wave will not spawn and the raid reports the missing approach.
 - Promotion raids are manual and start when the owner runs `/settlement upgrade`. Bad Omen and random scheduled PvE raids are not enabled in this build.
 - Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
