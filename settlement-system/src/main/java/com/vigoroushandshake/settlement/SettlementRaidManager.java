@@ -102,6 +102,7 @@ public final class SettlementRaidManager {
                 runDefenses(level, settlement, raid, mobs, now);
                 boolean coreThreat = false;
                 for (Mob mob : mobs) {
+                    if (!mob.isAlive()) continue;
                     if (mob.distanceToSqr(settlement.center.getX() + 0.5D, settlement.center.getY() + 0.5D,
                             settlement.center.getZ() + 0.5D) <= 16.0D) coreThreat = true;
                     if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
