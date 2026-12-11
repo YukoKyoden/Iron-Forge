@@ -306,7 +306,7 @@ public final class SettlementData extends SavedData {
             Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
             s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
-            s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F;
+            s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F + s.tier * 50.0F;
             s.promotionPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
             s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
             s.scheduledRaidsOptIn = st.getBoolean("scheduledRaidsOptIn");
