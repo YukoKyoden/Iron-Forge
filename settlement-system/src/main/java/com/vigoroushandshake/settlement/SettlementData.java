@@ -114,6 +114,7 @@ public final class SettlementData extends SavedData {
         if (!canUpgrade(s)) return false;
         s.tier = s.tier().next().ordinal();
         s.coreIntegrity = s.maxCoreIntegrity();
+        s.promotionPaidTier = -1;
         setDirty();
         return true;
     }
@@ -137,6 +138,18 @@ public final class SettlementData extends SavedData {
         List<BlockPos> towers = s.positions("watchtower");
         for (BlockPos tower : towers) if (tower.distSqr(pos) < 16 * 16) return false;
         return true;
+    }
+
+    public boolean promotionPaidFor(Settlement s, SettlementTier target) {
+        return s != null && s.promotionPaidTier == target.ordinal();
+    }
+
+    public void markPromotionPaid(Settlement s, SettlementTier target) {
+        if (s != null) { s.promotionPaidTier = target.ordinal(); setDirty(); }
+    }
+
+    public void clearPromotionPaid(Settlement s) {
+        if (s != null) { s.promotionPaidTier = -1; setDirty(); }
     }
 
     public boolean damageCore(Settlement s, float amount) {
@@ -248,6 +261,7 @@ public final class SettlementData extends SavedData {
             st.putString("name", s.name); st.putString("dimension", s.dimension.toString());
             st.putLong("center", s.center.asLong()); st.putInt("tier", s.tier);
             st.putFloat("coreIntegrity", s.coreIntegrity);
+            st.putInt("promotionPaidTier", s.promotionPaidTier);
             st.putBoolean("playerRaidsEnabled", s.playerRaidsEnabled);
             st.putBoolean("scheduledRaidsOptIn", s.scheduledRaidsOptIn);
             st.putInt("raidWins", s.raidWins); st.putInt("raidDefenses", s.raidDefenses);
@@ -289,6 +303,7 @@ public final class SettlementData extends SavedData {
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
             s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
             s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F;
+            s.promotionPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
             s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
             s.scheduledRaidsOptIn = st.getBoolean("scheduledRaidsOptIn");
             s.raidWins = st.getInt("raidWins"); s.raidDefenses = st.getInt("raidDefenses");
@@ -334,6 +349,7 @@ public final class SettlementData extends SavedData {
         int raidWins;
         int raidDefenses;
         float coreIntegrity = 100.0F;
+        int promotionPaidTier = -1;
 
         Settlement(UUID id, UUID owner, String name, ResourceLocation dimension, BlockPos center) {
             this.id = id; this.owner = owner; this.name = name; this.dimension = dimension; this.center = center;
