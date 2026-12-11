@@ -51,7 +51,7 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 ## Territory protection and roles
 - Claims are dimension-aware circular territories and overlapping claims are rejected.
 - Non-members cannot place or break blocks, open containers/doors or interact with entities inside a claim. Members can build and interact.
-- Owners and stewards manage registered settlement structures. Explosions cannot destroy blocks inside a claim.
+- Owners and stewards manage registered settlement structures. Explosions cannot destroy blocks inside a claim, and mob griefing is disabled inside claims.
 - Admins (permission level 2+) bypass interaction and placement restrictions.
 - Core and marker blocks are registered in SavedData. Core Integrity, promotion payment state, construction projects and raid state persist through restarts.
 - Home Settlement benefits do not stack across memberships. Living buildings grant regeneration and Industry buildings grant haste only while inside the designated Home Settlement.
