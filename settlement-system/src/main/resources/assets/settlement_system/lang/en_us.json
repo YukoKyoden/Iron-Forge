@@ -1,7 +1,12 @@
 {
-  "block.settlement_system.settlement_core": "Settlement Core",
+  "block.settlement_system.settlement_core": "Settlement Town Center",
   "block.settlement_system.defense_marker": "Defense Registry",
   "block.settlement_system.industry_marker": "Industry Registry",
   "block.settlement_system.living_marker": "Living Registry",
+  "block.settlement_system.watchtower_marker": "Watchtower",
+  "block.settlement_system.gatehouse_marker": "Gatehouse Marker",
+  "block.settlement_system.ballista_marker": "Ballista",
+  "block.settlement_system.trap_marker": "Raid Trap",
+  "item.settlement_system.builders_wand": "Builder's Wand",
   "itemGroup.settlement_system.settlements": "Settlements"
 }
