@@ -36,12 +36,13 @@ public final class SettlementRaidManager {
     private SettlementRaidManager() {}
 
     public static boolean startPromotion(ServerPlayer player, SettlementData.Settlement settlement) {
+        MinecraftServer server = player.server;
+        RaidStore.get(server);
         if (settlement == null || settlement.tier() == SettlementTier.KINGDOM
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         SettlementTier next = settlement.tier().next();
         int waves = next.promotionWaves;
         if (waves <= 0) return false;
-        MinecraftServer server = player.server;
         long now = server.overworld().getGameTime();
         int towers = settlement.count("watchtower");
         Raid raid = new Raid(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
@@ -59,7 +60,8 @@ public final class SettlementRaidManager {
         return true;
     }
 
-    public static boolean isActive(SettlementData.Settlement settlement) {
+    public static boolean isActive(MinecraftServer server, SettlementData.Settlement settlement) {
+        RaidStore.get(server);
         return settlement != null && RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id));
     }
 
