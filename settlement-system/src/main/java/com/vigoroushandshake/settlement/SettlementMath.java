@@ -46,4 +46,18 @@ public final class SettlementMath {
             default -> 0;
         };
     }
+
+    public static int raidSpawnRadius(int targetTierRadius, int ringIndex, int ringCount) {
+        if (targetTierRadius < 0 || ringCount < 1) throw new IllegalArgumentException("Invalid raid spawn ring");
+        int ring = Math.max(0, Math.min(ringCount - 1, ringIndex));
+        return targetTierRadius + 16
+            + (int)Math.round(64.0D * ring / Math.max(1, ringCount - 1));
+    }
+
+    public static int[][] raidApproachOffsets() {
+        return new int[][] {
+            {0, -3}, {2, -2}, {3, 0}, {2, 2},
+            {0, 3}, {-2, 2}, {-3, 0}, {-2, -2}
+        };
+    }
 }

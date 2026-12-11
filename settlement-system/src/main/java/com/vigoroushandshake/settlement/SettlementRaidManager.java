@@ -25,6 +25,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -35,6 +36,12 @@ public final class SettlementRaidManager {
     private static final Map<UUID, Raid> RAIDS = new LinkedHashMap<>();
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static int tickCounter;
+    private static final int SPAWN_SEARCH_RINGS = 6;
+    private static final int SPAWN_SAMPLES_PER_RING = 48;
+    private static final int SPAWN_SURFACE_SCAN_DEPTH = 48;
+    private static final int MAX_SURFACES_PER_COLUMN = 3;
+    private static final int MAX_CANDIDATE_ROUTE_CHECKS = 48;
+    private static final int MAX_DEBUG_PARTICLES = 24;
     private SettlementRaidManager() {}
 
     public static boolean startPromotion(ServerPlayer player, SettlementData.Settlement settlement) {
@@ -112,13 +119,19 @@ public final class SettlementRaidManager {
                 boolean coreThreat = false;
                 for (Mob mob : mobs) {
                     if (!mob.isAlive()) continue;
-                    if (mob.distanceToSqr(settlement.center.getX() + 0.5D, settlement.center.getY() + 0.5D,
-                            settlement.center.getZ() + 0.5D) <= 16.0D) coreThreat = true;
-                    if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
-                        BlockPos gate = nearestGatehouse(settlement, mob.blockPosition());
-                        BlockPos goal = gate != null && mob.blockPosition().distSqr(gate) > 9.0D ? gate : settlement.center.above();
-                        mob.getNavigation().moveTo(goal.getX() + 0.5D,
-                            goal.getY() + 0.5D, goal.getZ() + 0.5D, 1.0D);
+                    double coreDistance = mob.distanceToSqr(settlement.center.getX() + 0.5D,
+                        settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D);
+                    if (coreDistance <= 16.0D) {
+                        coreThreat = true;
+                        if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.getNavigation().stop();
+                        continue;
+                    }
+                    if ((mob.getTarget() == null || !mob.getTarget().isAlive())
+                        && (mob.getNavigation().isDone() || mob.tickCount % 40 == 0)) {
+                        ApproachPath route = findApproachPath(mob, settlement, null);
+                        if (route != null) {
+                            mob.getNavigation().moveTo(route.path(), 1.0D + raid.targetTier * 0.1D);
+                        }
                     }
                 }
                 if (coreThreat && now - raid.lastCoreHit >= 40L) {
@@ -161,104 +174,319 @@ public final class SettlementRaidManager {
 
     private static SpawnResult spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
-        int count = 1 + raid.wave + raid.targetTier;
+        int requested = 1 + raid.wave + raid.targetTier;
         int spawned = 0;
-        int safeLocations = 0;
-        int pathChecks = 0;
-        int unreachablePaths = 0;
         SettlementData data = SettlementData.get(server);
-        for (int i = 0; i < count; i++) {
+        SpawnDiagnostics diagnostics = new SpawnDiagnostics();
+        Set<BlockPos> reservedSpawns = new HashSet<>();
+
+        for (int i = 0; i < requested; i++) {
             EntityType<? extends Mob> type = mobFor(raid, i);
-            Mob mob = type.create(level);
-            if (mob == null) continue;
-            AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
-            if (followRange != null) followRange.setBaseValue(128.0D);
-            List<BlockPos> candidates = findSpawnCandidates(level, data, settlement, i, count);
-            safeLocations += candidates.size();
-            BlockPos spawn = null;
-            Path reachablePath = null;
-            boolean finalized = false;
+            List<BlockPos> candidates = findSpawnCandidates(level, data, settlement, raid,
+                i, requested, reservedSpawns, server, diagnostics);
+            int attempts = 0;
+
             for (BlockPos candidate : candidates) {
+                if (attempts++ >= MAX_CANDIDATE_ROUTE_CHECKS) break;
+                diagnostics.spawnCandidatesTried++;
+
+                Mob mob = type.create(level);
+                if (mob == null) {
+                    diagnostics.entityCreationFailures++;
+                    break;
+                }
+
                 mob.moveTo(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D,
                     level.random.nextFloat() * 360.0F, 0.0F);
-                if (!finalized) {
-                    EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(candidate), MobSpawnType.EVENT, null);
-                    followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
-                    if (followRange != null) followRange.setBaseValue(128.0D);
-                    finalized = true;
-                }
-                BlockPos gate = nearestGatehouse(settlement, candidate);
-                BlockPos goal = gate == null ? settlement.center.above() : gate;
-                pathChecks++;
-                Path path = mob.getNavigation().createPath(goal, 0);
-                if (path == null || !path.canReach()) {
-                    if (gate != null) {
-                        pathChecks++;
-                        path = mob.getNavigation().createPath(settlement.center.above(), 0);
-                    }
-                }
-                if (path == null || !path.canReach()) {
-                    unreachablePaths++;
+                EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(candidate),
+                    MobSpawnType.EVENT, null);
+                AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
+                if (followRange != null) followRange.setBaseValue(128.0D);
+
+                if (!isSafeSpawnPosition(level, mob, mob.blockPosition())) {
+                    diagnostics.preSpawnCollisionRejections++;
+                    sendRaidDebugParticle(server, level, settlement, candidate, ParticleTypes.SMOKE, diagnostics);
+                    mob.discard();
                     continue;
                 }
-                spawn = candidate;
-                reachablePath = path;
+
+                ApproachPath initialRoute = findApproachPath(mob, settlement, diagnostics);
+                if (initialRoute == null) {
+                    diagnostics.candidatesWithoutRoute++;
+                    sendRaidDebugParticle(server, level, settlement, candidate,
+                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    mob.discard();
+                    continue;
+                }
+
+                mob.addTag(raid.tag());
+                mob.setPersistenceRequired();
+                mob.setCustomName(Component.literal(raid.wave == raid.totalWaves
+                    ? "Raid Champion" : "Settlement Raider"));
+                mob.setCustomNameVisible(raid.wave == raid.totalWaves);
+
+                if (!level.addFreshEntity(mob)) {
+                    diagnostics.entityAddFailures++;
+                    mob.discard();
+                    continue;
+                }
+
+                // Spawn hooks can alter an entity after insertion. Validate its real, in-world
+                // bounding box and rebuild its route from its actual position before counting it.
+                if (!mob.isAlive() || !isSafeSpawnPosition(level, mob, mob.blockPosition())) {
+                    diagnostics.postSpawnCollisionRejections++;
+                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                        ParticleTypes.SMOKE, diagnostics);
+                    mob.discard();
+                    continue;
+                }
+
+                ApproachPath liveRoute = findApproachPath(mob, settlement, diagnostics);
+                if (liveRoute == null) {
+                    diagnostics.postSpawnRouteFailures++;
+                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    mob.discard();
+                    continue;
+                }
+
+                double speed = 1.0D + raid.targetTier * 0.1D;
+                if (!mob.getNavigation().moveTo(liveRoute.path(), speed)) {
+                    diagnostics.navigationStartFailures++;
+                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    mob.discard();
+                    continue;
+                }
+
+                reservedSpawns.add(candidate);
+                spawned++;
+                diagnostics.spawned++;
+                sendRaidDebugParticle(server, level, settlement, candidate, ParticleTypes.END_ROD, diagnostics);
+                sendRaidDebugParticle(server, level, settlement, liveRoute.target(),
+                    ParticleTypes.HAPPY_VILLAGER, diagnostics);
                 break;
             }
-            if (spawn == null || reachablePath == null) {
-                mob.discard();
-                continue;
-            }
-            mob.addTag(raid.tag());
-            mob.setPersistenceRequired();
-            mob.setCustomName(Component.literal(raid.wave == raid.totalWaves ? "Raid Champion" : "Settlement Raider"));
-            mob.setCustomNameVisible(raid.wave == raid.totalWaves);
-            if (!level.addFreshEntity(mob)) {
-                mob.discard();
-                continue;
-            }
-            mob.getNavigation().moveTo(reachablePath, 1.0D + raid.targetTier * 0.1D);
-            spawned++;
         }
+
         if (spawned == 0) {
-            if (safeLocations == 0) {
-                return new SpawnResult(0, "The raid could not find safe, loaded ground outside the settlement claim. Keep the surrounding area loaded and make sure the outer terrain has three clear blocks above solid ground.");
-            }
-            if (pathChecks > 0 && unreachablePaths > 0) {
-                return new SpawnResult(0, "The raid found " + safeLocations + " safe ground locations, but none had a reachable path to the Town Center or Gatehouse. Try a Gatehouse Marker at a clear entrance; the terrain does not need to be flattened.");
-            }
-            return new SpawnResult(0, "The raid found possible spawn locations but could not create any raider entities. Check the server log for entity-spawn errors.");
+            return new SpawnResult(0, diagnostics.failureMessage());
         }
+
+        notifySettlement(server, settlement, diagnostics.successMessage(requested, spawned));
         return new SpawnResult(spawned, "");
     }
 
     private static List<BlockPos> findSpawnCandidates(ServerLevel level, SettlementData data,
-            SettlementData.Settlement settlement, int index, int count) {
+            SettlementData.Settlement settlement, Raid raid, int index, int count,
+            Set<BlockPos> reservedSpawns, MinecraftServer server, SpawnDiagnostics diagnostics) {
         List<BlockPos> candidates = new ArrayList<>();
-        int baseRadius = settlement.tier().radius + 24;
-        double startAngle = Math.PI * 2.0D * index / Math.max(1, count);
-        double goldenAngle = Math.PI * (3.0D - Math.sqrt(5.0D));
-        for (int search = 0; search < 48; search++) {
-            double angle = startAngle + search * goldenAngle;
-            int radius = baseRadius + (search % 5) * 5;
-            int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * radius);
-            int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * radius);
-            BlockPos chunkProbe = new BlockPos(x, level.getMinBuildHeight(), z);
-            if (!level.hasChunkAt(chunkProbe)) continue;
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            BlockPos pos = new BlockPos(x, y, z);
-            BlockPos below = pos.below();
-            if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) continue;
-            if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above()) || !level.isEmptyBlock(pos.above(2))) continue;
-            if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(), x, z,
-                    settlement.tier().radius + 3)) continue;
-            if (data.findAt(level.dimension().location(), pos) != null) continue;
-            candidates.add(pos);
+        int targetRadius = SettlementTier.values()[Math.max(0,
+            Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius;
+        double rotation = ((raid.id.getLeastSignificantBits() & 0xFFFFL) / 65536.0D)
+            * Math.PI * 2.0D + raid.wave * 0.173D
+            + Math.PI * 2.0D * index / Math.max(1, count);
+        Set<Long> visitedColumns = new HashSet<>();
+
+        for (int ring = 0; ring < SPAWN_SEARCH_RINGS; ring++) {
+            int radius = SettlementMath.raidSpawnRadius(targetRadius, ring, SPAWN_SEARCH_RINGS);
+            for (int sample = 0; sample < SPAWN_SAMPLES_PER_RING; sample++) {
+                double angle = rotation + (sample + ring * 0.5D)
+                    * (Math.PI * 2.0D / SPAWN_SAMPLES_PER_RING);
+                int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * radius);
+                int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * radius);
+                long columnKey = ((long)x << 32) ^ (z & 0xFFFFFFFFL);
+                if (!visitedColumns.add(columnKey)) continue;
+                diagnostics.columnsChecked++;
+
+                BlockPos columnProbe = new BlockPos(x, settlement.center.getY(), z);
+                if (!level.hasChunkAt(columnProbe)) {
+                    diagnostics.unloadedColumns++;
+                    continue;
+                }
+
+                // Search beyond the territory being earned, not merely beyond the current claim.
+                if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
+                        x, z, targetRadius + 8)
+                    || data.findAt(level.dimension().location(), columnProbe) != null) {
+                    diagnostics.claimRejectedColumns++;
+                    continue;
+                }
+
+                int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int scanTop = Math.min(surfaceY, level.getMaxBuildHeight() - 3);
+                int scanBottom = Math.max(level.getMinBuildHeight() + 1,
+                    scanTop - SPAWN_SURFACE_SCAN_DEPTH);
+                List<BlockPos> surfaces = new ArrayList<>(MAX_SURFACES_PER_COLUMN);
+                BlockPos lowestSurface = null;
+                int lastAddedY = Integer.MAX_VALUE;
+
+                // A heightmap can land on a tree trunk, ledge or overhang. Probe downward as
+                // well so a usable valley floor or lower terrace is not hidden by high terrain.
+                for (int y = scanTop; y >= scanBottom; y--) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.getFluidState(pos).isEmpty()
+                        || !level.getFluidState(pos.above()).isEmpty()) continue;
+                    BlockPos below = pos.below();
+                    if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) continue;
+
+                    lowestSurface = pos;
+                    if ((surfaces.isEmpty() || lastAddedY - y >= 8)
+                        && surfaces.size() < MAX_SURFACES_PER_COLUMN - 1) {
+                        surfaces.add(pos);
+                        lastAddedY = y;
+                    }
+                }
+
+                if (lowestSurface != null && !surfaces.contains(lowestSurface)) {
+                    surfaces.add(lowestSurface);
+                }
+                if (surfaces.isEmpty()) {
+                    diagnostics.noWalkableSurfaceColumns++;
+                    sendRaidDebugParticle(server, level, settlement,
+                        new BlockPos(x, Math.max(level.getMinBuildHeight() + 1, scanTop), z),
+                        ParticleTypes.SMOKE, diagnostics);
+                    continue;
+                }
+
+                for (BlockPos pos : surfaces) {
+                    if (data.findAt(level.dimension().location(), pos)
+                        != null || isNearReservedSpawn(pos, reservedSpawns)) {
+                        diagnostics.claimRejectedColumns++;
+                        continue;
+                    }
+                    candidates.add(pos);
+                    diagnostics.safeGroundCandidates++;
+                }
+            }
         }
+
+        candidates.sort(Comparator
+            .comparingInt((BlockPos pos) -> Math.abs(pos.getY() - settlement.center.getY()))
+            .thenComparingDouble(pos -> horizontalDistanceSquared(pos, settlement.center)));
         return candidates;
     }
 
+    private static double horizontalDistanceSquared(BlockPos a, BlockPos b) {
+        double dx = (double)a.getX() - b.getX();
+        double dz = (double)a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
+    }
+
+    private static boolean isNearReservedSpawn(BlockPos candidate, Set<BlockPos> reservedSpawns) {
+        for (BlockPos reserved : reservedSpawns) {
+            long dx = (long)candidate.getX() - reserved.getX();
+            long dz = (long)candidate.getZ() - reserved.getZ();
+            if (dx * dx + dz * dz < 64L) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSafeSpawnPosition(ServerLevel level, Mob mob, BlockPos feetPosition) {
+        if (feetPosition.getY() <= level.getMinBuildHeight()
+            || feetPosition.getY() + Math.ceil(mob.getBbHeight()) >= level.getMaxBuildHeight()) return false;
+        BlockPos below = feetPosition.below();
+        if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return false;
+        int fluidCheckHeight = Math.max(1, (int)Math.ceil(mob.getBbHeight()));
+        for (int dy = 0; dy < fluidCheckHeight; dy++) {
+            if (!level.getFluidState(feetPosition.above(dy)).isEmpty()) return false;
+        }
+        return level.noCollision(mob, mob.getBoundingBox());
+    }
+
+    private static ApproachPath findApproachPath(Mob mob, SettlementData.Settlement settlement,
+                                                  SpawnDiagnostics diagnostics) {
+        BlockPos feetLevel = settlement.center.above();
+        List<BlockPos> targets = new ArrayList<>();
+        for (int[] offset : SettlementMath.raidApproachOffsets()) {
+            targets.add(feetLevel.offset(offset[0], 0, offset[1]));
+        }
+        BlockPos from = mob.blockPosition();
+        targets.sort(Comparator.comparingDouble(target -> from.distSqr(target)));
+
+        for (BlockPos target : targets) {
+            if (diagnostics != null) diagnostics.pathChecks++;
+            Path path = mob.getNavigation().createPath(target, 0);
+            if (path != null && path.canReach()) return new ApproachPath(path, target);
+            if (diagnostics != null) diagnostics.unreachableRouteTargets++;
+        }
+        return null;
+    }
+
+    private static void sendRaidDebugParticle(MinecraftServer server, ServerLevel level,
+            SettlementData.Settlement settlement, BlockPos pos, ParticleOptions particle,
+            SpawnDiagnostics diagnostics) {
+        if (diagnostics.debugParticles >= MAX_DEBUG_PARTICLES) return;
+        diagnostics.debugParticles++;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!settlement.isMember(player.getUUID()) || player.level() != level) continue;
+            level.sendParticles(player, particle, true,
+                pos.getX() + 0.5D, pos.getY() + 0.65D, pos.getZ() + 0.5D,
+                2, 0.12D, 0.12D, 0.12D, 0.01D);
+        }
+    }
+
+    private record ApproachPath(Path path, BlockPos target) {}
     private record SpawnResult(int spawned, String failure) {}
+
+    private static final class SpawnDiagnostics {
+        int columnsChecked;
+        int unloadedColumns;
+        int claimRejectedColumns;
+        int noWalkableSurfaceColumns;
+        int safeGroundCandidates;
+        int spawnCandidatesTried;
+        int preSpawnCollisionRejections;
+        int candidatesWithoutRoute;
+        int unreachableRouteTargets;
+        int entityCreationFailures;
+        int entityAddFailures;
+        int postSpawnCollisionRejections;
+        int postSpawnRouteFailures;
+        int navigationStartFailures;
+        int spawned;
+        int debugParticles;
+        int pathChecks;
+
+        String successMessage(int requested, int deployed) {
+            return "Raid spawn check: deployed " + deployed + "/" + requested
+                + " raiders; checked " + columnsChecked + " terrain columns, found "
+                + safeGroundCandidates + " safe positions and tested " + pathChecks
+                + " approach routes. End Rod marks spawn points; green particles mark Town Center approaches.";
+        }
+
+        String failureMessage() {
+            String counts = " Diagnostics: " + columnsChecked + " terrain columns checked ("
+                + unloadedColumns + " unloaded), " + safeGroundCandidates + " safe ground positions, "
+                + spawnCandidatesTried + " entity placement attempts and " + pathChecks
+                + " route checks.";
+            if (safeGroundCandidates == 0) {
+                return "Raid spawn failed: no safe, loaded ground was found outside the next-tier territory. "
+                    + "No walls or terraforming are required. Keep the surrounding valley chunks loaded and retry."
+                    + counts;
+            }
+            if (candidatesWithoutRoute > 0 && postSpawnRouteFailures == 0) {
+                return "Raid spawn failed: safe terrain was found, but vanilla navigation could not reach any "
+                    + "of the eight Town Center approach points. Raiders will never teleport through walls. "
+                    + "If the core is fully enclosed, leave a real opening; open settlements need no changes."
+                    + counts;
+            }
+            if (postSpawnRouteFailures > 0 || postSpawnCollisionRejections > 0
+                || navigationStartFailures > 0) {
+                return "Raid spawn failed: routes looked valid before insertion, but one or more entities "
+                    + "failed their in-world collision or navigation check. No raiders were retained."
+                    + counts;
+            }
+            if (preSpawnCollisionRejections > 0) {
+                return "Raid spawn failed: candidate terrain existed, but mob-sized collision checks rejected "
+                    + "the available positions. No terrain was changed."
+                    + counts;
+            }
+            return "Raid spawn failed: no raider entity could be added to the world. Check the server log "
+                + "for spawn-event rejection details." + counts;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static EntityType<? extends Mob> mobFor(Raid raid, int index) {
         boolean finalWave = raid.wave == raid.totalWaves;
@@ -273,24 +501,6 @@ public final class SettlementRaidManager {
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
     }
 
-    private static BlockPos findSpawn(ServerLevel level, SettlementData data, SettlementData.Settlement settlement, int index, int count, int attempt) {
-        int radius = settlement.tier().radius + 18;
-        for (int search = 0; search < 16; search++) {
-            double angle = (Math.PI * 2.0D * index / Math.max(1, count)) + attempt * (Math.PI / 8.0D) + search * (Math.PI / 32.0D);
-            int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * (radius + search % 3 * 4));
-            int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * (radius + search % 3 * 4));
-            if (!level.hasChunkAt(new BlockPos(x, level.getMinBuildHeight(), z))) continue;
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            BlockPos pos = new BlockPos(x, y, z);
-            if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
-            if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above()) || !level.isEmptyBlock(pos.above(2))) continue;
-            if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(), x, z, settlement.tier().radius + 3)) continue;
-            if (data.findAt(level.dimension().location(), pos) != null) continue;
-            return pos;
-        }
-        return null;
-    }
-
     private static boolean hasNearbyMember(MinecraftServer server, SettlementData.Settlement settlement) {
         double range = settlement.tier().radius + 96.0D;
         double rangeSquared = range * range;
@@ -301,16 +511,6 @@ public final class SettlementRaidManager {
                     settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D) <= rangeSquared) return true;
         }
         return false;
-    }
-
-    private static BlockPos nearestGatehouse(SettlementData.Settlement settlement, BlockPos from) {
-        BlockPos nearest = null;
-        double best = Double.MAX_VALUE;
-        for (BlockPos gate : settlement.positions("gatehouse")) {
-            double distance = from.distSqr(gate);
-            if (distance < best) { best = distance; nearest = gate; }
-        }
-        return nearest;
     }
 
     private static List<Mob> activeMobs(ServerLevel level, SettlementData.Settlement settlement, Raid raid) {
@@ -417,7 +617,9 @@ public final class SettlementRaidManager {
     private static void removeRaidMobs(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
         if (level == null) return;
-        int radius = settlement.tier().radius + 64;
+        int targetRadius = SettlementTier.values()[Math.max(0,
+            Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius;
+        int radius = targetRadius + 96;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area, m -> m.getTags().contains(raid.tag()))) mob.discard();
     }

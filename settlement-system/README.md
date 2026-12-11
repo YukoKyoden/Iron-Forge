@@ -15,7 +15,8 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 - Each promotion requires a successful Pillager-style PvE raid. `/settlement upgrade` commits the tier cost and starts a preparation period followed by increasingly difficult waves.
 - Preparation time is 30 seconds plus 10 seconds per registered Watchtower.
 - Raids spawn vanilla pillagers, vindicators and higher-tier champions (ravagers, witches and evokers) around the settlement in safe, already-loaded terrain.
-- Raiders use vanilla navigation toward the Town Center. Reaching its assault radius damages Core Integrity. A zero-integrity Town Center loses the raid but is never destroyed as a block.
+- Raiders use vanilla navigation toward eight possible approach positions around the Town Center. Spawn searches cover multiple rings outside the next-tier claim, inspect lower terrain surfaces, and validate each mob's collision and route both before and after it enters the world. Reaching the core's assault radius damages Core Integrity. A zero-integrity Town Center loses the raid but is never destroyed as a block.
+- Spawn diagnostics report loaded terrain, safe positions and route checks. End Rod particles mark accepted spawn points, Happy Villager particles mark Town Center approaches, and smoke/angry particles mark rejected candidates. Raiders follow actual block collision and pathfinding; they never teleport through walls. Open settlements require no walls or terraforming.
 - Ballistas automatically damage nearby raid mobs; traps damage and slow nearby raid mobs. Defensive capacity is tier-limited.
 - Promotion costs:
   - Settlement: 32 iron ingots, 32 stone bricks, 8 gold ingots and 15 XP levels.

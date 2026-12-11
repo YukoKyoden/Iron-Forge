@@ -31,6 +31,19 @@ public final class SettlementMathTest {
         check(SettlementMath.promotionCostLevels(SettlementTier.SETTLEMENT) == 15, "settlement promotion level cost");
         check(SettlementMath.promotionCostLevels(SettlementTier.TOWN) == 30, "town promotion level cost");
         check(SettlementMath.promotionCostLevels(SettlementTier.KINGDOM) == 50, "kingdom promotion level cost");
+        check(SettlementMath.raidSpawnRadius(40, 0, 6) == 56, "raid spawn starts outside next-tier claim");
+        check(SettlementMath.raidSpawnRadius(40, 5, 6) == 120, "raid spawn outer ring");
+        check(SettlementMath.raidSpawnRadius(40, 3, 6) > SettlementMath.raidSpawnRadius(40, 2, 6), "raid spawn rings expand");
+        int[][] approaches = SettlementMath.raidApproachOffsets();
+        check(approaches.length == 8, "eight town center approaches");
+        for (int i = 0; i < approaches.length; i++) {
+            int distanceSquared = approaches[i][0] * approaches[i][0] + approaches[i][1] * approaches[i][1];
+            check(distanceSquared > 0 && distanceSquared <= 16, "approach remains in core threat radius " + i);
+            for (int j = i + 1; j < approaches.length; j++) {
+                check(approaches[i][0] != approaches[j][0] || approaches[i][1] != approaches[j][1],
+                    "approach offsets are unique " + i + "/" + j);
+            }
+        }
         check(SettlementMath.watchtowersSpaced(new int[]{0, 20}, new int[]{0, 0}, 2, 16), "spaced watchtowers");
         check(!SettlementMath.watchtowersSpaced(new int[]{0, 10}, new int[]{0, 0}, 2, 16), "clustered watchtowers");
         check(SettlementMath.watchtowersSpaced(new int[]{0}, new int[]{0}, 0, 16), "no tower requirement");
