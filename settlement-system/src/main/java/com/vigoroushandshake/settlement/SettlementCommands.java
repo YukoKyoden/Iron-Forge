@@ -73,7 +73,10 @@ public final class SettlementCommands {
             + " | Members " + s.memberCount() + "/" + s.tier().memberLimit
             + " | Buildings " + s.buildingCount() + "/" + s.tier().buildingLimit));
         p.sendSystemMessage(Component.literal("Defense " + s.count("defense") + " · Industry " + s.count("industry")
-            + " · Living " + s.count("living") + " | Raid wins " + s.raidWins() + " · Defenses " + s.raidDefenses()));
+            + " · Living " + s.count("living") + " | Watchtowers " + s.count("watchtower") + "/"
+            + s.tier().requiredWatchtowers + " | Defense structures " + s.defenseStructureCount() + "/" + s.tier().defenseCapacity));
+        p.sendSystemMessage(Component.literal("Town Center integrity " + Math.round(s.coreIntegrity()) + "/"
+            + Math.round(s.maxCoreIntegrity()) + " | Raid wins " + s.raidWins() + " · Defenses " + s.raidDefenses()));
         return 1;
     }
 
