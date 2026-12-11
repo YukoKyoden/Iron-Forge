@@ -152,18 +152,152 @@ public final class SettlementCommands {
         if (s == null || !s.owner.equals(p.getUUID())) { p.sendSystemMessage(Component.literal("Only the owner can upgrade a settlement.")); return 0; }
         SettlementTier next = s.tier().next();
         if (next == s.tier()) { p.sendSystemMessage(Component.literal("This settlement is already a Kingdom.")); return 0; }
-        int required = SettlementMath.buildingsRequiredFor(next);
-        if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) {
-            p.sendSystemMessage(Component.literal("To reach " + next.label + ", register at least " + required
-                + " Defense, " + required + " Industry, and " + required + " Living buildings."));
-            return 0;
-        }
         if (!data.canUpgrade(s)) {
-            p.sendSystemMessage(Component.literal("The expanded territory would overlap another settlement."));
+            p.sendSystemMessage(Component.literal("Promotion requirements are incomplete. You need "
+                + SettlementMath.buildingsRequiredFor(next) + " Defense, Industry and Living buildings, "
+                + next.requiredWatchtowers + " watchtowers spaced at least 16 blocks apart, and free territory for expansion."));
             return 0;
         }
-        if (!data.upgrade(s)) return 0;
-        p.sendSystemMessage(Component.literal(s.name + " is now a " + s.tier().label + ". Territory radius: " + s.tier().radius + " blocks."));
+        if (s.coreIntegrity() <= 0.0F) {
+            p.sendSystemMessage(Component.literal("Repair the Town Center before attempting another promotion raid."));
+            return 0;
+        }
+        if (SettlementRaidManager.isActive(s)) {
+            p.sendSystemMessage(Component.literal("A settlement raid is already active."));
+            return 0;
+        }
+        if (!data.promotionPaidFor(s, next)) {
+            if (!SettlementCosts.canPay(p, next)) {
+                p.sendSystemMessage(Component.literal("Promotion requires " + SettlementCosts.describe(next) + "."));
+                return 0;
+            }
+            SettlementCosts.pay(p, next);
+            data.markPromotionPaid(s, next);
+            p.sendSystemMessage(Component.literal("Promotion materials and XP are committed. They remain invested if the raid is lost."));
+        }
+        if (!SettlementRaidManager.startPromotion(p, s)) {
+            p.sendSystemMessage(Component.literal("Could not start the promotion raid. Your committed materials are retained; try again shortly."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int repairCore(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement s = managedOrCurrent(p, data);
+        if (s == null || !data.canManage(s, p.getUUID())) {
+            p.sendSystemMessage(Component.literal("Only the owner or a steward can repair the Town Center."));
+            return 0;
+        }
+        if (s.coreIntegrity() >= s.maxCoreIntegrity()) {
+            p.sendSystemMessage(Component.literal("The Town Center is already fully repaired."));
+            return 0;
+        }
+        if (!SettlementCosts.payRepair(p, 8)) {
+            p.sendSystemMessage(Component.literal("Repairing the Town Center requires 8 iron ingots and 3 XP levels."));
+            return 0;
+        }
+        data.repairCore(s, 50.0F);
+        p.sendSystemMessage(Component.literal("Town Center repaired to " + Math.round(s.coreIntegrity())
+            + "/" + Math.round(s.maxCoreIntegrity()) + " integrity."));
+        return 1;
+    }
+
+    private static SettlementData.Settlement wallSettlement(ServerPlayer p, SettlementData data) {
+        SettlementData.Settlement settlement = managedOrCurrent(p, data);
+        return settlement != null && data.canManage(settlement, p.getUUID()) ? settlement : null;
+    }
+
+    private static List<BlockPos> wallPlan(ServerPlayer p, SettlementData data, String style, int height) {
+        if (!style.equals("palisade") && !style.equals("stone") && !style.equals("fortified")) return List.of();
+        BlockPos start = SettlementConstructionData.selection(p, false);
+        BlockPos end = SettlementConstructionData.selection(p, true);
+        if (start == null || end == null) return List.of();
+        SettlementData.Settlement a = data.findAt(p.level().dimension().location(), start);
+        SettlementData.Settlement b = data.findAt(p.level().dimension().location(), end);
+        if (a == null || b == null || !a.id.equals(b.id)) return List.of();
+        return SettlementConstructionData.plan(start, end, height, style, a.positions("gatehouse"));
+    }
+
+    private static Block wallMaterial(ServerPlayer p) {
+        if (p.getOffhandItem().isEmpty()) return Blocks.AIR;
+        return Block.byItem(p.getOffhandItem().getItem());
+    }
+
+    private static int wallPreview(CommandSourceStack source, String style, int height) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Stand inside a settlement you own or steward to plan its walls."));
+            return 0;
+        }
+        List<BlockPos> positions = wallPlan(p, data, style, height);
+        Block material = wallMaterial(p);
+        if (positions.isEmpty() || material == Blocks.AIR) {
+            p.sendSystemMessage(Component.literal("Select two points with the Builder's Wand, hold a block in your offhand, and choose palisade, stone or fortified."));
+            return 0;
+        }
+        if (positions.size() > 768) {
+            p.sendSystemMessage(Component.literal("This wall plan is too large. Maximum: 96 blocks long by 8 high."));
+            return 0;
+        }
+        var level = p.serverLevel();
+        for (BlockPos pos : positions) {
+            level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5D, pos.getY() + 0.5D,
+                pos.getZ() + 0.5D, 1, 0, 0, 0, 0);
+        }
+        p.sendSystemMessage(Component.literal("Wall preview: " + positions.size() + " blocks of "
+            + material.getName().getString() + ". Style: " + style + ". Gatehouse openings remain clear."));
+        return 1;
+    }
+
+    private static int wallBuild(CommandSourceStack source, String style, int height) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Only an owner or steward can start settlement construction."));
+            return 0;
+        }
+        List<BlockPos> positions = wallPlan(p, data, style, height);
+        Block material = wallMaterial(p);
+        if (positions.isEmpty() || material == Blocks.AIR) {
+            p.sendSystemMessage(Component.literal("Invalid wall plan. Select two endpoints with the Builder's Wand and hold a block in your offhand."));
+            return 0;
+        }
+        if (!SettlementConstructionData.get(source.getServer()).start(p, settlement, positions, material, style)) {
+            p.sendSystemMessage(Component.literal("Construction could not start. Check material quantity, obstructions, territory boundaries and active projects."));
+            return 0;
+        }
+        p.sendSystemMessage(Component.literal("Wall construction started: " + positions.size()
+            + " blocks. Materials are committed; construction proceeds gradually while chunks remain loaded."));
+        return 1;
+    }
+
+    private static int wallResume(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        boolean resumed = settlement != null && SettlementConstructionData.get(source.getServer()).resume(settlement);
+        p.sendSystemMessage(Component.literal(resumed ? "Wall construction resumed." : "No paused wall project was found."));
+        return resumed ? 1 : 0;
+    }
+
+    private static int wallCancel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        boolean cancelled = settlement != null && SettlementConstructionData.get(source.getServer()).cancel(settlement);
+        p.sendSystemMessage(Component.literal(cancelled ? "Wall project cancelled. Unused materials are not refunded." : "No wall project was found."));
+        return cancelled ? 1 : 0;
+    }
+
+    private static int wallStatus(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData.Settlement settlement = managedOrCurrent(p, SettlementData.get(source.getServer()));
+        p.sendSystemMessage(Component.literal(SettlementConstructionData.get(source.getServer()).status(settlement)));
         return 1;
     }
 
