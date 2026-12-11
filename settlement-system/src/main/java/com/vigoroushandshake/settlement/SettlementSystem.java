@@ -19,5 +19,6 @@ public final class SettlementSystem {
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onEntityInteractSpecific);
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onExplosion);
+        NeoForge.EVENT_BUS.addListener(SettlementProtection::onMobGriefing);
     }
 }
