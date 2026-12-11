@@ -65,7 +65,7 @@ public final class SettlementEvents {
             return;
         }
         if (state.is(SettlementBlocks.DEFENSE.get()) || state.is(SettlementBlocks.INDUSTRY.get()) || state.is(SettlementBlocks.LIVING.get())) {
-            SettlementData.get(player.server).removeBuilding(player.level().dimension().location(), event.getPos());
+            SettlementData.get(player.getServer()).removeBuilding(player.level().dimension().location(), event.getPos());
         }
     }
 
