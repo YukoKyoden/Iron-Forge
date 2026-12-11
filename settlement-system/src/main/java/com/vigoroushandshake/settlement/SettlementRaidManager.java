@@ -94,6 +94,7 @@ public final class SettlementRaidManager {
                 }
                 raid.lastWaveSpawned = now;
                 raid.nextActionAt = now + 1200L;
+                level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
                 notifySettlement(server, settlement, "Wave 1/" + raid.totalWaves + " has arrived!");
                 save(server);
                 continue;
@@ -116,9 +117,16 @@ public final class SettlementRaidManager {
                 }
                 if (coreThreat && now - raid.lastCoreHit >= 40L) {
                     raid.lastCoreHit = now;
+                    float before = settlement.coreIntegrity();
                     boolean destroyed = data.damageCore(settlement, 4.0F + raid.targetTier * 2.0F);
-                    notifySettlement(server, settlement, "The Town Center is under attack! Integrity: "
-                        + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity()) + ".");
+                    float after = settlement.coreIntegrity();
+                    if (before >= settlement.maxCoreIntegrity() - 0.01F) {
+                        notifySettlement(server, settlement, "Raiders have reached the Town Center!");
+                    } else if (before > settlement.maxCoreIntegrity() * 0.5F && after <= settlement.maxCoreIntegrity() * 0.5F) {
+                        notifySettlement(server, settlement, "Warning: Town Center integrity is below 50%!");
+                    } else if (before > settlement.maxCoreIntegrity() * 0.25F && after <= settlement.maxCoreIntegrity() * 0.25F) {
+                        notifySettlement(server, settlement, "Critical: Town Center integrity is below 25%!");
+                    }
                     if (destroyed) {
                         fail(server, data, settlement, raid, "The Town Center was overwhelmed. The settlement remains protected, but the promotion raid was lost.");
                         iterator.remove(); save(server); continue;
@@ -136,6 +144,7 @@ public final class SettlementRaidManager {
                     }
                     raid.lastWaveSpawned = now;
                     raid.nextActionAt = now + 1200L;
+                    level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
                     notifySettlement(server, settlement, "Wave " + raid.wave + "/" + raid.totalWaves + " is approaching!");
                     save(server);
                 }
