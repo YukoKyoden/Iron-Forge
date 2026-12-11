@@ -95,12 +95,22 @@ public final class SettlementData extends SavedData {
         if (s != null) { s.name = name; setDirty(); }
     }
 
-    public boolean upgrade(Settlement s) {
+    public boolean canUpgrade(Settlement s) {
         if (s == null || s.tier() == SettlementTier.KINGDOM) return false;
         SettlementTier next = s.tier().next();
         int required = SettlementMath.buildingsRequiredFor(next);
         if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
-        s.tier = next.ordinal();
+        for (Settlement other : settlements.values()) {
+            if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
+            if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.tier().radius,
+                    s.center.getX(), s.center.getZ(), next.radius)) return false;
+        }
+        return true;
+    }
+
+    public boolean upgrade(Settlement s) {
+        if (!canUpgrade(s)) return false;
+        s.tier = s.tier().next().ordinal();
         setDirty();
         return true;
     }
