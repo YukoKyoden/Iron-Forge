@@ -163,7 +163,7 @@ public final class SettlementCommands {
             p.sendSystemMessage(Component.literal("Repair the Town Center before attempting another promotion raid."));
             return 0;
         }
-        if (SettlementRaidManager.isActive(s)) {
+        if (SettlementRaidManager.isActive(source.getServer(), s)) {
             p.sendSystemMessage(Component.literal("A settlement raid is already active."));
             return 0;
         }
