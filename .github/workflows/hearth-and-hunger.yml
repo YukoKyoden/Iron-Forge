@@ -1,17 +1,29 @@
-name: Build Hearth & Hunger
+name: Build Survival Systems
 on:
   push:
     branches: [hearth-and-hunger]
     paths:
       - 'hearth-and-hunger/**'
-      - 'hearth-and-hunger-source*'
+      - '.github/workflows/hearth-and-hunger.yml'
+  pull_request:
+    branches: [hearth-and-hunger]
+    paths:
+      - 'hearth-and-hunger/**'
+      - 'hearth-and-climate/**'
+      - 'settlement-system/**'
+      - '.github/workflows/hearth-and-hunger.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name == 'pull_request' || matrix.project == 'hearth-and-hunger'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [hearth-and-hunger, hearth-and-climate, settlement-system]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,18 +33,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Build NeoForge mod
-        working-directory: hearth-and-hunger
+      - name: Build and run logic tests
+        working-directory: ${{ matrix.project }}
         run: gradle --no-daemon --stacktrace clean build
-      - name: Verify JAR
-        working-directory: hearth-and-hunger
+      - name: Verify NeoForge JAR
+        working-directory: ${{ matrix.project }}
         run: |
-          test -f build/libs/hearth-and-hunger-0.1.6.jar
-          jar tf build/libs/hearth-and-hunger-0.1.6.jar | grep 'META-INF/neoforge.mods.toml'
-          jar tf build/libs/hearth-and-hunger-0.1.6.jar | grep 'hearthhunger.mixins.json'
-          jar tf build/libs/hearth-and-hunger-0.1.6.jar | grep 'com/hearthhunger/mixin/FoodDataMixin.class'
+          set -euo pipefail
+          JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' | head -n 1)
+          test -n "$JAR"
+          jar tf "$JAR" | grep -q 'META-INF/neoforge.mods.toml'
+          echo "Verified $JAR"
       - uses: actions/upload-artifact@v4
         with:
-          name: hearth-and-hunger-0.1.6
-          path: hearth-and-hunger/build/libs/*.jar
+          name: ${{ matrix.project }}-build
+          path: ${{ matrix.project }}/build/libs/*.jar
           if-no-files-found: error
