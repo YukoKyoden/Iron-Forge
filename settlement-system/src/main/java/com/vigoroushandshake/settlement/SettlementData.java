@@ -101,7 +101,9 @@ public final class SettlementData extends SavedData {
         int required = SettlementMath.buildingsRequiredFor(next);
         if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
         List<BlockPos> towers = s.positions("watchtower");
-        if (!SettlementMath.watchtowersSpaced(towers, next.requiredWatchtowers, 16)) return false;
+        int[] towerX = towers.stream().mapToInt(BlockPos::getX).toArray();
+        int[] towerZ = towers.stream().mapToInt(BlockPos::getZ).toArray();
+        if (!SettlementMath.watchtowersSpaced(towerX, towerZ, next.requiredWatchtowers, 16)) return false;
         for (Settlement other : settlements.values()) {
             if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
             if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.tier().radius,
