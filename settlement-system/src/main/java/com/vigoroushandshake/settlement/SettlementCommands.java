@@ -78,6 +78,9 @@ public final class SettlementCommands {
             + s.tier().requiredWatchtowers + " | Defense structures " + s.defenseStructureCount() + "/" + s.tier().defenseCapacity));
         p.sendSystemMessage(Component.literal("Town Center integrity " + Math.round(s.coreIntegrity()) + "/"
             + Math.round(s.maxCoreIntegrity()) + " | Raid wins " + s.raidWins() + " · Defenses " + s.raidDefenses()));
+        p.sendSystemMessage(Component.literal("Promotion raid: "
+            + (SettlementRaidManager.isActive(source.getServer(), s) ? "Active" : "Inactive")
+            + " | " + SettlementConstructionData.get(source.getServer()).status(s)));
         return 1;
     }
 
