@@ -152,6 +152,10 @@ public final class SettlementData extends SavedData {
         if (s != null) { s.promotionPaidTier = -1; setDirty(); }
     }
 
+    public void recordPromotionWin(Settlement s) {
+        if (s != null) { s.raidWins++; setDirty(); }
+    }
+
     public boolean damageCore(Settlement s, float amount) {
         if (s == null || amount <= 0) return false;
         s.coreIntegrity = Math.max(0.0F, s.coreIntegrity - amount);
