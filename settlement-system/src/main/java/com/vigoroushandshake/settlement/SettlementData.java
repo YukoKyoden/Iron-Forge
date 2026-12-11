@@ -1,0 +1,324 @@
+package com.vigoroushandshake.settlement;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.network.chat.Component;
+
+public final class SettlementData extends SavedData {
+    private static final String DATA_NAME = "vigorous_handshake_settlements";
+    private final Map<UUID, Settlement> settlements = new LinkedHashMap<>();
+    private final Map<UUID, UUID> homes = new HashMap<>();
+    private Raid activeRaid;
+    private long lastScheduledDay = -1;
+
+    public static SettlementData get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+            new SavedData.Factory<>(SettlementData::new, SettlementData::load), DATA_NAME);
+    }
+
+    public Collection<Settlement> all() { return Collections.unmodifiableCollection(settlements.values()); }
+    public Settlement get(UUID id) { return settlements.get(id); }
+    public Settlement ownedBy(UUID player) {
+        for (Settlement s : settlements.values()) if (s.owner.equals(player)) return s;
+        return null;
+    }
+    public Settlement homeOf(UUID player) { return get(homes.get(player)); }
+
+    public Settlement findAt(ResourceLocation dimension, BlockPos pos) {
+        for (Settlement s : settlements.values()) {
+            if (!s.dimension.equals(dimension)) continue;
+            if (SettlementMath.inside(s.center.getX(), s.center.getZ(), pos.getX(), pos.getZ(), s.tier().radius)) return s;
+        }
+        return null;
+    }
+
+    public Settlement findByName(String name) {
+        for (Settlement s : settlements.values()) if (s.name.equalsIgnoreCase(name)) return s;
+        return null;
+    }
+
+    public boolean overlaps(ResourceLocation dimension, BlockPos pos, SettlementTier tier) {
+        for (Settlement s : settlements.values()) {
+            if (s.dimension.equals(dimension) && SettlementMath.overlaps(
+                s.center.getX(), s.center.getZ(), s.tier().radius,
+                pos.getX(), pos.getZ(), tier.radius)) return true;
+        }
+        return false;
+    }
+
+    public Settlement create(UUID owner, String name, ResourceLocation dimension, BlockPos center) {
+        Settlement s = new Settlement(UUID.randomUUID(), owner, name, dimension, center);
+        s.members.put(owner, "OWNER");
+        settlements.put(s.id, s);
+        setDirty();
+        return s;
+    }
+
+    public void remove(UUID id) {
+        Settlement s = settlements.remove(id);
+        if (s == null) return;
+        homes.values().removeIf(id::equals);
+        if (activeRaid != null && (activeRaid.attacker.equals(id) || activeRaid.defender.equals(id))) activeRaid = null;
+        setDirty();
+    }
+
+    public boolean setHome(UUID player, Settlement s) {
+        if (s == null || !s.members.containsKey(player)) return false;
+        homes.put(player, s.id);
+        setDirty();
+        return true;
+    }
+
+    public boolean addMember(Settlement s, UUID player) {
+        if (s == null || s.members.containsKey(player) || s.members.size() >= s.tier().memberLimit) return false;
+        s.members.put(player, "MEMBER");
+        setDirty();
+        return true;
+    }
+
+    public boolean removeMember(Settlement s, UUID player) {
+        if (s == null || player.equals(s.owner) || s.members.remove(player) == null) return false;
+        if (Objects.equals(homes.get(player), s.id)) homes.remove(player);
+        setDirty();
+        return true;
+    }
+
+    public void rename(Settlement s, String name) {
+        if (s != null) { s.name = name; setDirty(); }
+    }
+
+    public boolean upgrade(Settlement s) {
+        if (s == null || s.tier() == SettlementTier.KINGDOM) return false;
+        SettlementTier next = s.tier().next();
+        int required = SettlementMath.buildingsRequiredFor(next);
+        if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
+        s.tier = next.ordinal();
+        setDirty();
+        return true;
+    }
+
+    public boolean addBuilding(Settlement s, BlockPos pos, String type) {
+        if (s == null || s.buildings.containsKey(pos.asLong()) || s.buildings.size() >= s.tier().buildingLimit) return false;
+        if (BuildingType.fromId(type) == null) return false;
+        s.buildings.put(pos.asLong(), type);
+        setDirty();
+        return true;
+    }
+
+    public void removeBuilding(ResourceLocation dimension, BlockPos pos) {
+        for (Settlement s : settlements.values()) {
+            if (s.dimension.equals(dimension) && s.buildings.remove(pos.asLong()) != null) setDirty();
+        }
+    }
+
+    public boolean canManage(Settlement s, UUID player) {
+        if (s == null) return false;
+        String role = s.members.get(player);
+        return "OWNER".equals(role) || "STEWARD".equals(role);
+    }
+
+    public void setPlayerRaids(Settlement s, boolean enabled) {
+        if (s != null) { s.playerRaidsEnabled = enabled; setDirty(); }
+    }
+    public void setScheduledRaids(Settlement s, boolean enabled) {
+        if (s != null) { s.scheduledRaidsOptIn = enabled; setDirty(); }
+    }
+
+    public int count(Settlement s, String type) { return s == null ? 0 : s.count(type); }
+
+    public boolean startRaid(Settlement attacker, Settlement defender, boolean scheduled, long gameTime) {
+        if (activeRaid != null || attacker == null || defender == null || attacker.id.equals(defender.id)) return false;
+        if (scheduled && (!attacker.scheduledRaidsOptIn || !defender.scheduledRaidsOptIn)) return false;
+        if (!scheduled && (!attacker.playerRaidsEnabled || !defender.playerRaidsEnabled)) return false;
+        activeRaid = new Raid(attacker.id, defender.id, gameTime, 0, scheduled);
+        setDirty();
+        return true;
+    }
+
+    public void updateRaids(MinecraftServer server) {
+        long day = server.overworld().getDayTime() / 24000L;
+        long now = server.overworld().getGameTime();
+        if (activeRaid == null && day > lastScheduledDay) {
+            lastScheduledDay = day;
+            List<Settlement> opted = settlements.values().stream()
+                .filter(s -> s.scheduledRaidsOptIn)
+                .sorted(Comparator.comparing(s -> s.name.toLowerCase(Locale.ROOT)))
+                .toList();
+            for (int i = 0; i < opted.size(); i++) {
+                Settlement a = opted.get(i);
+                Settlement b = null;
+                for (int j = i + 1; j < opted.size(); j++) {
+                    if (opted.get(j).dimension.equals(a.dimension)) { b = opted.get(j); break; }
+                }
+                if (b != null && startRaid(a, b, true, now)) {
+                    notifyRaid(server, "Scheduled raid started: " + a.name + " vs " + b.name + ".");
+                    break;
+                }
+            }
+        }
+
+        if (activeRaid == null) return;
+        Settlement attacker = get(activeRaid.attacker), defender = get(activeRaid.defender);
+        if (attacker == null || defender == null) { activeRaid = null; setDirty(); return; }
+
+        int attackers = 0, defenders = 0;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!player.level().dimension().location().equals(defender.dimension)) continue;
+            if (!SettlementMath.inside(defender.center.getX(), defender.center.getZ(),
+                    player.blockPosition().getX(), player.blockPosition().getZ(), 16)) continue;
+            if (attacker.members.containsKey(player.getUUID())) attackers++;
+            if (defender.members.containsKey(player.getUUID())) defenders++;
+        }
+        activeRaid.progress += (attackers - defenders) * 10;
+        int threshold = SettlementMath.raidThreshold(defender.count("defense"));
+        if (activeRaid.progress >= threshold) finishRaid(server, attacker, defender, true);
+        else if (activeRaid.progress <= -threshold) finishRaid(server, attacker, defender, false);
+        else if (now - activeRaid.startedAt >= 6000) finishRaid(server, attacker, defender, activeRaid.progress > 0);
+        else setDirty();
+    }
+
+    private void finishRaid(MinecraftServer server, Settlement attacker, Settlement defender, boolean attackerWon) {
+        if (attackerWon) attacker.raidWins++;
+        else defender.raidDefenses++;
+        notifyRaid(server, attackerWon ? attacker.name + " won the raid against " + defender.name + "."
+                                      : defender.name + " defended against " + attacker.name + ".");
+        activeRaid = null;
+        setDirty();
+    }
+
+    private void notifyRaid(MinecraftServer server, String message) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            player.sendSystemMessage(Component.literal("[Settlements] " + message));
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag list = new ListTag();
+        for (Settlement s : settlements.values()) {
+            CompoundTag st = new CompoundTag();
+            st.putUUID("id", s.id); st.putUUID("owner", s.owner);
+            st.putString("name", s.name); st.putString("dimension", s.dimension.toString());
+            st.putLong("center", s.center.asLong()); st.putInt("tier", s.tier);
+            st.putBoolean("playerRaidsEnabled", s.playerRaidsEnabled);
+            st.putBoolean("scheduledRaidsOptIn", s.scheduledRaidsOptIn);
+            st.putInt("raidWins", s.raidWins); st.putInt("raidDefenses", s.raidDefenses);
+            ListTag members = new ListTag();
+            for (var entry : s.members.entrySet()) {
+                CompoundTag m = new CompoundTag(); m.putUUID("player", entry.getKey()); m.putString("role", entry.getValue()); members.add(m);
+            }
+            st.put("members", members);
+            ListTag buildings = new ListTag();
+            for (var entry : s.buildings.entrySet()) {
+                CompoundTag b = new CompoundTag(); b.putLong("pos", entry.getKey()); b.putString("type", entry.getValue()); buildings.add(b);
+            }
+            st.put("buildings", buildings);
+            list.add(st);
+        }
+        tag.put("settlements", list);
+        ListTag homeList = new ListTag();
+        for (var entry : homes.entrySet()) {
+            CompoundTag h = new CompoundTag(); h.putUUID("player", entry.getKey()); h.putUUID("settlement", entry.getValue()); homeList.add(h);
+        }
+        tag.put("homes", homeList);
+        tag.putLong("lastScheduledDay", lastScheduledDay);
+        if (activeRaid != null) {
+            CompoundTag raid = new CompoundTag();
+            raid.putUUID("attacker", activeRaid.attacker); raid.putUUID("defender", activeRaid.defender);
+            raid.putLong("startedAt", activeRaid.startedAt); raid.putInt("progress", activeRaid.progress);
+            raid.putBoolean("scheduled", activeRaid.scheduled);
+            tag.put("activeRaid", raid);
+        }
+        return tag;
+    }
+
+    public static SettlementData load(CompoundTag tag, HolderLookup.Provider registries) {
+        SettlementData data = new SettlementData();
+        ListTag list = tag.getList("settlements", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag st = list.getCompound(i);
+            Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
+                ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
+            s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
+            s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
+            s.scheduledRaidsOptIn = st.getBoolean("scheduledRaidsOptIn");
+            s.raidWins = st.getInt("raidWins"); s.raidDefenses = st.getInt("raidDefenses");
+            ListTag members = st.getList("members", Tag.TAG_COMPOUND);
+            for (int j = 0; j < members.size(); j++) {
+                CompoundTag m = members.getCompound(j);
+                s.members.put(m.getUUID("player"), m.getString("role"));
+            }
+            ListTag buildings = st.getList("buildings", Tag.TAG_COMPOUND);
+            for (int j = 0; j < buildings.size(); j++) {
+                CompoundTag b = buildings.getCompound(j);
+                s.buildings.put(b.getLong("pos"), b.getString("type"));
+            }
+            data.settlementInsert(s);
+        }
+        ListTag homeList = tag.getList("homes", Tag.TAG_COMPOUND);
+        for (int i = 0; i < homeList.size(); i++) {
+            CompoundTag h = homeList.getCompound(i);
+            data.homes.put(h.getUUID("player"), h.getUUID("settlement"));
+        }
+        data.lastScheduledDay = tag.getLong("lastScheduledDay");
+        if (tag.contains("activeRaid", Tag.TAG_COMPOUND)) {
+            CompoundTag r = tag.getCompound("activeRaid");
+            data.activeRaid = new Raid(r.getUUID("attacker"), r.getUUID("defender"),
+                r.getLong("startedAt"), r.getInt("progress"), r.getBoolean("scheduled"));
+        }
+        return data;
+    }
+
+    private void settlementInsert(Settlement s) { settlements.put(s.id, s); }
+
+    public static final class Settlement {
+        public final UUID id;
+        public final UUID owner;
+        public String name;
+        public final ResourceLocation dimension;
+        public final BlockPos center;
+        int tier;
+        final Map<UUID, String> members = new LinkedHashMap<>();
+        final Map<Long, String> buildings = new LinkedHashMap<>();
+        boolean playerRaidsEnabled;
+        boolean scheduledRaidsOptIn;
+        int raidWins;
+        int raidDefenses;
+
+        Settlement(UUID id, UUID owner, String name, ResourceLocation dimension, BlockPos center) {
+            this.id = id; this.owner = owner; this.name = name; this.dimension = dimension; this.center = center;
+        }
+        public SettlementTier tier() { return SettlementTier.values()[tier]; }
+        public int memberCount() { return members.size(); }
+        public int buildingCount() { return buildings.size(); }
+        public int count(String type) {
+            int n = 0; for (String value : buildings.values()) if (value.equals(type)) n++;
+            return n;
+        }
+        public boolean isMember(UUID player) { return members.containsKey(player); }
+        public boolean playerRaidsEnabled() { return playerRaidsEnabled; }
+        public boolean scheduledRaidsOptIn() { return scheduledRaidsOptIn; }
+        public int raidWins() { return raidWins; }
+        public int raidDefenses() { return raidDefenses; }
+    }
+
+    private static final class Raid {
+        final UUID attacker;
+        final UUID defender;
+        final long startedAt;
+        int progress;
+        final boolean scheduled;
+        Raid(UUID attacker, UUID defender, long startedAt, int progress, boolean scheduled) {
+            this.attacker = attacker; this.defender = defender; this.startedAt = startedAt;
+            this.progress = progress; this.scheduled = scheduled;
+        }
+    }
+}
