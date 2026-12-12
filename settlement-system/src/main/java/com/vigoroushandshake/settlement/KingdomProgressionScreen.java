@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class KingdomProgressionScreen extends Screen {
     private static final int PANEL_W = 650;
     private static final int PANEL_H = 400;
-    private static final int REQUIREMENTS_PER_PAGE = 10;
+    private static final int REQUIREMENTS_PER_PAGE = 8;
 
     private SettlementNetworking.TownCenterDataS2C data;
     private int selectedTier = -1;
@@ -77,8 +77,8 @@ public final class KingdomProgressionScreen extends Screen {
             requirementPage = Math.max(0, requirementPage - 1);
         }).bounds(x + 180, y + 346, 26, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("›"), b -> {
-            int pages = Math.max(1, (data == null ? 0 : data.progressionRequirements().size())
-                + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE;
+            int pages = Math.max(1, ((data == null ? 0 : data.progressionRequirements().size())
+                + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE);
             requirementPage = Math.min(Math.max(0, pages - 1), requirementPage + 1);
         }).bounds(x + 210, y + 346, 26, 20).build());
 
@@ -87,7 +87,7 @@ public final class KingdomProgressionScreen extends Screen {
                 onClose();
                 return;
             }
-            this.minecraft.setScreen(new TownCenterScreen(data));
+            net.minecraft.client.Minecraft.getInstance().setScreen(new TownCenterScreen(data));
             PacketDistributor.sendToServer(new SettlementNetworking.RequestTownCenterC2S(
                 data.coreX(), data.coreY(), data.coreZ()));
         }).bounds(x + PANEL_W - 174, y + PANEL_H - 30, 156, 20).build());
@@ -125,7 +125,7 @@ public final class KingdomProgressionScreen extends Screen {
             int iy = y + 83 + i * 38;
             g.renderItem(tierIcon(tier), x + 25, iy);
             if (i == current.ordinal()) {
-                g.fill(x + 18, iy - 3, x + 160, iy + 23, 0x5533AA55);
+                g.fill(x + 18, iy - 3, x + 21, iy + 23, 0xFF55FF55);
                 g.drawString(this.font, "CURRENT", x + 105, iy + 5, 0xFF55FF55, true);
             } else if (i == current.next().ordinal()) {
                 g.drawString(this.font, "NEXT", x + 112, iy + 5, 0xFFFFD55F, true);
@@ -162,28 +162,27 @@ public final class KingdomProgressionScreen extends Screen {
             for (int i = start; i < end; i++) {
                 String line = requirements.get(i);
                 boolean complete = line.startsWith("✓");
-                SettlementGuiStyle.row(g, rx - 3, y + 163 + (i - start) * 17, rw - 2, 16);
-                g.drawString(this.font, line, rx + 3, y + 167 + (i - start) * 17,
+                SettlementGuiStyle.row(g, rx - 3, y + 226 + (i - start) * 14, rw - 2, 13);
+                g.drawString(this.font, line, rx + 3, y + 228 + (i - start) * 14,
                     complete ? 0xFF77DD77 : 0xFFFF7777);
             }
             g.drawString(this.font, requirements.isEmpty() ? "No additional requirements."
                 : "Page " + (requirementPage + 1) + " / " + pages + "   •   " + requirements.size() + " milestones",
-                rx + 4, y + 350, 0xFFAAAAAA);
+                rx + 62, y + 350, 0xFFAAAAAA);
         }
     }
 
     private void renderNextTier(GuiGraphics g, int x, int y, int width, SettlementTier tier) {
-        g.drawString(this.font, "YOUR NEXT KINGDOM LEVEL", x, y + 116, 0xFF55FF55, true);
-        g.drawWordWrap(this.font, Component.literal(tier.threatDescription), x, y + 130, width, 0xFFE0E0E0);
-        g.drawString(this.font, "ON UNLOCK", x, y + 148, 0xFFFFD55F, true);
-        g.drawString(this.font, "Territory: " + tier.radius + " blocks   •   Members: " + tier.memberLimit,
-            x, y + 160, 0xFFE0E0E0);
-        g.drawString(this.font, "Buildings: " + tier.buildingLimit + "   •   Defense slots: " + tier.defenseCapacity
-            + "   •   Raid waves: " + tier.raidWaves, x, y + 173, 0xFFE0E0E0);
-        g.drawWordWrap(this.font, Component.literal("Equipment: " + tier.equipmentSummary()),
-            x, y + 188, width, 0xFFCCCCCC);
+        g.drawString(this.font, "NEXT KINGDOM LEVEL", x, y + 116, 0xFF55FF55, true);
+        g.drawString(this.font, "Territory: " + tier.radius + " blocks   •   Members: " + tier.memberLimit
+            + "   •   Buildings: " + tier.buildingLimit, x, y + 132, 0xFFE0E0E0);
+        g.drawString(this.font, "Defense slots: " + tier.defenseCapacity + "   •   Watchtowers: "
+            + tier.requiredWatchtowers + "   •   Raid waves: " + tier.raidWaves, x, y + 147, 0xFFE0E0E0);
+        g.drawWordWrap(this.font, Component.literal("World threat: " + tier.threatDescription),
+            x, y + 163, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Unlocks: " + tier.unlockSummary()),
-            x, y + 208, width, 0xFFCCCCCC);
+            x, y + 184, width, 0xFFCCCCCC);
+        g.drawString(this.font, "REQUIREMENTS TO ADVANCE", x, y + 211, 0xFFFFD55F, true);
     }
 
     private void renderTierEffects(GuiGraphics g, int x, int y, int width, SettlementTier tier, boolean reached) {
