@@ -24,6 +24,11 @@ public final class TownCenterScreen extends Screen {
         this.data=data;
     }
 
+    public TownCenterScreen(SettlementNetworking.TownCenterDataS2C data, int initialTab) {
+        this(data);
+        this.tab=initialTab;
+    }
+
     public void setData(SettlementNetworking.TownCenterDataS2C data) {
         this.data=data;
         this.rebuildWidgets();
