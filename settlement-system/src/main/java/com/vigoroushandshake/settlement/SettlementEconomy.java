@@ -60,6 +60,7 @@ public final class SettlementEconomy extends SavedData {
         if (id == null) return false;
         int progress = contractProgress(player.getUUID());
         int reward;
+        boolean bonusDiamond = false;
         switch (id) {
             case "iron_delivery" -> {
                 if (count(player.getInventory(), Items.IRON_INGOT) < 16) return false;
@@ -71,9 +72,15 @@ public final class SettlementEconomy extends SavedData {
                 reward = 8;
             }
             case "fortress_scout" -> {
-                SettlementData.Settlement home = data.homeOf(player.getUUID());
+                SettlementData.Settlement home = data.primaryForPlayer(player.getUUID());
                 if (home == null || !home.hasAchievement("nether_fortress")) return false;
                 reward = 12;
+            }
+            case "bastion_clear" -> {
+                SettlementData.Settlement home = data.primaryForPlayer(player.getUUID());
+                if (home == null || !home.hasAchievement("bastion")) return false;
+                reward = 14;
+                bonusDiamond = true;
             }
             case "settlement_defense" -> {
                 if (progress < 1) return false;
@@ -82,6 +89,7 @@ public final class SettlementEconomy extends SavedData {
             default -> { return false; }
         }
         giveCoins(player, reward);
+        if (bonusDiamond && !player.getInventory().add(new ItemStack(Items.DIAMOND))) player.drop(new ItemStack(Items.DIAMOND), false);
         activeContracts.remove(player.getUUID());
         contractProgress.remove(player.getUUID());
         setDirty();
@@ -119,7 +127,7 @@ public final class SettlementEconomy extends SavedData {
 
     public static boolean validContract(String id) {
         return "iron_delivery".equals(id) || "pillager_hunt".equals(id)
-            || "fortress_scout".equals(id) || "settlement_defense".equals(id);
+            || "fortress_scout".equals(id) || "bastion_clear".equals(id) || "settlement_defense".equals(id);
     }
 
     public static String contractDescription(String id) {
@@ -127,6 +135,7 @@ public final class SettlementEconomy extends SavedData {
             case "iron_delivery" -> "Deliver 16 iron ingots — reward: 6 Silver Coins";
             case "pillager_hunt" -> "Hunt 3 pillagers — reward: 8 Silver Coins";
             case "fortress_scout" -> "Find a Nether Fortress — reward: 12 Silver Coins";
+            case "bastion_clear" -> "Loot a Bastion — reward: 14 Silver Coins and a diamond";
             case "settlement_defense" -> "Win a settlement raid — reward: 10 Silver Coins";
             default -> "Unknown contract";
         };

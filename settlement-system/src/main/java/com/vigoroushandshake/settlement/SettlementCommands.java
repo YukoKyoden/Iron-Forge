@@ -547,7 +547,7 @@ public final class SettlementCommands {
                 + SettlementEconomy.contractDescription(active) + " — progress " + economy.contractProgress(player.getUUID())));
         } else {
             player.sendSystemMessage(Component.literal("Available contracts:"));
-            for (String id : List.of("iron_delivery", "pillager_hunt", "fortress_scout", "settlement_defense")) {
+            for (String id : List.of("iron_delivery", "pillager_hunt", "fortress_scout", "bastion_clear", "settlement_defense")) {
                 player.sendSystemMessage(Component.literal(id + " — " + SettlementEconomy.contractDescription(id)));
             }
             player.sendSystemMessage(Component.literal("Accept one with /settlement contract accept <id>, then claim it with /settlement contract claim."));
