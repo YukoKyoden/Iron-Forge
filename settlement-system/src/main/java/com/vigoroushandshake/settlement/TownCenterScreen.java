@@ -109,7 +109,7 @@ public final class TownCenterScreen extends Screen {
         if(data.canManage()){
             Button start=Button.builder(Component.literal("Start raid"),b->action(15,"",false))
                 .bounds(x+18,y+246,150,22).build();
-            start.active=!data.raidActive()&&data.coreHealth()>0&&data.raidProgress()<9;
+            start.active=!data.raidActive()&&data.coreHealth()>0&&data.raidProgress()<data.raidGoal();
             this.addRenderableWidget(start);
         }
         if(data.owner()){
@@ -121,6 +121,8 @@ public final class TownCenterScreen extends Screen {
                 b->action(9,"",!data.playerRaids())).bounds(x+18,y+278,180,22).build());
             this.addRenderableWidget(Button.builder(Component.literal("Scheduled PvP: "+(data.scheduledRaids()?"ON":"OFF")),
                 b->action(10,"",!data.scheduledRaids())).bounds(x+208,y+278,190,22).build());
+            this.addRenderableWidget(Button.builder(Component.literal("Contribute"),b->action(16,"",false))
+                .bounds(x+408,y+278,76,22).build());
         }
     }
 
@@ -215,8 +217,8 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,data.prosperity(),x+310,y+119,0xFFFFD55F,true);
                 g.drawString(font,"Renown",x+310,y+140,0xFFAAAAAA);
                 g.drawString(font,data.renown(),x+310,y+155,0xFFFFD55F,true);
-                g.drawString(font,"Treasury score",x+310,y+176,0xFFAAAAAA);
-                g.drawString(font,String.valueOf(data.treasuryValue()),x+310,y+191,0xFFFFFFFF,true);
+                g.drawString(font,"World threat",x+310,y+176,0xFFAAAAAA);
+                g.drawWordWrap(font,Component.literal(data.difficultyDescription()),x+310,y+191,190,0xFFE0E0E0);
                 g.drawString(font,"Town Center integrity",x+18,y+172,0xFFAAAAAA);
                 drawBar(g,x+18,y+187,300,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
                 g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+328,y+185,0xFFFFFFFF);
@@ -237,7 +239,7 @@ public final class TownCenterScreen extends Screen {
                 drawCount(g,x+340,y+112,"Living",data.living(),0xFF78C98A);
                 drawCount(g,x+18,y+146,"Watchtowers",data.watchtowers()+"/"+data.requiredWatchtowers(),0xFFE6B44C);
                 drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFAAAAAA);
-                g.drawString(font,"REGISTRATION CHECKS",x+18,y+180,0xFFFFD55F,true);
+                g.drawString(font,"KINGDOM ADVANCEMENT REQUIREMENTS",x+18,y+180,0xFFFFD55F,true);
                 g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+196,470,0xFFE0E0E0);
                 g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+234,0xFFFFD55F,true);
                 g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+250,470,0xFFE0E0E0);
@@ -246,14 +248,15 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Raids and renown",x+18,y+88,0xFFFFD55F,true);
                 g.drawString(font,data.raidActive()?"A raid is active.":"Your settlement is at peace.",x+18,y+105,
                     data.raidActive()?0xFFFFAA00:0xFFAAAAAA);
-                g.drawString(font,"Successful raids this tier: "+data.raidProgress()+" / 9",x+18,y+123,0xFFFFFFFF,true);
-                drawBar(g,x+18,y+139,300,8,data.raidProgress(),9,0xFF55FF55);
+                String raidRequirement=data.raidGoal()==0?"The promotion defense is the first raid.":"Preparation raids: "+data.raidProgress()+" / "+data.raidGoal();
+                g.drawString(font,raidRequirement,x+18,y+123,0xFFFFFFFF,true);
+                drawBar(g,x+18,y+139,300,8,data.raidProgress(),Math.max(1,data.raidGoal()),0xFF55FF55);
                 g.drawString(font,"Lifetime victories: "+data.raidWins()+"  •  Renown: "+data.renown(),x+18,y+155,0xFFE0E0E0);
                 g.drawString(font,"Prosperity: "+data.prosperity()+"  •  Treasury score: "+data.treasuryValue(),x+18,y+172,0xFFAAAAAA);
                 g.drawString(font,"Next: "+data.nextTier()+"  •  "+data.promotionCost(),x+18,y+190,0xFFE0E0E0);
-                g.drawString(font,"Complete the buildings and watchtower requirements.",x+18,y+207,0xFFAAAAAA);
-                g.drawString(font,"After nine victories, your next raid is the promotion challenge.",x+18,y+224,0xFFFFAA00);
-                g.drawString(font,"Promotion materials are taken from the Town Center vault.",x+18,y+236,0xFFAAAAAA);
+                g.drawString(font,"World threat: "+data.difficultyDescription(),x+18,y+207,0xFFAAAAAA);
+                g.drawString(font,"The promotion defense is the final successful raid for this tier.",x+18,y+224,0xFFFFAA00);
+                g.drawString(font,"Contribute materials from personal inventory at the Town Center.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
                 g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFFFFD55F,true);
