@@ -1,17 +1,32 @@
-# Integrated survival systems development build
-This branch is an isolated development line containing three independent Minecraft 1.21.1 NeoForge 21.1.268 projects:
-- Hearth & Hunger 0.1.9 — existing lightweight hunger/meal mechanics.
-- Hearth & Climate 0.1.11 — existing lightweight temperature, hydration, fatigue and daytime rest mechanics.
-- The Vigorous Handshake: Settlement System 0.6.6 — expanded kingdom-scale territory, safe legacy claim migration, repeatable player-triggered raids, ten-victory promotion progression, vault-funded promotion costs, treasury Prosperity, raid Renown, optional Xaero World Map borders/markers, Minecraft-style progression screens, validated building registration, compact permanent-anchor towers, and gradual blueprint construction.
-
-## Settlement System 0.6.6
-- New territory radii are 32/64/128/256 blocks for Outpost/Settlement/Town/Kingdom. Building limits are 3/6/12/24, defense capacity is 2/4/8/12, and required watchtowers are 0/1/3/5.
-- Existing Outpost/Settlement/Town claims preserve legacy radii (24/40/56) until successful promotion. Legacy Kingdoms expand from 72 to 256 only when overlap checks prove the larger claim is safe.
-- Owners and stewards can start ordinary settlement-defense raids. Current-tier raid difficulty scales from two to five waves.
-- Nine successful raids unlock the promotion challenge. The next successful raid is the tenth and advances the settlement if building, tower, territory and vault requirements are satisfied.
-- Promotion materials are withdrawn from the Town Center vault; the owner pays the existing XP-level cost. A failed promotion raid leaves the payment committed for a retry.
-- Lifetime victories establish Renown. Settlement tier, active buildings, defensive structures and weighted vault contents establish Prosperity. Ratings are informational and do not introduce a second currency.
-- Server-synchronized kingdom map data powers the optional client-side Xaero's World Map border and Town Center overlay. Xaero is not required on the server.
-- Management, blueprint and ballista screens use native Minecraft buttons, item icons, pixel fonts and beveled panel styling.
-
-No live SMP server files or worlds are modified by this branch. All changes are isolated to the development branch and must be tested on a copied world before use on the live SMP.
+# Survival systems development build — 0.7.0 review
+Development branch: `dev/hearth-survival-refresh`.
+Target: Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
+Projects retained in the integrated branch:
+- Hearth & Hunger 0.1.9.
+- Hearth & Climate 0.1.11.
+- The Vigorous Handshake: Settlement System 0.7.0.
+## Settlement System 0.7.0 implementation
+- Six permanent tiers: Haven, Frontier, Ascent, Stronghold, Summit, Pinnacle.
+- Saved-data migration from the four legacy tiers and safe claim-radius handling.
+- Four-category advancement checks: validated buildings, direct project material contributions, military readiness and recorded world milestones.
+- Ten successful raids distributed across the five promotions; the final raid at each tier is the promotion defense.
+- New validated Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers.
+- Existing Watchtower, Gatehouse, Ballista, Trap, wall blueprint and tower construction systems retained.
+- Per-player local hostile difficulty, equipment progression, rare elites/champions/invaders, loot drops and a configurable immediate-defense spawn-suppression aura.
+- Town Center Threat tab, tier unlock summary, live requirement checklist and contribution controls.
+- Six-tier Xaero boundary colors and existing settlement identity/Prosperity/Renown labels.
+- Permanent territory protection with PvP combat allowed only during the active raid window between participating kingdoms.
+- Physical Silver Coin, personal bounties and simple contracts.
+- Server-side config for world difficulty, spawn radius, elite encounters and defensive aura.
+## Data and deployment safety
+No live SMP server files, modpack export or world data have been changed. The branch is a review build only. Migration code is included but must be tested on a copied world before any deployment.
+## Validation status
+- Source review and implementation complete for the 0.7.0 scope.
+- GitHub Actions build/test status: pending final run for the current commit.
+- In-game tests not yet performed: fresh world startup, copied-world migration, all six promotion paths, all marker validation cases, multi-kingdom raid combat windows, mixed-tier spawn locality, elite/loot drops, player contracts/bounties, Xaero overlay and client/server sync.
+## Known incomplete or intentionally deferred
+- Third-party crafting recipes for Epic Knights, Simply Swords and cooking are described as tier capabilities but are not hard-locked by the recipe manager.
+- Existing 54-slot Town Center construction buffer remains because blueprint/tower escrow uses it. Kingdom progression does not use it.
+- Player shops are manual coin-based player-run trades; automated shop blocks/menus are not included.
+- The repository does not contain the CurseForge modpack manifest/export. Requested removals and dependency recommendations are documented separately and are not applied to the current pack.
+- The 40–60 hour progression target is a balancing target; no live-group playtest has been performed.
