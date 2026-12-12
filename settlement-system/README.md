@@ -55,7 +55,7 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 
 ### Raid progression and renown
 - Owners and stewards can start an ordinary PvE raid from the Town Center Raids tab or with `/settlement raid start`. Ordinary raids have 2/3/4/5 waves based on the current tier.
-- Each successful ordinary raid advances the current tier's promotion record. Nine victories unlock the special promotion challenge; the tenth successful raid is the promotion raid.
+- Each successful ordinary raid advances the current tier's promotion record. Nine victories unlock the special promotion challenge; the tenth raid is the promotion raid, and winning it advances the settlement.
 - The promotion raid uses the next tier's wave count. On victory, the settlement advances, its territory expands safely, and its per-tier raid counter resets. A failed raid does not advance the counter.
 - Promotion materials are withdrawn from the Town Center vault; the owner also pays the existing XP-level cost. Payment is committed once and remains invested if the promotion raid is lost. Repair the Town Center with `/settlement core repair` and retry.
 - Lifetime raid victories build Renown (Newcomer → Known → Respected → Renowned → Legendary). Prosperity reflects tier, active buildings, defensive structures and a weighted value of the Town Center vault. These are ratings, not a second currency.

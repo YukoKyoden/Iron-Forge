@@ -70,13 +70,22 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
     }
 
     private static int wealthUnit(Item item) {
-        if (item == Items.NETHERITE_INGOT) return 100;
-        if (item == Items.DIAMOND) return 25;
-        if (item == Items.EMERALD) return 12;
-        if (item == Items.GOLD_INGOT) return 8;
-        if (item == Items.IRON_INGOT) return 4;
-        if (item == Items.COPPER_INGOT) return 2;
-        return 1;
+        if (item == Items.NETHERITE_INGOT) return 1000;
+        if (item == Items.ANCIENT_DEBRIS || item == Items.NETHERITE_SCRAP) return 250;
+        if (item == Items.DIAMOND) return 250;
+        if (item == Items.EMERALD) return 150;
+        if (item == Items.GOLD_INGOT) return 100;
+        if (item == Items.IRON_INGOT) return 40;
+        if (item == Items.COPPER_INGOT) return 20;
+        if (item == Items.DIAMOND_BLOCK) return 2250;
+        if (item == Items.EMERALD_BLOCK) return 1350;
+        if (item == Items.GOLD_BLOCK) return 900;
+        if (item == Items.IRON_BLOCK) return 360;
+        if (item == Items.COPPER_BLOCK) return 180;
+        if (item == Items.AMETHYST_SHARD) return 15;
+        if (item == Items.LAPIS_LAZULI || item == Items.QUARTZ) return 10;
+        if (item == Items.REDSTONE) return 5;
+        return 0;
     }
 
     public int available(String itemId) {

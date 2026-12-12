@@ -252,7 +252,7 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Prosperity: "+data.prosperity()+"  •  Treasury score: "+data.treasuryValue(),x+18,y+172,0xFFAAAAAA);
                 g.drawString(font,"Next: "+data.nextTier()+"  •  "+data.promotionCost(),x+18,y+190,0xFFE0E0E0);
                 g.drawString(font,"Complete the buildings and watchtower requirements.",x+18,y+207,0xFFAAAAAA);
-                g.drawString(font,"Your tenth successful raid is the promotion challenge.",x+18,y+224,0xFFFFAA00);
+                g.drawString(font,"After nine victories, your next raid is the promotion challenge.",x+18,y+224,0xFFFFAA00);
                 g.drawString(font,"Promotion materials are taken from the Town Center vault.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
