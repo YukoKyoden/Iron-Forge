@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingAttackEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 
 public final class SettlementProtection {
@@ -55,6 +56,16 @@ public final class SettlementProtection {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) return;
         Entity target = event.getTarget();
         if (!mayBuild(player, target.blockPosition())) event.setCanceled(true);
+    }
+
+    public static void onLivingAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer defender)) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
+        if (attacker.hasPermissions(2) || attacker.getUUID().equals(defender.getUUID())) return;
+        SettlementData data = SettlementData.get(defender.server);
+        SettlementData.Settlement territory = data.findAt(defender.level().dimension().location(), defender.blockPosition());
+        if (territory == null || territory.isMember(attacker.getUUID())) return;
+        if (!data.allowsRaidCombat(territory, attacker.getUUID(), defender.getUUID())) event.setCanceled(true);
     }
 
     public static void onMobGriefing(EntityMobGriefingEvent event) {

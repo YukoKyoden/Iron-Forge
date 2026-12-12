@@ -333,6 +333,17 @@ public final class SettlementData extends SavedData {
         }
     }
 
+    /** Non-member PvP is permitted inside a protected claim only while that claim is the active raid target. */
+    public boolean allowsRaidCombat(Settlement territory, UUID attacker, UUID defender) {
+        if (territory == null || activeRaid == null) return false;
+        Settlement attackingKingdom = get(activeRaid.attacker);
+        Settlement defendingKingdom = get(activeRaid.defender);
+        return defendingKingdom != null && defendingKingdom.id.equals(territory.id)
+            && attackingKingdom != null && attackingKingdom.isMember(attacker)
+            && defendingKingdom.isMember(defender)
+            && attackingKingdom.dimension.equals(defendingKingdom.dimension);
+    }
+
     public boolean canManage(Settlement s, UUID player) {
         if (s == null) return false;
         String role = s.members.get(player);
