@@ -149,7 +149,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     }
 
     public boolean start(ServerPlayer player, SettlementData.Settlement settlement, List<Placement> requested) {
-        return startInternal(player, settlement, requested, "", BlockPos.ZERO, -1, List.of());
+        return startInternal(player, settlement, requested, "", BlockPos.ZERO, -1, List.of(), false);
     }
 
     /**
@@ -174,13 +174,13 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             return data.isBuildingActive(settlement, anchor);
         }
         if (!startInternal(player, settlement, plan.placements(), type, anchor, plan.platformY(),
-            plan.structureBlocks())) return false;
+            plan.structureBlocks(), true)) return false;
         return true;
     }
 
     private boolean startInternal(ServerPlayer player, SettlementData.Settlement settlement,
                                    List<Placement> requested, String structureType,
-                                   BlockPos structureAnchor, int platformY, List<Placement> structureBlocks) {
+                                   BlockPos structureAnchor, int platformY, List<Placement> structureBlocks, boolean plankCost) {
         if (player == null || settlement == null || requested == null || requested.isEmpty()
             || requested.size() > MAX_PLACEMENTS || projects.size() >= MAX_PROJECTS
             || projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))
@@ -205,7 +205,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             toBuild.add(placement);
         }
         if (toBuild.isEmpty()) return false;
-        Map<String, Integer> required = requirements(toBuild);
+        // Tower scaffolds are priced entirely in oak planks, regardless of their generated fence/deck blocks.
+        // One plank funds each generated block, keeping the cost predictable and the build queue refundable.
+        Map<String, Integer> required = plankCost
+            ? Map.of("minecraft:oak_planks", toBuild.size()) : requirements(toBuild);
         if (required.isEmpty() || !consumeMaterials(player.getInventory(), required)) return false;
 
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
@@ -513,9 +516,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             }
             BlockState existing = level.getBlockState(pos);
             String itemId = placement.itemId();
+            String reservedItemId = project.structureType.isEmpty() ? itemId : "minecraft:oak_planks";
             if (existing.equals(desired)) {
-                refundOne(project.owner, server, level, settlement.center, itemId);
-                decrement(project.reservedMaterials, itemId);
+                refundOne(project.owner, server, level, settlement.center, reservedItemId);
+                decrement(project.reservedMaterials, reservedItemId);
                 project.index++;
             } else if (!existing.canBeReplaced()) {
                 project.paused = true;
@@ -526,7 +530,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                 setDirty();
                 continue;
             } else if (level.setBlock(pos, desired, 3)) {
-                decrement(project.reservedMaterials, itemId);
+                decrement(project.reservedMaterials, reservedItemId);
                 project.index++;
             } else {
                 project.paused = true;
