@@ -660,6 +660,15 @@ public final class SettlementRaidManager {
         removeBossBar(raid);
         clearRaidHud(server, settlement);
         data.recordRaidVictory(settlement);
+        int coinReward = 2 + raid.targetTier * 2;
+        for (java.util.UUID memberId : settlement.members.keySet()) {
+            ServerPlayer member = server.getPlayerList().getPlayer(memberId);
+            if (member != null && member.level().dimension().location().equals(settlement.dimension)
+                    && member.distanceToSqr(settlement.center.getX() + 0.5D, settlement.center.getY() + 0.5D,
+                        settlement.center.getZ() + 0.5D) <= 128.0D * 128.0D) {
+                SettlementEconomy.giveCoins(member, coinReward);
+            }
+        }
         if (raid.promotion && data.upgrade(settlement)) {
             SettlementEconomy.get(server).recordSettlementDefense(settlement);
             data.clearPromotionPaid(settlement);
