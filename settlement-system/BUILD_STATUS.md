@@ -22,7 +22,8 @@ Projects retained in the integrated branch:
 No live SMP server files, modpack export or world data have been changed. The branch is a review build only. Migration code is included but must be tested on a copied world before any deployment.
 ## Validation status
 - Source review and implementation complete for the 0.7.0 scope.
-- GitHub Actions build/test status: pending final run for the current commit.
+- GitHub Actions run **48979122096** passed all three jobs (Settlement System, Hearth & Climate, Hearth & Hunger). Settlement System logic tests and NeoForge JAR verification passed. The successful source build is commit `7a86978213272474d08e54fa7a52183bd47a3bc7`; the current branch tip after that build contains documentation-only updates.
+- Installable JAR produced: `settlement-system-0.7.0.jar` (326,447 bytes; SHA-256 `b20d92d61aee24e0d2027b3b34a2fda05b212a08a023f345c69b118074f1ae46`).
 - In-game tests not yet performed: fresh world startup, copied-world migration, all six promotion paths, all marker validation cases, multi-kingdom raid combat windows, mixed-tier spawn locality, elite/loot drops, player contracts/bounties, Xaero overlay and client/server sync.
 ## Known incomplete or intentionally deferred
 - Third-party crafting recipes for Epic Knights, Simply Swords and cooking are described as tier capabilities but are not hard-locked by the recipe manager.
