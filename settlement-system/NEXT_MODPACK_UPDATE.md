@@ -27,5 +27,6 @@ Do not add dozens of new mods. Prefer integrating the current mod list with the 
 ## Dependency notes
 - Apotheosis requires Apothic Spawners, Apothic Enchanting, Apothic Attributes, Placebo and Patchouli on the current 1.21.1 NeoForge release. <https://www.curseforge.com/minecraft/mc-mods/apotheosis>
 - Apothic Enchanting requires Placebo and Apothic Attributes. <https://www.curseforge.com/minecraft/mc-mods/apothic-enchanting/relations/dependencies>
+- Apothic Attributes requires Placebo. <https://www.curseforge.com/minecraft/mc-mods/apothic-attributes/relations/dependencies>
 - Cataclysm's current 1.21.1 NeoForge release requires Curios API and Lionfish API; preserve both while retaining Cataclysm. <https://www.curseforge.com/minecraft/mc-mods/lendercataclysm/relations/dependencies>
 - Mowzie's Mobs requires GeckoLib; preserve it while retaining Mowzie's Mobs. <https://www.curseforge.com/minecraft/mc-mods/mowzies-mobs/relations/dependencies>
