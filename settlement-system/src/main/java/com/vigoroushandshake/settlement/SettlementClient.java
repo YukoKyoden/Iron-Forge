@@ -525,7 +525,7 @@ public final class SettlementClient {
     }
 
     private static boolean isTownCenterVaultScreen(Screen screen) {
-        return screen instanceof AbstractContainerScreen<?> chest && "Town Center Vault".equalsIgnoreCase(chest.getTitle().getString());
+        return screen instanceof AbstractContainerScreen<?> chest && ("Town Center Vault".equalsIgnoreCase(chest.getTitle().getString()) || "Town Center Inventory".equalsIgnoreCase(chest.getTitle().getString()));
     }
 
     public static void openManagementFromVault() {
@@ -545,122 +545,23 @@ public final class SettlementClient {
 
     private static void renderCoreVaultOverlay(ScreenEvent.Render.Post event) {
         if (!isTownCenterVaultScreen(event.getScreen())) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        SettlementNetworking.TownCenterDataS2C data = townCenterData;
+        Minecraft mc = Minecraft.getInstance();
+        var d = townCenterData;
+        if (d == null) return;
         GuiGraphics g = event.getGuiGraphics();
-        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-        int chestX = (screenWidth - 176) / 2;
-        int panelW = Math.min(110, Math.max(64, (screenWidth - 192) / 2));
-        int panelY = Math.max(3, (screenHeight - 222) / 2);
-        int leftX = chestX - panelW - 8;
-        int rightX = chestX + 184;
-        int panelH = 222;
-
-        drawVaultPanel(g, leftX, panelY, panelW, panelH, 0xFF292929);
-        drawVaultPanel(g, rightX, panelY, panelW, panelH, 0xFF292929);
-        SettlementGuiStyle.section(g, rightX + 4, panelY + 30, panelW - 8, panelH - 36);
-        g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.CORE.get()), leftX + 6, panelY + 8);
-        g.drawString(minecraft.font, minecraft.font.plainSubstrByWidth("Town Center", panelW - 34),
-            leftX + 28, panelY + 13, 0xFFFFD55F, true);
-        if (data != null) {
-            g.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(data.name(), panelW - 16),
-                leftX + 8, panelY + 38, 0xFFFFD28A);
-            g.drawString(minecraft.font, data.tier(), leftX + 8, panelY + 51, 0xFFAAAAAA);
-        }
-        String[] fullTabs = {"Overview", "Buildings", "Raids", "Members", "Blueprints"};
-        String[] shortTabs = {"Home", "Build", "Raids", "Team", "Plans"};
-        for (int i = 0; i < 5; i++) {
-            int by = panelY + 72 + i * 27;
-            String label = panelW < 92 ? shortTabs[i] : fullTabs[i];
-            drawVaultButton(g, minecraft, leftX + 6, by, panelW - 12, 21, label, vaultTab == i, event.getMouseX(), event.getMouseY());
-        }
-        if (data != null) {
-            int healthY = panelY + 204;
-            g.fill(leftX + 8, healthY, leftX + panelW - 8, healthY + 6, 0xFF3A4650);
-            float health = data.maxCoreHealth() <= 0 ? 0F : Math.max(0F, Math.min(1F, data.coreHealth() / (float)data.maxCoreHealth()));
-            g.fill(leftX + 8, healthY, leftX + 8 + (int)((panelW - 16) * health), healthY + 6,
-                health > 0.5F ? 0xFF55FF55 : health > 0.25F ? 0xFFFFAA00 : 0xFFFF5555);
-        }
-
-        String heading = switch (vaultTab) {
-            case 1 -> "BUILDINGS";
-            case 2 -> "RAID STATUS";
-            case 3 -> "SETTLEMENT TEAM";
-            case 4 -> "BLUEPRINTS";
-            default -> "OVERVIEW";
-        };
-        g.drawString(minecraft.font, heading, rightX + 8, panelY + 10, 0xFFFFD55F, true);
-        if (data == null) {
-            g.drawWordWrap(minecraft.font, Component.literal("Loading settlement details..."),
-                rightX + 8, panelY + 34, panelW - 16, 0xFFAAAAAA);
-        } else {
-            switch (vaultTab) {
-                case 1 -> {
-                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW, "Defense: " + data.defense(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 49, panelW, "Industry: " + data.industry(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 64, panelW, "Living: " + data.living(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 79, panelW, "Towers: " + data.watchtowers() + "/" + data.requiredWatchtowers(), 0xFFFFAA00);
-                    drawVaultText(g, minecraft, rightX, panelY + 101, panelW, data.projectStatus(), 0xFFAAAAAA);
-                }
-                case 2 -> {
-                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW,
-                        data.raidActive() ? "Raid active" : "No active raid", data.raidActive() ? 0xFFFFAA00 : 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 54, panelW, "Next: " + data.nextTier(), 0xFFAAAAAA);
-                    g.drawWordWrap(minecraft.font, Component.literal(data.promotionCost()),
-                        rightX + 8, panelY + 73, panelW - 16, 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW,
-                        "Player PvP: " + (data.playerRaids() ? "ON" : "OFF"), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 127, panelW,
-                        "Scheduled PvP: " + (data.scheduledRaids() ? "ON" : "OFF"), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 143, panelW,
-                        "Preparation raids: " + data.raidProgress() + "/" + data.raidGoal(), 0xFFFFAA00);
-                    drawVaultText(g, minecraft, rightX, panelY + 157, panelW,
-                        "Renown: " + data.renown(), 0xFFE0E0E0);
-                }
-                case 3 -> {
-                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW,
-                        data.memberCount() + " / " + data.memberLimit() + " members", 0xFFE0E0E0);
-                    int row = 0;
-                    for (SettlementNetworking.MemberInfo member : data.members()) {
-                        if (row >= 7) break;
-                        String name = minecraft.font.plainSubstrByWidth(member.name(), panelW - 16);
-                        g.drawString(minecraft.font, name, rightX + 8, panelY + 54 + row * 16, 0xFFAAAAAA);
-                        row++;
-                    }
-                }
-                case 4 -> {
-                    g.drawWordWrap(minecraft.font, Component.literal("Save a structure with the Builder's Wand, then preview and place it from your blueprint library."),
-                        rightX + 8, panelY + 36, panelW - 16, 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW, "Blueprints use your personal inventory.", 0xFFFFAA00);
-                }
-                default -> {
-                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW, "Radius: " + data.radius() + " blocks", 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 50, panelW, "Members: " + data.memberCount() + "/" + data.memberLimit(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 66, panelW, "Buildings: " + data.buildingCount() + "/" + data.buildingLimit(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 82, panelW, "Defense: " + data.defenseStructures() + "/" + data.defenseCapacity(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 105, panelW,
-                        "Core: " + data.coreHealth() + "/" + data.maxCoreHealth(), 0xFFFFAA00);
-                    drawVaultText(g, minecraft, rightX, panelY + 124, panelW,
-                        "Wins: " + data.raidWins() + "  •  Defenses: " + data.raidDefenses(), 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 141, panelW,
-                        "Prosperity: " + data.prosperity(), 0xFFFFAA00);
-                    drawVaultText(g, minecraft, rightX, panelY + 156, panelW,
-                        "Renown: " + data.renown(), 0xFFE0E0E0);
-                }
-            }
-        }
-
-        String primary = switch (vaultTab) {
-            case 1, 4 -> "Open Workshop";
-            case 2 -> data != null && data.owner() && data.canUpgrade() && !data.raidActive() ? "Start Promotion"
-                : data != null && data.canManage() && data.raidProgress() < data.raidGoal() && !data.raidActive() ? "Start Raid"
-                : data != null && data.raidProgress() >= data.raidGoal() ? "Promotion Requirements" : "Raid Details";
-            case 3 -> "Manage Team";
-            default -> data != null && data.canManage() && data.coreHealth() < data.maxCoreHealth() ? "Repair Core" : "Full Controls";
-        };
-        drawVaultButton(g, minecraft, rightX + 6, panelY + 168, panelW - 12, 20, primary, false, event.getMouseX(), event.getMouseY());
-        drawVaultButton(g, minecraft, rightX + 6, panelY + 193, panelW - 12, 20, "Full Controls", false, event.getMouseX(), event.getMouseY());
+        int x = (mc.getWindow().getGuiScaledWidth()-176)/2-132;
+        int y = (mc.getWindow().getGuiScaledHeight()-222)/2;
+        if (x < 0) return;
+        SettlementGuiStyle.panel(g,x,y,124,222);
+        g.drawString(mc.font,"Village: "+d.tier(),x+8,y+12,0xFFFFFFFF);
+        g.drawString(mc.font,"Core: "+d.coreHealth()+"/"+d.maxCoreHealth(),x+8,y+27,0xFFCCCCCC);
+        drawVaultButton(g,mc,x+6,y+43,112,22,d.raidActive()?"Raid active":"Start raid "+(d.raidProgress()+1),false,event.getMouseX(),event.getMouseY());
+        g.drawString(mc.font,"Next: "+d.nextTier(),x+8,y+77,0xFFFFD55F);
+        g.drawWordWrap(mc.font,Component.literal(d.promotionCost()),x+8,y+91,108,0xFFE0E0E0);
+        drawVaultButton(g,mc,x+6,y+133,112,20,"Requirements",false,event.getMouseX(),event.getMouseY());
+        drawVaultButton(g,mc,x+6,y+157,112,20,"Contribute",false,event.getMouseX(),event.getMouseY());
+        g.drawString(mc.font,"Planks: "+d.corePlanks(),x+8,y+183,0xFFCCCCCC);
+        drawVaultButton(g,mc,x+6,y+196,112,20,"Town members >",false,event.getMouseX(),event.getMouseY());
     }
 
     private static void drawVaultPanel(GuiGraphics g, int x, int y, int w, int h, int fill) {
@@ -684,49 +585,18 @@ public final class SettlementClient {
     }
 
     private static void onCoreVaultMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_1 || !isTownCenterVaultScreen(event.getScreen())) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-        int chestX = (screenWidth - 176) / 2;
-        int panelW = Math.min(110, Math.max(64, (screenWidth - 192) / 2));
-        int panelY = Math.max(3, (screenHeight - 222) / 2);
-        int leftX = chestX - panelW - 8;
-        int rightX = chestX + 184;
-        int mouseX = (int)event.getMouseX(), mouseY = (int)event.getMouseY();
-        if (mouseX >= leftX + 6 && mouseX < leftX + panelW - 6
-            && mouseY >= panelY + 72 && mouseY < panelY + 72 + 5 * 27) {
-            vaultTab = Math.max(0, Math.min(4, (mouseY - (panelY + 72)) / 27));
-            event.setCanceled(true);
-            return;
-        }
-        if (mouseX >= rightX + 6 && mouseX < rightX + panelW - 6) {
-            if (mouseY >= panelY + 168 && mouseY < panelY + 188) {
-                switch (vaultTab) {
-                    case 1, 4 -> openWorkshop();
-                    case 2 -> {
-                        if (townCenterData != null && townCenterData.owner() && townCenterData.canUpgrade() && !townCenterData.raidActive()) {
-                            sendVaultAction(6);
-                        } else if (townCenterData != null && townCenterData.canManage()
-                            && townCenterData.raidProgress() < townCenterData.raidGoal() && !townCenterData.raidActive()) {
-                            sendVaultAction(15);
-                        } else openManagementFromVault();
-                    }
-                    case 3 -> openManagementFromVault();
-                    default -> {
-                        if (townCenterData != null && townCenterData.canManage()
-                            && townCenterData.coreHealth() < townCenterData.maxCoreHealth()) sendVaultAction(7);
-                        else openManagementFromVault();
-                    }
-                }
-                event.setCanceled(true);
-                return;
-            }
-            if (mouseY >= panelY + 193 && mouseY < panelY + 213) {
-                openManagementFromVault();
-                event.setCanceled(true);
-            }
-        }
+        if (event.getButton()!=GLFW.GLFW_MOUSE_BUTTON_1 || !isTownCenterVaultScreen(event.getScreen()) || townCenterData==null) return;
+        Minecraft mc=Minecraft.getInstance();
+        int x=(mc.getWindow().getGuiScaledWidth()-176)/2-132;
+        int y=(mc.getWindow().getGuiScaledHeight()-222)/2;
+        double mx=event.getMouseX()-x, my=event.getMouseY()-y;
+        if(x<0 || mx<6 || mx>=118 || my<0 || my>=222) return;
+        event.setCanceled(true);
+        var d=townCenterData;
+        if(my>=43 && my<65 && d.canManage() && !d.raidActive()) sendVaultAction(15);
+        else if(my>=133 && my<153) { mc.player.closeContainer(); mc.setScreen(new KingdomProgressionScreen(d)); }
+        else if(my>=157 && my<177) sendVaultAction(16);
+        else if(my>=196 && my<216) { mc.player.closeContainer(); mc.setScreen(new TownCenterScreen(d,5)); }
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
