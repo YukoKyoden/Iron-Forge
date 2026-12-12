@@ -66,6 +66,7 @@ public final class SettlementCoreBlock extends BaseEntityBlock {
         if (settlement == null || !settlement.center.equals(pos) || !settlement.isMember(player.getUUID())) {
             return InteractionResult.FAIL;
         }
+        serverPlayer.openMenu(core);
         SettlementNetworking.sendTownCenter(serverPlayer, settlement);
         return InteractionResult.CONSUME;
     }
