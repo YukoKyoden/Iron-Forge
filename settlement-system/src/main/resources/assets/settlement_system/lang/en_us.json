@@ -20,5 +20,12 @@
   "key.settlement_system.confirm_blueprint_preview": "Confirm Locked Blueprint Preview",
   "tooltip.settlement_system.builders_wand.preview": "Right-click once to lock the 3D preview.",
   "tooltip.settlement_system.builders_wand.confirm": "Right-click again or press Enter to confirm.",
-  "tooltip.settlement_system.builders_wand.unlock": "Left-click to unlock and reposition."
+  "tooltip.settlement_system.builders_wand.unlock": "Left-click to unlock and reposition.",
+  "block.settlement_system.farm_marker": "Farm Registry",
+  "block.settlement_system.blacksmith_marker": "Blacksmith Registry",
+  "block.settlement_system.mine_marker": "Mine Registry",
+  "block.settlement_system.workshop_marker": "Workshop Registry",
+  "block.settlement_system.barracks_marker": "Barracks Registry",
+  "block.settlement_system.palace_marker": "Palace Registry",
+  "item.settlement_system.silver_coin": "Silver Coin"
 }
