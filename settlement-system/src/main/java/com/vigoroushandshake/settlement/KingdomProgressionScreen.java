@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class KingdomProgressionScreen extends Screen {
     private static final int PANEL_W = 650;
     private static final int PANEL_H = 400;
-    private static final int REQUIREMENTS_PER_PAGE = 7;
+    private static final int REQUIREMENTS_PER_PAGE = 6;
 
     private SettlementNetworking.TownCenterDataS2C data;
     private int selectedTier = -1;
@@ -161,8 +161,8 @@ public final class KingdomProgressionScreen extends Screen {
             for (int i = start; i < end; i++) {
                 String line = requirements.get(i);
                 boolean complete = line.startsWith("✓");
-                SettlementGuiStyle.row(g, rx - 3, y + 255 + (i - start) * 14, rw - 2, 13);
-                g.drawString(this.font, line, rx + 3, y + 257 + (i - start) * 14,
+                SettlementGuiStyle.row(g, rx - 3, y + 255 + (i - start) * 15, rw - 2, 14);
+                g.drawString(this.font, line, rx + 3, y + 258 + (i - start) * 15,
                     complete ? 0xFF77DD77 : 0xFFFF7777);
             }
             g.drawString(this.font, requirements.isEmpty() ? "No additional requirements."
