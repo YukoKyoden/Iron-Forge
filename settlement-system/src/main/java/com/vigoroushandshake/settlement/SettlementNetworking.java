@@ -5,8 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.function.Function;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,8 +18,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.DistExecutor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -28,11 +25,16 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
     private static final String NETWORK_VERSION = "2";
+    private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(SettlementSystem.ID, path);
+    }
+
+    public static void setClientPayloadHandler(Consumer<CustomPacketPayload> handler) {
+        clientPayloadHandler = handler == null ? payload -> {} : handler;
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -44,11 +46,11 @@ public final class SettlementNetworking {
         registrar.playToServer(PlaceBlueprintC2S.TYPE, PlaceBlueprintC2S.STREAM_CODEC, SettlementNetworking::placeBlueprint);
 
         registrar.playToClient(BlueprintListS2C.TYPE, BlueprintListS2C.STREAM_CODEC,
-            (payload, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SettlementClient.receive(payload)));
+            (payload, context) -> clientPayloadHandler.accept(payload));
         registrar.playToClient(BlueprintDataS2C.TYPE, BlueprintDataS2C.STREAM_CODEC,
-            (payload, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SettlementClient.receive(payload)));
+            (payload, context) -> clientPayloadHandler.accept(payload));
         registrar.playToClient(ActionResultS2C.TYPE, ActionResultS2C.STREAM_CODEC,
-            (payload, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SettlementClient.receive(payload)));
+            (payload, context) -> clientPayloadHandler.accept(payload));
     }
 
     private static SettlementData.Settlement managedSettlement(ServerPlayer player) {
