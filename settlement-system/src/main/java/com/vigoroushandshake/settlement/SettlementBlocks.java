@@ -44,6 +44,18 @@ public final class SettlementBlocks {
         BlockBehaviour.Properties.of().strength(3.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<Block> TRAP = BLOCKS.registerSimpleBlock("trap_marker",
         BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> FARM = BLOCKS.registerSimpleBlock("farm_marker",
+        BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> BLACKSMITH = BLOCKS.registerSimpleBlock("blacksmith_marker",
+        BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> MINE = BLOCKS.registerSimpleBlock("mine_marker",
+        BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> WORKSHOP = BLOCKS.registerSimpleBlock("workshop_marker",
+        BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> BARRACKS = BLOCKS.registerSimpleBlock("barracks_marker",
+        BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> PALACE = BLOCKS.registerSimpleBlock("palace_marker",
+        BlockBehaviour.Properties.of().strength(3.0F).requiresCorrectToolForDrops());
 
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem("settlement_core", CORE);
     public static final DeferredItem<BlockItem> DEFENSE_ITEM = ITEMS.registerSimpleBlockItem("defense_marker", DEFENSE);
@@ -53,6 +65,13 @@ public final class SettlementBlocks {
     public static final DeferredItem<BlockItem> GATEHOUSE_ITEM = ITEMS.registerSimpleBlockItem("gatehouse_marker", GATEHOUSE);
     public static final DeferredItem<BlockItem> BALLISTA_ITEM = ITEMS.registerSimpleBlockItem("ballista_marker", BALLISTA);
     public static final DeferredItem<BlockItem> TRAP_ITEM = ITEMS.registerSimpleBlockItem("trap_marker", TRAP);
+    public static final DeferredItem<BlockItem> FARM_ITEM = ITEMS.registerSimpleBlockItem("farm_marker", FARM);
+    public static final DeferredItem<BlockItem> BLACKSMITH_ITEM = ITEMS.registerSimpleBlockItem("blacksmith_marker", BLACKSMITH);
+    public static final DeferredItem<BlockItem> MINE_ITEM = ITEMS.registerSimpleBlockItem("mine_marker", MINE);
+    public static final DeferredItem<BlockItem> WORKSHOP_ITEM = ITEMS.registerSimpleBlockItem("workshop_marker", WORKSHOP);
+    public static final DeferredItem<BlockItem> BARRACKS_ITEM = ITEMS.registerSimpleBlockItem("barracks_marker", BARRACKS);
+    public static final DeferredItem<BlockItem> PALACE_ITEM = ITEMS.registerSimpleBlockItem("palace_marker", PALACE);
+    public static final DeferredItem<Item> SILVER_COIN = ITEMS.register("silver_coin", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BuildersWandItem> BUILDERS_WAND = ITEMS.register("builders_wand",
         () -> new BuildersWandItem(new Item.Properties().stacksTo(1)));
 
@@ -69,6 +88,13 @@ public final class SettlementBlocks {
                 output.accept(GATEHOUSE_ITEM.get());
                 output.accept(BALLISTA_ITEM.get());
                 output.accept(TRAP_ITEM.get());
+                output.accept(FARM_ITEM.get());
+                output.accept(BLACKSMITH_ITEM.get());
+                output.accept(MINE_ITEM.get());
+                output.accept(WORKSHOP_ITEM.get());
+                output.accept(BARRACKS_ITEM.get());
+                output.accept(PALACE_ITEM.get());
+                output.accept(SILVER_COIN.get());
                 output.accept(BUILDERS_WAND.get());
             }).build());
 
