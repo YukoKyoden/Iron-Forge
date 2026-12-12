@@ -117,6 +117,71 @@ public final class SettlementProgression {
         return missing;
     }
 
+    /** Human-readable, per-requirement checklist for the Apotheosis-style kingdom progression screen. */
+    public static List<String> checklist(SettlementData data, SettlementData.Settlement settlement, SettlementTier target) {
+        List<String> lines = new ArrayList<>();
+        if (data == null || settlement == null || target == null) return List.of("No kingdom selected.");
+        if (settlement.tier() == SettlementTier.PINNACLE) return List.of("Maximum kingdom tier reached.");
+
+        for (Map.Entry<String, Integer> entry : buildings(target).entrySet()) {
+            int have = settlement.count(entry.getKey());
+            int need = entry.getValue();
+            lines.add(check(have >= need) + label(entry.getKey()) + "  " + have + " / " + need);
+        }
+        if (target.ordinal() >= SettlementTier.SUMMIT.ordinal()) {
+            long upgraded = settlement.positions("ballista").stream()
+                .filter(pos -> settlement.ballistaLevel(pos) >= 2).count();
+            int need = target.ordinal() >= SettlementTier.PINNACLE.ordinal() ? 2 : 1;
+            lines.add(check(upgraded >= need) + "Upgraded ballistas  " + upgraded + " / " + need);
+        }
+        if (target.requiredWatchtowers > 0) {
+            List<BlockPos> towers = settlement.positions("watchtower");
+            int[] xs = towers.stream().mapToInt(BlockPos::getX).toArray();
+            int[] zs = towers.stream().mapToInt(BlockPos::getZ).toArray();
+            boolean spaced = SettlementMath.watchtowersSpaced(xs, zs, target.requiredWatchtowers, target.watchtowerSpacing);
+            lines.add(check(spaced) + "Watchtower spacing  " + target.watchtowerSpacing + " blocks minimum");
+        }
+
+        int raidNeed = settlement.tier().standardRaidsRequired();
+        lines.add(check(settlement.tierRaidVictories() >= raidNeed) + "Successful raids  "
+            + settlement.tierRaidVictories() + " / " + raidNeed);
+
+        if (target == SettlementTier.ASCENT) {
+            int explored = countAny(settlement, "nether_fortress", "bastion", "ancient_city");
+            lines.add(check(explored > 0) + "Explore a Fortress, Bastion, or Ancient City  " + explored + " / 1");
+        }
+        if (target.ordinal() >= SettlementTier.STRONGHOLD.ordinal()) {
+            lines.add(check(settlement.hasAchievement("nether_fortress")) + "Discover a Nether Fortress");
+        }
+        if (target == SettlementTier.SUMMIT) {
+            boolean wither = settlement.hasAchievement("wither_defeated")
+                || settlement.hasAchievement("nether_star_supplied")
+                || settlement.hasAchievement("legacy_promotion_credit");
+            lines.add(check(wither) + "Defeat the Wither or supply a Nether Star");
+        }
+        if (target == SettlementTier.PINNACLE) {
+            lines.add(check(settlement.hasAchievement("ender_dragon_defeated")) + "Defeat the Ender Dragon");
+            int alternatives = countAny(settlement, "end_city", "ancient_city", "bastion");
+            lines.add(check(alternatives >= 2) + "Complete End City, Ancient City, or Bastion objectives  " + alternatives + " / 2");
+        }
+
+        boolean territory = data.territoryCanExpand(settlement, target);
+        lines.add(check(territory) + "Territory expansion  " + (territory ? "Clear" : "Overlaps another kingdom"));
+
+        for (Map.Entry<net.minecraft.world.item.Item, Integer> entry : SettlementCosts.materials(target, settlement).entrySet()) {
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(entry.getKey()).toString();
+            int have = settlement.upgradeContribution(target, id);
+            int need = entry.getValue();
+            String itemName = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(entry.getKey()).getPath().replace('_', ' ');
+            lines.add(check(have >= need) + itemName + "  " + Math.min(have, need) + " / " + need);
+        }
+        return List.copyOf(lines);
+    }
+
+    private static String check(boolean complete) {
+        return complete ? "✓ " : "✗ ";
+    }
+
     private static boolean hasAny(SettlementData.Settlement settlement, String... keys) {
         return countAny(settlement, keys) > 0;
     }
