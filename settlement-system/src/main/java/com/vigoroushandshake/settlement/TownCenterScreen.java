@@ -218,6 +218,12 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,data.tier(),x+38,y+115,0xFFFFFFFF,true);
                 g.drawString(font,"NEXT UPGRADE",x+180,y+103,0xFFAAAAAA);
                 g.drawString(font,data.nextTier().equals("MAX TIER")?"Maximum tier reached":data.nextTier(),x+180,y+116,0xFFFFD55F,true);
+                if(data.nextTier().equals("MAX TIER")) {
+                    g.drawString(font,"All kingdom tiers completed",x+180,y+130,0xFF55FF55);
+                } else {
+                    long complete=data.progressionRequirements().stream().filter(line->line.startsWith("✓")).count();
+                    g.drawString(font,"Milestones  "+complete+" / "+data.progressionRequirements().size(),x+180,y+130,0xFFE0E0E0);
+                }
                 g.drawString(font,"Territory  "+data.radius()+" blocks",x+18,y+140,0xFFE0E0E0);
                 g.drawString(font,"Members  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+155,0xFFE0E0E0);
                 g.drawString(font,"Buildings  "+data.buildingCount()+" / "+data.buildingLimit(),x+180,y+140,0xFFE0E0E0);
