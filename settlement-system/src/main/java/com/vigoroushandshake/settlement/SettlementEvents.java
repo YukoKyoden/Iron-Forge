@@ -72,6 +72,7 @@ public final class SettlementEvents {
             : state.is(SettlementBlocks.PALACE.get()) ? "palace" : null;
         if (type == null) {
             BuildingRequirements.refreshNearby(level, pos, data);
+            if (settlement != null) SettlementNetworking.sendTownCenterToMembers(level.getServer(), settlement);
             return;
         }
         if (settlement == null || !data.canManage(settlement, player.getUUID())) {
@@ -90,11 +91,12 @@ public final class SettlementEvents {
         if (type.equals("watchtower") || type.equals("ballista")) {
             if (!SettlementBlueprintConstructionData.get(level.getServer()).startTower(player, settlement, pos, type)) {
                 data.removeBuilding(level.dimension().location(), pos);
-                rejectPlacement(event, player, "Tower construction could not start. Check the Town Center vault, required materials, clear space, and active construction queue.");
+                rejectPlacement(event, player, "Tower construction could not start. Check your personal inventory, clear space, and active construction queue.");
                 return;
             }
             player.sendSystemMessage(Component.literal((type.equals("ballista") ? "Ballista tower" : "Watchtower")
-                + " scaffold construction started. Materials were reserved from the Town Center vault."));
+                + " scaffold construction started. Materials were reserved from your inventory."));
+            SettlementNetworking.sendTownCenterToMembers(level.getServer(), settlement);
             return;
         }
         BuildingRequirements.refreshNearby(level, pos, data);
@@ -103,6 +105,7 @@ public final class SettlementEvents {
             ? "Building activated: " + type + ". " + needs.message()
             : "Building registered but pending: " + type + ". " + needs.message()));
         SettlementNetworking.sendKingdomMapToAll(level.getServer());
+        SettlementNetworking.sendTownCenterToMembers(level.getServer(), settlement);
     }
 
     private static void rejectPlacement(BlockEvent.EntityPlaceEvent event, ServerPlayer player, String message) {
@@ -148,6 +151,7 @@ public final class SettlementEvents {
             }
             data.removeBuilding(player.level().dimension().location(), event.getPos());
             SettlementNetworking.sendKingdomMapToAll(player.server);
+            if (settlement != null) SettlementNetworking.sendTownCenterToMembers(player.server, settlement);
             return;
         }
         PENDING_BUILDING_REFRESH.computeIfAbsent(player.level().dimension().location(), ignored -> new HashSet<>())
@@ -171,7 +175,7 @@ public final class SettlementEvents {
         if (path.endsWith("kill_wither")) data.recordAchievement(settlement, "wither_defeated");
         if (path.endsWith("kill_dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
         if (path.contains("end/") && path.contains("dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
-        SettlementNetworking.sendTownCenter(player, settlement);
+        SettlementNetworking.sendTownCenterToMembers(player.server, settlement);
     }
 
     public static void onLivingDeath(LivingDeathEvent event) {
@@ -261,12 +265,22 @@ public final class SettlementEvents {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         SettlementData data = SettlementData.get(server);
+        Set<UUID> changedKingdoms = new HashSet<>();
         for (Map.Entry<ResourceLocation, Set<Long>> entry : PENDING_BUILDING_REFRESH.entrySet()) {
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.getKey()));
             if (level == null) continue;
-            for (long packed : entry.getValue()) BuildingRequirements.refreshNearby(level, BlockPos.of(packed), data);
+            for (long packed : entry.getValue()) {
+                BlockPos changedPos = BlockPos.of(packed);
+                BuildingRequirements.refreshNearby(level, changedPos, data);
+                SettlementData.Settlement affected = data.findAt(entry.getKey(), changedPos);
+                if (affected != null) changedKingdoms.add(affected.id);
+            }
         }
         PENDING_BUILDING_REFRESH.clear();
+        for (UUID kingdomId : changedKingdoms) {
+            SettlementData.Settlement affected = data.get(kingdomId);
+            if (affected != null) SettlementNetworking.sendTownCenterToMembers(server, affected);
+        }
         SettlementConstructionData.get(server).tick(server);
         SettlementBlueprintConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);

@@ -635,7 +635,7 @@ public final class SettlementNetworking {
             default -> {}
         }
         result(player, ok, message);
-        if ((action != 0 && action != 14) || !ok) sendTownCenter(player, settlement);
+        if ((action != 0 && action != 14) || !ok) sendTownCenterToMembers(player.server, settlement);
     }
 
 

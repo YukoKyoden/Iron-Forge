@@ -690,6 +690,7 @@ public final class SettlementRaidManager {
                 + ". Renown: " + data.renownLabel(settlement) + ".");
         }
         SettlementNetworking.sendKingdomMapToAll(server);
+        SettlementNetworking.sendTownCenterToMembers(server, settlement);
         removeRaidMobs(server, settlement, raid);
     }
 
@@ -699,6 +700,7 @@ public final class SettlementRaidManager {
         clearRaidHud(server, settlement);
         notifySettlement(server, settlement, message + " Current Town Center integrity: "
             + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity()) + ".");
+        SettlementNetworking.sendTownCenterToMembers(server, settlement);
         removeRaidMobs(server, settlement, raid);
     }
 
