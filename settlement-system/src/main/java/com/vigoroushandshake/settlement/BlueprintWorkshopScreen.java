@@ -1,5 +1,8 @@
 package com.vigoroushandshake.settlement;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -9,104 +12,116 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class BlueprintWorkshopScreen extends Screen {
-    private static final int PAGE_SIZE = 6;
-    private EditBox nameInput;
+    private static final int PANEL_W=520, PANEL_H=340, PAGE_SIZE=5;
+    private EditBox nameInput, filterInput;
+    private String filter="";
+    private String pendingDelete="";
     private int page;
 
-    public BlueprintWorkshopScreen() {
-        super(Component.literal("Blueprint Workshop"));
-    }
+    public BlueprintWorkshopScreen(){super(Component.literal("Blueprint Workshop"));}
+
+    private int left(){return (width-PANEL_W)/2;}
+    private int top(){return (height-PANEL_H)/2;}
 
     @Override
-    protected void init() {
-        int panelWidth = 356;
-        int left = (this.width - panelWidth) / 2;
-        int top = Math.max(12, (this.height - 320) / 2);
-
-        this.nameInput = new EditBox(this.font, left + 14, top + 42, 220, 20, Component.literal("Blueprint name"));
-        this.nameInput.setMaxLength(24);
-        this.nameInput.setHint(Component.literal("e.g. castle_wall"));
-        this.addRenderableWidget(this.nameInput);
-        this.addRenderableWidget(Button.builder(Component.literal("Save selection"), button -> {
-            String name = this.nameInput.getValue().trim();
-            if (name.isBlank()) {
-                Minecraft.getInstance().player.displayClientMessage(Component.literal("Enter a name for this blueprint."), false);
-                return;
-            }
+    protected void init(){
+        int x=left(),y=top();
+        nameInput=new EditBox(font,x+18,y+72,224,20,Component.literal("Blueprint name"));
+        nameInput.setMaxLength(24); nameInput.setHint(Component.literal("Name to save or rename"));
+        addRenderableWidget(nameInput);
+        addRenderableWidget(Button.builder(Component.literal("Save selection"),b->{
+            String name=nameInput.getValue().trim();
+            if(name.isBlank()){notify("Enter a name first.");return;}
             PacketDistributor.sendToServer(new SettlementNetworking.SaveBlueprintC2S(name));
-        }).bounds(left + 240, top + 42, 102, 20).build());
+        }).bounds(x+250,y+72,110,20).build());
+        filterInput=new EditBox(font,x+18,y+108,174,20,Component.literal("Search blueprints"));
+        filterInput.setMaxLength(24); filterInput.setHint(Component.literal("Filter by name"));
+        filterInput.setValue(filter);
+        addRenderableWidget(filterInput);
+        addRenderableWidget(Button.builder(Component.literal("Filter"),b->{filter=filterInput.getValue().trim().toLowerCase(Locale.ROOT);page=0;rebuildWidgets();})
+            .bounds(x+200,y+108,62,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Clear"),b->{filter="";page=0;rebuildWidgets();})
+            .bounds(x+268,y+108,52,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Refresh"),b->PacketDistributor.sendToServer(new SettlementNetworking.RequestBlueprintListC2S()))
+            .bounds(x+PANEL_W-130,y+72,92,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Town Center"),b->SettlementClient.returnToTownCenter())
+            .bounds(x+PANEL_W-130,y+108,112,20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Refresh"), button ->
-            PacketDistributor.sendToServer(new SettlementNetworking.RequestBlueprintListC2S()))
-            .bounds(left + 14, top + 70, 78, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Close"), button -> this.onClose())
-            .bounds(left + 264, top + 70, 78, 20).build());
-
-        java.util.List<String> names = SettlementClient.blueprintNames();
-        int pageCount = Math.max(1, (names.size() + PAGE_SIZE - 1) / PAGE_SIZE);
-        page = Math.max(0, Math.min(page, pageCount - 1));
-        int start = page * PAGE_SIZE;
-        int end = Math.min(names.size(), start + PAGE_SIZE);
-        int rowY = top + 112;
-        for (int i = start; i < end; i++) {
-            String name = names.get(i);
-            int y = rowY + (i - start) * 28;
-            this.addRenderableWidget(Button.builder(Component.literal("Preview"), button ->
-                PacketDistributor.sendToServer(new SettlementNetworking.RequestBlueprintDataC2S(name)))
-                .bounds(left + 204, y, 68, 20).build());
-            this.addRenderableWidget(Button.builder(Component.literal("Delete"), button ->
-                PacketDistributor.sendToServer(new SettlementNetworking.DeleteBlueprintC2S(name)))
-                .bounds(left + 278, y, 64, 20).build());
+        List<SettlementNetworking.BlueprintSummary> list=filtered();
+        int pages=Math.max(1,(list.size()+PAGE_SIZE-1)/PAGE_SIZE);
+        page=Math.max(0,Math.min(page,pages-1));
+        int start=page*PAGE_SIZE,end=Math.min(list.size(),start+PAGE_SIZE);
+        for(int i=start;i<end;i++){
+            SettlementNetworking.BlueprintSummary item=list.get(i);
+            int row=i-start, ry=y+146+row*28;
+            addRenderableWidget(Button.builder(Component.literal("Preview"),b->{
+                PacketDistributor.sendToServer(new SettlementNetworking.RequestBlueprintDataC2S(item.name()));
+            }).bounds(x+330,ry,66,21).build());
+            addRenderableWidget(Button.builder(Component.literal("Rename"),b->{
+                if(nameInput==null||nameInput.getValue().trim().isBlank()){notify("Enter the new name in the name field.");return;}
+                PacketDistributor.sendToServer(new SettlementNetworking.RenameBlueprintC2S(item.name(),nameInput.getValue().trim()));
+            }).bounds(x+402,ry,62,21).build());
+            String label=pendingDelete.equalsIgnoreCase(item.name())?"Confirm?":"Delete";
+            addRenderableWidget(Button.builder(Component.literal(label),b->{
+                if(!pendingDelete.equalsIgnoreCase(item.name())){pendingDelete=item.name();rebuildWidgets();}
+                else {PacketDistributor.sendToServer(new SettlementNetworking.DeleteBlueprintC2S(item.name()));pendingDelete="";}
+            }).bounds(x+470,ry,40,21).build());
         }
-        this.addRenderableWidget(Button.builder(Component.literal("<"), button -> {
-            page = Math.max(0, page - 1);
-            rebuildWidgets();
-        }).bounds(left + 14, top + 286, 34, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal(">"), button -> {
-            page = Math.min(pageCount - 1, page + 1);
-            rebuildWidgets();
-        }).bounds(left + 56, top + 286, 34, 20).build());
-        this.setInitialFocus(this.nameInput);
+        addRenderableWidget(Button.builder(Component.literal("‹"),b->{page=Math.max(0,page-1);rebuildWidgets();})
+            .bounds(x+18,y+310,30,20).build());
+        addRenderableWidget(Button.builder(Component.literal("›"),b->{page=Math.min(pages-1,page+1);rebuildWidgets();})
+            .bounds(x+54,y+310,30,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose())
+            .bounds(x+PANEL_W-74,y+310,56,20).build());
+        setInitialFocus(nameInput);
     }
 
-    public void refreshList() {
-        this.rebuildWidgets();
+    private List<SettlementNetworking.BlueprintSummary> filtered(){
+        List<SettlementNetworking.BlueprintSummary> all=SettlementClient.blueprintSummaries();
+        if(filter.isBlank())return all;
+        return all.stream().filter(b->b.name().toLowerCase(Locale.ROOT).contains(filter)).toList();
     }
+
+    private void notify(String message){
+        if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.displayClientMessage(Component.literal(message),true);
+    }
+
+    public void refreshList(){rebuildWidgets();}
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
-        int panelWidth = 356;
-        int panelHeight = 320;
-        int left = (this.width - panelWidth) / 2;
-        int top = Math.max(12, (this.height - panelHeight) / 2);
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xEE17212B);
-        graphics.fill(left, top, left + panelWidth, top + 2, 0xFF63B8D8);
-        graphics.drawCenteredString(this.font, "Blueprint Workshop", this.width / 2, top + 12, 0xFFFFFF);
-        graphics.drawString(this.font, "Select two corners with the Builder's Wand, then save.", left + 14, top + 30, 0xC8D5DE);
-        graphics.drawString(this.font, "Your saved structures", left + 14, top + 100, 0xFFFFFF);
-
-        java.util.List<String> names = SettlementClient.blueprintNames();
-        int pageCount = Math.max(1, (names.size() + PAGE_SIZE - 1) / PAGE_SIZE);
-        int start = page * PAGE_SIZE;
-        int end = Math.min(names.size(), start + PAGE_SIZE);
-        if (names.isEmpty()) {
-            graphics.drawString(this.font, "No blueprints yet. Copy a build with the wand first.", left + 14, top + 132, 0xAAB7C2);
-        } else {
-            for (int i = start; i < end; i++) {
-                int y = top + 118 + (i - start) * 28;
-                graphics.fill(left + 10, y - 3, left + 194, y + 21, 0x66313F4C);
-                graphics.drawString(this.font, names.get(i), left + 18, y + 4, 0xE8EEF2);
+    public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){
+        renderBackground(g,mouseX,mouseY,partialTick);
+        int x=left(),y=top();
+        g.fill(x,y,x+PANEL_W,y+PANEL_H,0xF0141C24);
+        g.fill(x,y,x+PANEL_W,y+3,0xFF63B8D8);
+        g.fill(x+10,y+8,x+PANEL_W-10,y+54,0xFF202C36);
+        g.drawString(font,"BLUEPRINT WORKSHOP",x+18,y+14,0xFF80C9E0,true);
+        g.drawString(font,"Copy a build with the Builder's Wand, then save and reuse it.",x+18,y+31,0xFFE0E8ED);
+        g.drawString(font,"SAVE A SELECTION",x+18,y+60,0xFFB9C7D0,true);
+        g.drawString(font,"Your blueprint library",x+18,y+138,0xFF80C9E0,true);
+        List<SettlementNetworking.BlueprintSummary> list=filtered();
+        int pages=Math.max(1,(list.size()+PAGE_SIZE-1)/PAGE_SIZE);
+        int start=page*PAGE_SIZE,end=Math.min(list.size(),start+PAGE_SIZE);
+        if(list.isEmpty()){
+            g.fill(x+14,y+164,x+PANEL_W-14,y+200,0x66313F4C);
+            g.drawString(font,filter.isBlank()?"No blueprints saved yet. Select two corners and save your first build.":"No blueprints match that search.",
+                x+24,y+178,0xFFB9C7D0);
+        }else{
+            for(int i=start;i<end;i++){
+                SettlementNetworking.BlueprintSummary item=list.get(i);
+                int row=i-start,ry=y+146+row*28;
+                g.fill(x+14,ry-2,x+PANEL_W-14,ry+24,0x66313F4C);
+                g.fill(x+14,ry-2,x+17,ry+24,0xFF63B8D8);
+                g.drawString(font,item.name(),x+25,ry+3,0xFFFFFFFF,true);
+                g.drawString(font,item.sizeX()+" × "+item.sizeY()+" × "+item.sizeZ()+"   •   "+item.blocks()+" blocks",
+                    x+25,ry+14,0xFFB9C7D0);
             }
         }
-        graphics.drawString(this.font, "Preview follows your crosshair. R rotates; right-click starts building; X cancels.",
-            left + 14, top + 258, 0xAAB7C2);
-        graphics.drawString(this.font, "Page " + (page + 1) + " / " + pageCount, left + 104, top + 292, 0xAAB7C2);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        g.drawString(font,"Select Preview to enter 3D placement. R rotates, right-click builds, X cancels.",
+            x+18,y+286,0xFF9CB0BE);
+        g.drawString(font,"Page "+(page+1)+" / "+pages,x+104,y+315,0xFFB9C7D0);
+        super.render(g,mouseX,mouseY,partialTick);
     }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+    @Override public boolean isPauseScreen(){return false;}
 }

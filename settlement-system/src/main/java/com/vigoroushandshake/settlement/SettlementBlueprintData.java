@@ -102,6 +102,22 @@ public final class SettlementBlueprintData extends SavedData {
         return removed;
     }
 
+    public boolean rename(UUID settlement, String oldName, String newName) {
+        Map<String, Blueprint> owned = blueprints.get(settlement);
+        if (owned == null || oldName == null || newName == null) return false;
+        String clean = newName.trim();
+        if (!clean.matches("[A-Za-z0-9_-]{1,24}")) return false;
+        String oldKey = oldName.toLowerCase(Locale.ROOT);
+        String newKey = clean.toLowerCase(Locale.ROOT);
+        Blueprint previous = owned.get(oldKey);
+        if (previous == null || (!oldKey.equals(newKey) && owned.containsKey(newKey))) return false;
+        owned.remove(oldKey);
+        owned.put(newKey, new Blueprint(clean, previous.sizeX(), previous.sizeY(), previous.sizeZ(),
+            previous.alongX(), previous.blocks()));
+        setDirty();
+        return true;
+    }
+
     public void remove(UUID settlement) {
         if (blueprints.remove(settlement) != null) setDirty();
     }

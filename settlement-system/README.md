@@ -1,6 +1,6 @@
-# The Vigorous Handshake — Settlement System 0.4.0 development build
+# The Vigorous Handshake — Settlement System 0.5.0 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
-Server-authoritative settlements, territory protection, a shared Town Center vault, reusable wall blueprints, gradual construction, defensive structures and promotion raids. Install on both client and dedicated server.
+Server-authoritative settlements with a unified Town Center management hub, shared vault, Blueprint Workshop, 3D placement HUD, raid HUD and in-world notifications. Install on both client and dedicated server.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
@@ -27,20 +27,16 @@ Server-authoritative settlements, territory protection, a shared Town Center vau
 - Promotion raids are manual and start when the owner runs `/settlement upgrade`. Bad Omen and random scheduled PvE raids are not enabled in this build.
 - Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
-## Blueprint Workshop and 3D placement
-- Hold the Builder's Wand. Right-click the first corner of a sample build, then sneak-right-click the opposite corner.
-- Press **B** to open the Blueprint Workshop. Enter a name and choose **Save selection**. Your settlement's saved blueprints appear in the library.
-- Select **Preview** beside a saved blueprint. The actual block models appear as a 3D hologram attached to the block face under your crosshair.
-- Aim at a block face to move the structure. The anchor is the lower corner of the copied selection. Press **R** to rotate in 90-degree steps.
-- The preview outline is green when the client can see a clear placement and red when blocks obstruct it or terrain is not loaded. The server performs the authoritative territory, chunk, obstruction, material and project checks when you confirm.
-- Right-click while holding the Builder's Wand to confirm placement. Press **X** to cancel the preview. Press **B** to return to the Blueprint Workshop.
-- One confirmation places one copy of the saved structure. To extend a wall, reposition and place additional copies. Only one construction project may run per settlement at a time.
-- Construction reserves the exact block-item requirements from the Town Center Vault and places blocks gradually at approximately 10 blocks per second. It does not force-load chunks or overwrite solid blocks.
-- If construction encounters an obstruction, it pauses and reports the location. Clear the obstruction and use `/settlement wall resume`. Cancelling returns unplaced reserved materials to the Town Center Vault.
-- A blueprint can be up to 32 blocks on each axis, with a maximum of 4,096 captured blocks. A settlement can store up to 24 blueprints.
-- Block-entity blocks (including chests, signs with data, machines and other inventories) are excluded to prevent inventory copying and data duplication.
-- Workshop keybinds can be changed in Options → Controls → Settlement System. The default keys are B (workshop), R (rotate), and X (cancel).
-- Optional command fallbacks: `/settlement blueprint save <name>`, `/settlement blueprint list`, `/settlement blueprint delete <name>`.
+## Settlement interface
+- Right-click the Town Center to open its unified management panel. Press **M** to open settlement management while inside a settlement or in the same dimension as your Home Settlement.
+- The Town Center panel includes Overview, Vault, Buildings, Raids and Members tabs. It shows tier, territory, core integrity, member capacity, building counts, defense capacity, raid record and construction status.
+- Owners can rename the settlement, invite/remove members, promote or demote stewards, set the Home Settlement, manage raid opt-ins, repair the core and start promotion raids. Stewards can invite members and manage construction. Member permissions are checked on the server.
+- The Vault tab opens the persistent 54-slot Town Center Vault. Vault access requires standing near the Town Center.
+- The Buildings tab displays category counts, watchtower progress and active construction controls. The Raids tab displays promotion requirements and raid settings. The Members tab provides member and role management.
+- The Blueprint Workshop is available from the Town Center or with **B**. It displays blueprint dimensions and block counts, supports name filtering, rename/delete, and opens the 3D placement hologram.
+- The placement HUD reports dimensions, rotation, validity and Town Center material availability. **R** rotates, right-click confirms, and **X** cancels.
+- Active promotion raids display a compact HUD with wave/preparation state, remaining enemies and Town Center integrity. Settlement notifications appear in a styled overlay as well as chat.
+- Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **X** cancel.
 
 ## Defensive structures
 - Watchtower: counts toward tier requirements and adds 10 seconds of raid preparation time.
@@ -59,6 +55,7 @@ Server-authoritative settlements, territory protection, a shared Town Center vau
 
 ## Commands
 - `/settlement help` — quick-start guide and keybinds.
+- All major management actions are also available through the Town Center interface.
 - `/settlement info` — tier, territory, members, building counts, watchtowers and Town Center integrity.
 - `/settlement list` — your memberships.
 - `/settlement rename <name>` — rename the settlement you own.

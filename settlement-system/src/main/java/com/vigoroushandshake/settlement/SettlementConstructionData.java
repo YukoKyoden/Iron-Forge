@@ -38,11 +38,21 @@ public final class SettlementConstructionData extends SavedData {
 
     public static void select(ServerPlayer player, BlockPos pos, boolean second) {
         CompoundTag tag = player.getPersistentData().getCompound(PLAYER_KEY);
+        if (!second) tag.remove("pos2");
         tag.putLong(second ? "pos2" : "pos1", pos.asLong());
         tag.putString("dimension", player.level().dimension().location().toString());
         player.getPersistentData().put(PLAYER_KEY, tag);
-        player.sendSystemMessage(Component.literal((second ? "Wall endpoint B" : "Wall endpoint A")
-            + " selected at " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "."));
+        BlockPos first = selection(player, false);
+        BlockPos last = selection(player, true);
+        if (!second) {
+            player.displayClientMessage(Component.literal("First corner selected. Sneak + right-click the opposite corner."), true);
+        } else if (first != null && last != null) {
+            int sx = Math.abs(first.getX() - last.getX()) + 1;
+            int sy = Math.abs(first.getY() - last.getY()) + 1;
+            int sz = Math.abs(first.getZ() - last.getZ()) + 1;
+            player.displayClientMessage(Component.literal("Selection ready: " + sx + " × " + sy + " × " + sz
+                + ". Press B to save it in the Blueprint Workshop."), true);
+        }
     }
 
     public static BlockPos selection(ServerPlayer player, boolean second) {

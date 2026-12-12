@@ -58,8 +58,9 @@ public final class SettlementCommands {
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("The Vigorous Handshake — Settlement Help"), false);
         source.sendSuccess(() -> Component.literal("Blueprints: hold the Builder's Wand, right-click the first corner, then sneak-right-click the opposite corner."), false);
-        source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save your selection, choose Preview, then aim to position the 3D structure."), false);
-        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. Materials come from the Town Center Vault."), false);
+        source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
+        source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save a selection, choose Preview, then position the 3D hologram."), false);
+        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Vault, Buildings, Raids and Members tabs."), false);
         source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement upgrade, /settlement core repair, /settlement wall status, /settlement wall resume, /settlement wall cancel."), false);
         return 1;
     }

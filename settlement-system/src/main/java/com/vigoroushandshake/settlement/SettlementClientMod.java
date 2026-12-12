@@ -11,6 +11,9 @@ public final class SettlementClientMod {
             if (payload instanceof SettlementNetworking.BlueprintListS2C list) SettlementClient.receive(list);
             else if (payload instanceof SettlementNetworking.BlueprintDataS2C blueprint) SettlementClient.receive(blueprint);
             else if (payload instanceof SettlementNetworking.ActionResultS2C result) SettlementClient.receive(result);
+            else if (payload instanceof SettlementNetworking.TownCenterDataS2C townCenter) SettlementClient.receive(townCenter);
+            else if (payload instanceof SettlementNetworking.RaidHudS2C raid) SettlementClient.receive(raid);
+            else if (payload instanceof SettlementNetworking.NoticeS2C notice) SettlementClient.receive(notice);
         });
         SettlementClient.init(modBus);
     }

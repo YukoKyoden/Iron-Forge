@@ -15,5 +15,6 @@
   "key.settlement_system.cancel_blueprint_preview": "Cancel Blueprint Preview",
   "tooltip.settlement_system.builders_wand.copy": "Right-click a block to select the first corner.",
   "tooltip.settlement_system.builders_wand.second_corner": "Sneak + right-click the opposite corner.",
-  "tooltip.settlement_system.builders_wand.workshop": "Press B to save, preview and place blueprints."
+  "tooltip.settlement_system.builders_wand.workshop": "Press B to save and reuse the selection.",
+  "key.settlement_system.open_management": "Open Settlement Management"
 }

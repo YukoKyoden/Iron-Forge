@@ -61,7 +61,12 @@ public final class SettlementCoreBlock extends BaseEntityBlock {
         if (!(blockEntity instanceof SettlementCoreBlockEntity core) || !core.canOpen(player)) {
             return InteractionResult.FAIL;
         }
-        serverPlayer.openMenu(core);
+        SettlementData.Settlement settlement = SettlementData.get(level.getServer())
+            .findAt(level.dimension().location(), pos);
+        if (settlement == null || !settlement.center.equals(pos) || !settlement.isMember(player.getUUID())) {
+            return InteractionResult.FAIL;
+        }
+        SettlementNetworking.sendTownCenter(serverPlayer, settlement);
         return InteractionResult.CONSUME;
     }
 }

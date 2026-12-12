@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.UUID;
+import java.util.Comparator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -39,18 +41,35 @@ public final class SettlementNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(NETWORK_VERSION);
-        registrar.playToServer(RequestBlueprintListC2S.TYPE, RequestBlueprintListC2S.STREAM_CODEC, SettlementNetworking::requestList);
-        registrar.playToServer(SaveBlueprintC2S.TYPE, SaveBlueprintC2S.STREAM_CODEC, SettlementNetworking::saveBlueprint);
-        registrar.playToServer(DeleteBlueprintC2S.TYPE, DeleteBlueprintC2S.STREAM_CODEC, SettlementNetworking::deleteBlueprint);
-        registrar.playToServer(RequestBlueprintDataC2S.TYPE, RequestBlueprintDataC2S.STREAM_CODEC, SettlementNetworking::requestBlueprintData);
-        registrar.playToServer(PlaceBlueprintC2S.TYPE, PlaceBlueprintC2S.STREAM_CODEC, SettlementNetworking::placeBlueprint);
+        registrar.playToServer(RequestBlueprintListC2S.TYPE, RequestBlueprintListC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> requestList(payload, context)));
+        registrar.playToServer(SaveBlueprintC2S.TYPE, SaveBlueprintC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> saveBlueprint(payload, context)));
+        registrar.playToServer(DeleteBlueprintC2S.TYPE, DeleteBlueprintC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> deleteBlueprint(payload, context)));
+        registrar.playToServer(RequestBlueprintDataC2S.TYPE, RequestBlueprintDataC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> requestBlueprintData(payload, context)));
+        registrar.playToServer(PlaceBlueprintC2S.TYPE, PlaceBlueprintC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> placeBlueprint(payload, context)));
+        registrar.playToServer(RequestTownCenterC2S.TYPE, RequestTownCenterC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> requestTownCenter(payload, context)));
+        registrar.playToServer(TownCenterActionC2S.TYPE, TownCenterActionC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> townCenterAction(payload, context)));
+        registrar.playToServer(RenameBlueprintC2S.TYPE, RenameBlueprintC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> renameBlueprint(payload, context)));
 
         registrar.playToClient(BlueprintListS2C.TYPE, BlueprintListS2C.STREAM_CODEC,
-            (payload, context) -> clientPayloadHandler.accept(payload));
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(BlueprintDataS2C.TYPE, BlueprintDataS2C.STREAM_CODEC,
-            (payload, context) -> clientPayloadHandler.accept(payload));
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(ActionResultS2C.TYPE, ActionResultS2C.STREAM_CODEC,
-            (payload, context) -> clientPayloadHandler.accept(payload));
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(TownCenterDataS2C.TYPE, TownCenterDataS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(RaidHudS2C.TYPE, RaidHudS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(NoticeS2C.TYPE, NoticeS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
     }
 
     private static SettlementData.Settlement managedSettlement(ServerPlayer player) {
@@ -68,12 +87,18 @@ public final class SettlementNetworking {
     }
 
     private static void result(ServerPlayer player, boolean success, String message) {
-        PacketDistributor.sendToPlayer(player, new ActionResultS2C(success, message));
+        String safeMessage = message == null ? "" : message.substring(0, Math.min(240, message.length()));
+        PacketDistributor.sendToPlayer(player, new ActionResultS2C(success, safeMessage));
+        sendNotice(player, success ? "SETTLEMENT UPDATED" : "ACTION NEEDED", safeMessage, success ? 1 : 2);
     }
 
     private static void sendList(ServerPlayer player, SettlementData.Settlement settlement) {
-        List<String> names = SettlementBlueprintData.get(player.server).names(settlement.id);
-        PacketDistributor.sendToPlayer(player, new BlueprintListS2C(names));
+        SettlementBlueprintData data = SettlementBlueprintData.get(player.server);
+        List<BlueprintSummary> summaries = data.names(settlement.id).stream().map(name -> {
+            SettlementBlueprintData.Blueprint blueprint = data.get(settlement.id, name);
+            return new BlueprintSummary(name, blueprint.sizeX(), blueprint.sizeY(), blueprint.sizeZ(), blueprint.blocks().size());
+        }).toList();
+        PacketDistributor.sendToPlayer(player, new BlueprintListS2C(summaries));
     }
 
     private static void requestList(RequestBlueprintListC2S payload, IPayloadContext context) {
@@ -119,6 +144,18 @@ public final class SettlementNetworking {
         }
         boolean removed = SettlementBlueprintData.get(player.server).delete(settlement.id, payload.name());
         result(player, removed, removed ? "Deleted blueprint '" + payload.name() + "'." : "That blueprint wasn't found.");
+        sendList(player, settlement);
+    }
+
+    private static void renameBlueprint(RenameBlueprintC2S payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        SettlementData.Settlement settlement = managedSettlement(player);
+        if (settlement == null) {
+            result(player, false, "Only settlement owners and stewards can rename blueprints.");
+            return;
+        }
+        boolean renamed = SettlementBlueprintData.get(player.server).rename(settlement.id, payload.oldName(), payload.newName());
+        result(player, renamed, renamed ? "Blueprint renamed to '" + payload.newName() + "'." : "That name is invalid or already in use.");
         sendList(player, settlement);
     }
 
@@ -207,6 +244,252 @@ public final class SettlementNetworking {
         result(player, true, "Construction started: " + placements.size() + " blocks reserved from the Town Center vault.");
     }
 
+    public static void sendNotice(ServerPlayer player, String title, String message, int tone) {
+        if (player == null) return;
+        String safeTitle = title == null ? "SETTLEMENT" : title.substring(0, Math.min(64, title.length()));
+        String safeMessage = message == null ? "" : message.substring(0, Math.min(240, message.length()));
+        PacketDistributor.sendToPlayer(player, new NoticeS2C(safeTitle, safeMessage, tone));
+    }
+
+    public static void sendRaidHud(ServerPlayer player, RaidHudS2C status) {
+        PacketDistributor.sendToPlayer(player, status);
+    }
+
+    private static String projectStatus(ServerPlayer player, SettlementData.Settlement settlement) {
+        String blueprint = SettlementBlueprintConstructionData.get(player.server).status(settlement);
+        String legacy = SettlementConstructionData.get(player.server).status(settlement);
+        String status = blueprint.startsWith("No active") ? legacy : blueprint;
+        return status.length() > 240 ? status.substring(0, 240) : status;
+    }
+
+    public static void sendTownCenter(ServerPlayer player, SettlementData.Settlement settlement) {
+        if (player == null || settlement == null || !settlement.isMember(player.getUUID())
+            || !settlement.dimension.equals(player.level().dimension().location())) return;
+        SettlementData data = SettlementData.get(player.server);
+        SettlementTier next = settlement.tier().next();
+        boolean owner = settlement.owner.equals(player.getUUID());
+        boolean canManage = data.canManage(settlement, player.getUUID());
+        List<MemberInfo> members = new ArrayList<>();
+        for (Map.Entry<java.util.UUID, String> entry : settlement.members.entrySet()) {
+            ServerPlayer online = player.server.getPlayerList().getPlayer(entry.getKey());
+            String memberName = online == null ? entry.getKey().toString().substring(0, 8) : online.getGameProfile().getName();
+            members.add(new MemberInfo(entry.getKey().toString(), memberName, entry.getValue()));
+        }
+        members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
+            .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
+        boolean activeRaid = SettlementRaidManager.isActive(player.server, settlement);
+        boolean paid = next != settlement.tier() && data.promotionPaidFor(settlement, next);
+        PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
+            settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
+            next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next),
+            projectStatus(player, settlement),
+            settlement.tier().radius, settlement.memberCount(), settlement.tier().memberLimit,
+            settlement.buildingCount(), settlement.tier().buildingLimit,
+            settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
+            settlement.count("defense"), settlement.count("industry"), settlement.count("living"),
+            settlement.count("watchtower"), settlement.tier().requiredWatchtowers,
+            Math.round(settlement.coreIntegrity()), Math.round(settlement.maxCoreIntegrity()),
+            settlement.raidWins(), settlement.raidDefenses(),
+            settlement.center.getX(), settlement.center.getY(), settlement.center.getZ(),
+            owner, canManage, owner && data.canUpgrade(settlement) && !activeRaid && settlement.coreIntegrity() > 0,
+            activeRaid, data.isHome(player.getUUID(), settlement),
+            settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, members));
+    }
+
+    private static SettlementData.Settlement settlementForUi(ServerPlayer player, BlockPos requested) {
+        SettlementData data = SettlementData.get(player.server);
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), requested);
+        if (settlement != null && settlement.isMember(player.getUUID())) return settlement;
+        SettlementData.Settlement home = data.homeOf(player.getUUID());
+        if (home != null && home.dimension.equals(player.level().dimension().location())) return home;
+        SettlementData.Settlement owned = data.ownedBy(player.getUUID());
+        if (owned != null && owned.dimension.equals(player.level().dimension().location())) return owned;
+        return null;
+    }
+
+    private static void requestTownCenter(RequestTownCenterC2S payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        SettlementData.Settlement settlement = settlementForUi(player, new BlockPos(payload.x(), payload.y(), payload.z()));
+        if (settlement == null) {
+            result(player, false, "You need to belong to a settlement in this dimension to open its management panel.");
+            return;
+        }
+        sendTownCenter(player, settlement);
+    }
+
+    private static void townCenterAction(TownCenterActionC2S payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        SettlementData data = SettlementData.get(player.server);
+        BlockPos corePos = new BlockPos(payload.x(), payload.y(), payload.z());
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), corePos);
+        if (settlement == null || !settlement.center.equals(corePos) || !settlement.isMember(player.getUUID())) {
+            result(player, false, "That Town Center is unavailable to you.");
+            return;
+        }
+        int action = payload.action();
+        boolean ok = false;
+        String message = "That action is not available.";
+        switch (action) {
+            case 0 -> {
+                if (player.distanceToSqr(corePos.getX() + 0.5D, corePos.getY() + 0.5D, corePos.getZ() + 0.5D) > 64.0D
+                    || !player.serverLevel().hasChunkAt(corePos)
+                    || !(player.serverLevel().getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core)
+                    || !core.canOpen(player)) {
+                    message = "Stand next to the Town Center to open its vault.";
+                } else {
+                    player.openMenu((SettlementCoreBlockEntity) player.serverLevel().getBlockEntity(corePos));
+                    ok = true;
+                    message = "Opening the Town Center Vault.";
+                }
+            }
+            case 1 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can rename the settlement.";
+                else if (payload.target().isBlank() || payload.target().length() > 32) message = "Name must be 1–32 characters.";
+                else {
+                    data.rename(settlement, payload.target().trim());
+                    ok = true; message = "Settlement renamed to " + settlement.name + ".";
+                }
+            }
+            case 2 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can invite members.";
+                else {
+                    ServerPlayer target = player.server.getPlayerList().getPlayerByName(payload.target());
+                    if (target == null) message = "That player is not online.";
+                    else if (!data.addMember(settlement, target.getUUID())) message = "They are already a member or the settlement is full.";
+                    else {
+                        ok = true; message = target.getGameProfile().getName() + " joined " + settlement.name + ".";
+                        target.sendSystemMessage(Component.literal("You joined " + settlement.name + ". Open the Town Center to see your settlement."));
+                    }
+                }
+            }
+            case 3 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can remove members.";
+                else {
+                    try {
+                        java.util.UUID targetId = java.util.UUID.fromString(payload.target());
+                        String targetRole = data.memberRole(settlement, targetId);
+                        if (targetRole == null) message = "That member was not found.";
+                        else if ("OWNER".equals(targetRole)) message = "The owner cannot be removed.";
+                        else if ("STEWARD".equals(targetRole) && !settlement.owner.equals(player.getUUID())) message = "Only the owner can remove another steward.";
+                        else {
+                            ok = data.removeMember(settlement, targetId);
+                            message = ok ? "Member removed." : "Could not remove that member.";
+                        }
+                    } catch (IllegalArgumentException ignored) { message = "Invalid member selection."; }
+                }
+            }
+            case 4 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can change steward roles.";
+                else {
+                    try {
+                        java.util.UUID targetId = java.util.UUID.fromString(payload.target());
+                        String role = payload.enabled() ? "STEWARD" : "MEMBER";
+                        ok = data.setMemberRole(settlement, targetId, role);
+                        message = ok ? "Member role updated to " + role.toLowerCase(java.util.Locale.ROOT) + "." : "Could not update that member.";
+                    } catch (IllegalArgumentException ignored) { message = "Invalid member selection."; }
+                }
+            }
+            case 5 -> {
+                ok = data.setHome(player.getUUID(), settlement);
+                message = ok ? settlement.name + " is now your Home Settlement." : "Could not set your Home Settlement.";
+            }
+            case 6 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can start a promotion.";
+                else {
+                    SettlementTier next = settlement.tier().next();
+                    if (next == settlement.tier()) message = "This settlement is already a Kingdom.";
+                    else if (!data.canUpgrade(settlement)) message = "Promotion requirements are incomplete. Check your building categories, watchtowers and territory expansion.";
+                    else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before attempting promotion.";
+                    else if (SettlementRaidManager.isActive(player.server, settlement)) message = "A settlement raid is already active.";
+                    else {
+                        if (!data.promotionPaidFor(settlement, next)) {
+                            if (!SettlementCosts.canPay(player, next)) message = "Promotion requires " + SettlementCosts.describe(next) + ".";
+                            else {
+                                SettlementCosts.pay(player, next);
+                                data.markPromotionPaid(settlement, next);
+                                ok = SettlementRaidManager.startPromotion(player, settlement);
+                                message = ok ? "Promotion raid started. Your committed materials remain invested if the raid is lost."
+                                    : "Could not start the raid. Your committed materials are retained.";
+                            }
+                        } else {
+                            ok = SettlementRaidManager.startPromotion(player, settlement);
+                            message = ok ? "Promotion raid started." : "Could not start the raid.";
+                        }
+                    }
+                }
+            }
+            case 7 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can repair the Town Center.";
+                else if (settlement.coreIntegrity() >= settlement.maxCoreIntegrity()) message = "The Town Center is already fully repaired.";
+                else if (!SettlementCosts.payRepair(player, 8)) message = "Repairing requires 8 iron ingots and 3 XP levels.";
+                else {
+                    data.repairCore(settlement, 50.0F);
+                    ok = true; message = "Town Center repaired to " + Math.round(settlement.coreIntegrity())
+                        + "/" + Math.round(settlement.maxCoreIntegrity()) + " integrity.";
+                }
+            }
+            case 8 -> {
+                if (!settlement.isMember(player.getUUID())) message = "Only settlement members can set this as home.";
+                else {
+                    ok = data.setHome(player.getUUID(), settlement);
+                    message = ok ? "Home Settlement updated." : "Could not update Home Settlement.";
+                }
+            }
+            case 9 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can change raid settings.";
+                else {
+                    data.setPlayerRaids(settlement, payload.enabled());
+                    ok = true; message = "Player raid challenges " + (payload.enabled() ? "enabled." : "disabled.");
+                }
+            }
+            case 10 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can change raid settings.";
+                else {
+                    data.setScheduledRaids(settlement, payload.enabled());
+                    ok = true; message = "Scheduled raid opt-in " + (payload.enabled() ? "enabled." : "disabled.");
+                }
+            }
+            case 11 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only managers can manage construction.";
+                else {
+                    boolean resumed = SettlementBlueprintConstructionData.get(player.server).resume(settlement)
+                        || SettlementConstructionData.get(player.server).resume(settlement);
+                    ok = resumed; message = resumed ? "Construction resumed." : "No paused project was found.";
+                }
+            }
+            case 12 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only managers can manage construction.";
+                else {
+                    SettlementBlueprintConstructionData projects = SettlementBlueprintConstructionData.get(player.server);
+                    boolean hasBlueprint = projects.hasProject(settlement);
+                    boolean cancelledBlueprint = hasBlueprint && projects.cancel(settlement, player.server);
+                    if (hasBlueprint && !cancelledBlueprint) message = "Load the Town Center chunk before cancelling so reserved materials can be returned.";
+                    else {
+                        boolean legacy = SettlementConstructionData.get(player.server).cancel(settlement);
+                        ok = cancelledBlueprint || legacy;
+                        message = ok ? "Construction cancelled. Unplaced reserved materials were returned." : "No active construction project.";
+                    }
+                }
+            }
+            case 13 -> {
+                if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can disband the settlement.";
+                else if (SettlementRaidManager.isActive(player.server, settlement)) message = "You cannot disband during an active raid.";
+                else message = "Use /settlement disband for the final confirmation.";
+            }
+            case 14 -> {
+                if (settlement.owner.equals(player.getUUID())) message = "Owners cannot leave their own settlement. Use the disband command.";
+                else {
+                    ok = data.removeMember(settlement, player.getUUID());
+                    message = ok ? "You left " + settlement.name + "." : "Could not leave this settlement.";
+                }
+            }
+            default -> {}
+        }
+        result(player, ok, message);
+        if ((action != 0 && action != 14) || !ok) sendTownCenter(player, settlement);
+    }
+
+
     public record RequestBlueprintListC2S() implements CustomPacketPayload {
         public static final Type<RequestBlueprintListC2S> TYPE = new Type<>(id("request_blueprint_list"));
         public static final StreamCodec<RegistryFriendlyByteBuf, RequestBlueprintListC2S> STREAM_CODEC =
@@ -248,19 +531,118 @@ public final class SettlementNetworking {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    public record BlueprintListS2C(List<String> names) implements CustomPacketPayload {
+    public record BlueprintListS2C(List<BlueprintSummary> blueprints) implements CustomPacketPayload {
         public static final Type<BlueprintListS2C> TYPE = new Type<>(id("blueprint_list"));
         public static final StreamCodec<RegistryFriendlyByteBuf, BlueprintListS2C> STREAM_CODEC =
             StreamCodec.of((buf, value) -> {
-                buf.writeVarInt(value.names().size());
-                for (String name : value.names()) buf.writeUtf(name, 24);
+                buf.writeVarInt(value.blueprints().size());
+                for (BlueprintSummary blueprint : value.blueprints()) {
+                    buf.writeUtf(blueprint.name(), 24); buf.writeVarInt(blueprint.sizeX());
+                    buf.writeVarInt(blueprint.sizeY()); buf.writeVarInt(blueprint.sizeZ()); buf.writeVarInt(blueprint.blocks());
+                }
             }, buf -> {
                 int count = Math.max(0, Math.min(24, buf.readVarInt()));
-                List<String> names = new ArrayList<>(count);
-                for (int i = 0; i < count; i++) names.add(buf.readUtf(24));
-                return new BlueprintListS2C(List.copyOf(names));
+                List<BlueprintSummary> blueprints = new ArrayList<>(count);
+                for (int i = 0; i < count; i++) blueprints.add(new BlueprintSummary(buf.readUtf(24),
+                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+                return new BlueprintListS2C(List.copyOf(blueprints));
             });
-        public BlueprintListS2C { names = List.copyOf(names); }
+        public BlueprintListS2C { blueprints = List.copyOf(blueprints); }
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record RenameBlueprintC2S(String oldName, String newName) implements CustomPacketPayload {
+        public static final Type<RenameBlueprintC2S> TYPE = new Type<>(id("rename_blueprint"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RenameBlueprintC2S> STREAM_CODEC =
+            StreamCodec.of((buf, value) -> { buf.writeUtf(value.oldName(), 24); buf.writeUtf(value.newName(), 24); },
+                buf -> new RenameBlueprintC2S(buf.readUtf(24), buf.readUtf(24)));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record RequestTownCenterC2S(int x, int y, int z) implements CustomPacketPayload {
+        public static final Type<RequestTownCenterC2S> TYPE = new Type<>(id("request_town_center"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestTownCenterC2S> STREAM_CODEC =
+            StreamCodec.of((buf, value) -> { buf.writeInt(value.x()); buf.writeInt(value.y()); buf.writeInt(value.z()); },
+                buf -> new RequestTownCenterC2S(buf.readInt(), buf.readInt(), buf.readInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record TownCenterActionC2S(int action, int x, int y, int z, String target, boolean enabled) implements CustomPacketPayload {
+        public static final Type<TownCenterActionC2S> TYPE = new Type<>(id("town_center_action"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TownCenterActionC2S> STREAM_CODEC =
+            StreamCodec.of((buf, value) -> {
+                buf.writeVarInt(value.action()); buf.writeInt(value.x()); buf.writeInt(value.y()); buf.writeInt(value.z());
+                buf.writeUtf(value.target(), 64); buf.writeBoolean(value.enabled());
+            }, buf -> new TownCenterActionC2S(buf.readVarInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf(64), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record BlueprintSummary(String name, int sizeX, int sizeY, int sizeZ, int blocks) {}
+    public record MemberInfo(String uuid, String name, String role) {}
+
+    public record TownCenterDataS2C(String name, String tier, String nextTier, String promotionCost, String projectStatus,
+        int radius, int memberCount, int memberLimit, int buildingCount, int buildingLimit,
+        int defenseStructures, int defenseCapacity, int defense, int industry, int living, int watchtowers,
+        int requiredWatchtowers, int coreHealth, int maxCoreHealth, int raidWins, int raidDefenses,
+        int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
+        boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid,
+        List<MemberInfo> members) implements CustomPacketPayload {
+        public static final Type<TownCenterDataS2C> TYPE = new Type<>(id("town_center_data"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TownCenterDataS2C> STREAM_CODEC =
+            StreamCodec.of(TownCenterDataS2C::encode, TownCenterDataS2C::decode);
+        public TownCenterDataS2C { members = List.copyOf(members); }
+        private static void encode(RegistryFriendlyByteBuf b, TownCenterDataS2C v) {
+            b.writeUtf(v.name(), 64); b.writeUtf(v.tier(), 24); b.writeUtf(v.nextTier(), 24);
+            b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256);
+            b.writeVarInt(v.radius()); b.writeVarInt(v.memberCount()); b.writeVarInt(v.memberLimit());
+            b.writeVarInt(v.buildingCount()); b.writeVarInt(v.buildingLimit());
+            b.writeVarInt(v.defenseStructures()); b.writeVarInt(v.defenseCapacity());
+            b.writeVarInt(v.defense()); b.writeVarInt(v.industry()); b.writeVarInt(v.living());
+            b.writeVarInt(v.watchtowers()); b.writeVarInt(v.requiredWatchtowers());
+            b.writeVarInt(v.coreHealth()); b.writeVarInt(v.maxCoreHealth());
+            b.writeVarInt(v.raidWins()); b.writeVarInt(v.raidDefenses());
+            b.writeInt(v.coreX()); b.writeInt(v.coreY()); b.writeInt(v.coreZ());
+            b.writeBoolean(v.owner()); b.writeBoolean(v.canManage()); b.writeBoolean(v.canUpgrade());
+            b.writeBoolean(v.raidActive()); b.writeBoolean(v.home()); b.writeBoolean(v.playerRaids());
+            b.writeBoolean(v.scheduledRaids()); b.writeBoolean(v.promotionPaid());
+            b.writeVarInt(v.members().size());
+            for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
+        }
+        private static TownCenterDataS2C decode(RegistryFriendlyByteBuf b) {
+            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), cost=b.readUtf(160), project=b.readUtf(256);
+            int radius=b.readVarInt(), memberCount=b.readVarInt(), memberLimit=b.readVarInt();
+            int buildingCount=b.readVarInt(), buildingLimit=b.readVarInt(), defenseStructures=b.readVarInt(), defenseCapacity=b.readVarInt();
+            int defense=b.readVarInt(), industry=b.readVarInt(), living=b.readVarInt(), towers=b.readVarInt(), requiredTowers=b.readVarInt();
+            int health=b.readVarInt(), maxHealth=b.readVarInt(), wins=b.readVarInt(), defenses=b.readVarInt();
+            int x=b.readInt(), y=b.readInt(), z=b.readInt();
+            boolean owner=b.readBoolean(), manage=b.readBoolean(), upgrade=b.readBoolean(), raid=b.readBoolean();
+            boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean();
+            int count=Math.max(0,Math.min(32,b.readVarInt())); List<MemberInfo> members=new ArrayList<>(count);
+            for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
+            return new TownCenterDataS2C(name,tier,next,cost,project,radius,memberCount,memberLimit,buildingCount,buildingLimit,
+                defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
+                x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,members);
+        }
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record RaidHudS2C(boolean active, String settlement, String phase, int wave, int totalWaves,
+        int coreHealth, int maxCoreHealth, int enemies, int seconds) implements CustomPacketPayload {
+        public static final Type<RaidHudS2C> TYPE = new Type<>(id("raid_hud"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RaidHudS2C> STREAM_CODEC =
+            StreamCodec.of((b,v)->{ b.writeBoolean(v.active()); b.writeUtf(v.settlement(),64); b.writeUtf(v.phase(),48);
+                b.writeVarInt(v.wave()); b.writeVarInt(v.totalWaves()); b.writeVarInt(v.coreHealth());
+                b.writeVarInt(v.maxCoreHealth()); b.writeVarInt(v.enemies()); b.writeVarInt(v.seconds()); },
+                b->new RaidHudS2C(b.readBoolean(),b.readUtf(64),b.readUtf(48),b.readVarInt(),b.readVarInt(),
+                    b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record NoticeS2C(String title, String message, int tone) implements CustomPacketPayload {
+        public static final Type<NoticeS2C> TYPE = new Type<>(id("ui_notice"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, NoticeS2C> STREAM_CODEC =
+            StreamCodec.of((b,v)->{ b.writeUtf(v.title(),64); b.writeUtf(v.message(),256); b.writeVarInt(v.tone()); },
+                b->new NoticeS2C(b.readUtf(64),b.readUtf(256),b.readVarInt()));
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 

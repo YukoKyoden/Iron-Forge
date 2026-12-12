@@ -58,6 +58,7 @@ public final class SettlementRaidManager {
             now, 600L + towers * 200L, 0, waves, next.ordinal(), true, 0L, 0L);
         RAIDS.put(raid.id, raid);
         syncBossBar(server, settlement, raid);
+        syncRaidHud(server, settlement, raid);
         notifySettlement(server, settlement, "A promotion raid is approaching! " + waves
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
@@ -88,6 +89,7 @@ public final class SettlementRaidManager {
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
             if (level == null) continue;
             syncBossBar(server, settlement, raid);
+            syncRaidHud(server, settlement, raid);
             if (!hasNearbyMember(server, settlement)) continue;
             raid.activeTicks += 20L;
 
@@ -580,6 +582,7 @@ public final class SettlementRaidManager {
     private static void win(MinecraftServer server, SettlementData data,
                             SettlementData.Settlement settlement, Raid raid) {
         removeBossBar(raid);
+        clearRaidHud(server, settlement);
         if (raid.promotion && data.upgrade(settlement)) {
             data.recordPromotionWin(settlement);
             data.clearPromotionPaid(settlement);
@@ -601,6 +604,7 @@ public final class SettlementRaidManager {
     private static void fail(MinecraftServer server, SettlementData data,
                              SettlementData.Settlement settlement, Raid raid, String message) {
         removeBossBar(raid);
+        clearRaidHud(server, settlement);
         notifySettlement(server, settlement, message + " Current Town Center integrity: "
             + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity()) + ".");
         removeRaidMobs(server, settlement, raid);
@@ -642,9 +646,44 @@ public final class SettlementRaidManager {
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area, m -> m.getTags().contains(raid.tag()))) mob.discard();
     }
 
-    private static void notifySettlement(MinecraftServer server, SettlementData.Settlement settlement, String message) {
+    private static void syncRaidHud(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
+        int enemies = level == null ? 0 : activeMobs(level, settlement, raid).size();
+        long now = server.overworld().getGameTime();
+        String phase = raid.wave == 0 ? "Preparation" : "Wave " + raid.wave;
+        int seconds = raid.wave == 0 ? (int)Math.max(0L, raid.nextActionAt / 20L) : 0;
+        SettlementNetworking.RaidHudS2C status = new SettlementNetworking.RaidHudS2C(true,
+            settlement.name, phase, raid.wave, raid.totalWaves, Math.round(settlement.coreIntegrity()),
+            Math.round(settlement.maxCoreIntegrity()), enemies, seconds);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (settlement.isMember(player.getUUID())) player.sendSystemMessage(Component.literal("[Settlement Raid] " + message));
+            if (settlement.isMember(player.getUUID())
+                && player.level().dimension().location().equals(settlement.dimension)) {
+                SettlementNetworking.sendRaidHud(player, status);
+            }
+        }
+    }
+
+    private static void clearRaidHud(MinecraftServer server, SettlementData.Settlement settlement) {
+        SettlementNetworking.RaidHudS2C inactive = new SettlementNetworking.RaidHudS2C(false,
+            settlement.name, "", 0, 0, Math.round(settlement.coreIntegrity()),
+            Math.round(settlement.maxCoreIntegrity()), 0, 0);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (settlement.isMember(player.getUUID())
+                && player.level().dimension().location().equals(settlement.dimension)) {
+                SettlementNetworking.sendRaidHud(player, inactive);
+            }
+        }
+    }
+
+    private static void notifySettlement(MinecraftServer server, SettlementData.Settlement settlement, String message) {
+        String upper = message.toUpperCase(Locale.ROOT);
+        int tone = upper.contains("VICTORY") ? 1
+            : upper.contains("CRITICAL") || upper.contains("FAILED") || upper.contains("OVERWHELMED") ? 3
+            : upper.contains("WARNING") || upper.contains("APPROACH") ? 2 : 0;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!settlement.isMember(player.getUUID())) continue;
+            player.sendSystemMessage(Component.literal("[Settlement Raid] " + message));
+            SettlementNetworking.sendNotice(player, "SETTLEMENT RAID", message, tone);
         }
     }
 

@@ -32,7 +32,7 @@ public final class SettlementEvents {
             }
             String name = player.getGameProfile().getName() + "'s Outpost";
             SettlementData.Settlement settlement = data.create(player.getUUID(), name, level.dimension().location(), pos);
-            player.sendSystemMessage(Component.literal("Settlement founded: " + settlement.name + ". Use /settlement rename to name it."));
+            player.sendSystemMessage(Component.literal("Settlement founded: " + settlement.name + ". Right-click the Town Center or press M to manage it."));
             return;
         }
 

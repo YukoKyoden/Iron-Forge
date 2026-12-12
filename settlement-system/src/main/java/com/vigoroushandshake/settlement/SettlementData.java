@@ -91,6 +91,22 @@ public final class SettlementData extends SavedData {
         return true;
     }
 
+    public boolean setMemberRole(Settlement s, UUID player, String role) {
+        if (s == null || player == null || player.equals(s.owner) || !s.members.containsKey(player)) return false;
+        if (!"MEMBER".equals(role) && !"STEWARD".equals(role)) return false;
+        s.members.put(player, role);
+        setDirty();
+        return true;
+    }
+
+    public String memberRole(Settlement s, UUID player) {
+        return s == null ? null : s.members.get(player);
+    }
+
+    public boolean isHome(UUID player, Settlement s) {
+        return s != null && Objects.equals(homes.get(player), s.id);
+    }
+
     public void rename(Settlement s, String name) {
         if (s != null) { s.name = name; setDirty(); }
     }
