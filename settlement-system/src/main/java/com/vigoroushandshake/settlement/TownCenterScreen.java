@@ -66,24 +66,24 @@ public final class TownCenterScreen extends Screen {
                 if(textInput!=null&&!textInput.getValue().trim().isEmpty()) action(1,textInput.getValue().trim(),false);
             }).bounds(x+278,y+220,78,20).build());
         }
+        this.addRenderableWidget(Button.builder(Component.literal("Kingdom Progression"),b->{
+            Minecraft.getInstance().setScreen(new KingdomProgressionScreen(data));
+        }).bounds(x+18,y+250,158,22).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Core Inventory"),b->action(0,"",false))
+            .bounds(x+184,y+250,140,22).build());
+        Button raid=Button.builder(Component.literal(data.raidActive()?"Raid In Progress":"Start Raid"),b->action(15,"",false))
+            .bounds(x+332,y+250,170,22).build();
+        raid.active=data.canManage()&&!data.raidActive()&&data.coreHealth()>0;
+        this.addRenderableWidget(raid);
+        this.addRenderableWidget(Button.builder(Component.literal("Contribute Upgrade"),b->action(16,"",false))
+            .bounds(x+18,y+280,158,22).build());
         this.addRenderableWidget(Button.builder(Component.literal(data.home()?"Home Settlement":"Set as Home"),b->action(5,"",false))
-            .bounds(x+18,y+252,132,22).build());
-        Button inventory = Button.builder(Component.literal("Core Inventory"),b->action(0,"",false))
-            .bounds(x+160,y+252,190,22).build();
-        this.addRenderableWidget(inventory);
-        this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
-            .bounds(x+360,y+282,142,22).build());
+            .bounds(x+184,y+280,140,22).build());
         if(data.canManage()){
-            Button repair=Button.builder(Component.literal("Repair  (+50)"),b->action(7,"",false))
-                .bounds(x+18,y+282,132,22).build();
+            Button repair=Button.builder(Component.literal("Repair Core (+50)"),b->action(7,"",false))
+                .bounds(x+332,y+280,170,22).build();
             repair.active=data.coreHealth()<data.maxCoreHealth();
             this.addRenderableWidget(repair);
-        }
-        if(data.owner()){
-            Button promote=Button.builder(Component.literal(data.promotionPaid()?"Resume Promotion":"Promote to "+data.nextTier()),b->action(6,"",false))
-                .bounds(x+160,y+282,190,22).build();
-            promote.active=data.canUpgrade()&&!data.raidActive();
-            this.addRenderableWidget(promote);
         }
     }
 
@@ -211,26 +211,27 @@ public final class TownCenterScreen extends Screen {
     private void renderTab(GuiGraphics g,int x,int y) {
         switch(tab){
             case 0 -> {
-                g.drawString(font,"Settlement overview",x+18,y+86,0xFFFFD55F,true);
-                g.drawString(font,"Territory radius",x+18,y+104,0xFFAAAAAA);
-                g.drawString(font,data.radius()+" blocks",x+150,y+104,0xFFFFFFFF);
-                g.drawString(font,"Members",x+18,y+119,0xFFAAAAAA);
-                g.drawString(font,data.memberCount()+" / "+data.memberLimit(),x+150,y+119,0xFFFFFFFF);
-                g.drawString(font,"Buildings",x+18,y+134,0xFFAAAAAA);
-                g.drawString(font,data.buildingCount()+" / "+data.buildingLimit(),x+150,y+134,0xFFFFFFFF);
-                g.drawString(font,"Defense structures",x+18,y+149,0xFFAAAAAA);
-                g.drawString(font,data.defenseStructures()+" / "+data.defenseCapacity(),x+150,y+149,0xFFFFFFFF);
-                g.drawString(font,"Prosperity",x+310,y+104,0xFFAAAAAA);
-                g.drawString(font,data.prosperity(),x+310,y+119,0xFFFFD55F,true);
-                g.drawString(font,"Renown",x+310,y+140,0xFFAAAAAA);
-                g.drawString(font,data.renown(),x+310,y+155,0xFFFFD55F,true);
-                g.drawString(font,"World threat",x+310,y+176,0xFFAAAAAA);
-                g.drawWordWrap(font,Component.literal(data.difficultyDescription()),x+310,y+191,190,0xFFE0E0E0);
-                g.drawString(font,"Town Center integrity",x+18,y+172,0xFFAAAAAA);
-                drawBar(g,x+18,y+187,300,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
-                g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+328,y+185,0xFFFFFFFF);
-                g.drawString(font,"Raid record  "+data.raidWins()+" wins  •  "+data.raidDefenses()+" defenses",x+18,y+204,0xFFAAAAAA);
-                if(data.owner()) g.drawString(font,"Rename your settlement using the field below.",x+18,y+211,0xFFAAAAAA);
+                g.drawString(font,"KINGDOM COMMAND",x+18,y+84,0xFFFFD55F,true);
+                g.drawString(font,"CURRENT WORLD TIER",x+18,y+103,0xFFAAAAAA);
+                g.renderItem(tierIcon(currentTier()),x+18,y+111);
+                g.drawString(font,data.tier(),x+38,y+115,0xFFFFFFFF,true);
+                g.drawString(font,"NEXT UPGRADE",x+180,y+103,0xFFAAAAAA);
+                g.drawString(font,data.nextTier().equals("MAX TIER")?"Maximum tier reached":data.nextTier(),x+180,y+116,0xFFFFD55F,true);
+                g.drawString(font,"Territory  "+data.radius()+" blocks",x+18,y+140,0xFFE0E0E0);
+                g.drawString(font,"Members  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+155,0xFFE0E0E0);
+                g.drawString(font,"Buildings  "+data.buildingCount()+" / "+data.buildingLimit(),x+180,y+140,0xFFE0E0E0);
+                g.drawString(font,"Defense slots  "+data.defenseStructures()+" / "+data.defenseCapacity(),x+180,y+155,0xFFE0E0E0);
+                g.drawString(font,"TOWN CENTER INTEGRITY",x+18,y+178,0xFFAAAAAA);
+                drawBar(g,x+18,y+191,260,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
+                g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+284,y+189,0xFFFFFFFF);
+                g.drawString(font,"DEFENSE ECONOMY",x+310,y+84,0xFFFFD55F,true);
+                g.drawString(font,"Registered towers  "+data.towerCount(),x+310,y+103,0xFFE0E0E0);
+                g.renderItem(new ItemStack(Items.OAK_PLANKS),x+310,y+113);
+                g.drawString(font,"Core stock  "+data.corePlanks()+" planks",x+330,y+117,0xFFE0E0E0);
+                g.drawString(font,"Cost  64 planks per tower",x+310,y+139,0xFFFFD55F);
+                g.drawWordWrap(font,Component.literal(data.difficultyDescription()),x+310,y+158,190,0xFFCCCCCC);
+                g.drawString(font,"Raid record  "+data.raidWins()+" wins  •  "+data.raidDefenses()+" defenses",x+18,y+207,0xFFAAAAAA);
+                if(data.owner()) g.drawString(font,"Rename your kingdom below.",x+18,y+211,0xFFAAAAAA);
             }
             case 1 -> {
                 g.drawString(font,"CURRENT KINGDOM PROJECT",x+18,y+88,0xFFFFD55F,true);
@@ -299,6 +300,17 @@ public final class TownCenterScreen extends Screen {
         if(data==null) return SettlementTier.HAVEN;
         for(SettlementTier tier:SettlementTier.values()) if(tier.label.equalsIgnoreCase(data.tier())) return tier;
         return SettlementTier.HAVEN;
+    }
+
+    private ItemStack tierIcon(SettlementTier tier) {
+        return switch (tier) {
+            case HAVEN -> new ItemStack(net.minecraft.world.level.block.Blocks.CAMPFIRE);
+            case FRONTIER -> new ItemStack(Items.OAK_PLANKS);
+            case ASCENT -> new ItemStack(Items.IRON_SWORD);
+            case STRONGHOLD -> new ItemStack(Items.SHIELD);
+            case SUMMIT -> new ItemStack(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK);
+            case PINNACLE -> new ItemStack(net.minecraft.world.level.block.Blocks.NETHERITE_BLOCK);
+        };
     }
 
     private void drawCount(GuiGraphics g,int x,int y,String label,int value,int color) {
