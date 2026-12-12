@@ -515,9 +515,10 @@ public final class SettlementData extends SavedData {
             s.treasuryValue = Math.max(0, Math.min(2_000_000, st.getInt("treasuryValue")));
             s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F + s.tier * 50.0F;
             int oldPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
-            s.promotionPaidTier = oldPaidTier < 0 ? -1 : (schema < SAVE_SCHEMA
-                ? SettlementTier.fromLegacyOrdinal(oldPaidTier).ordinal()
-                : Math.max(-1, Math.min(SettlementTier.values().length - 1, oldPaidTier)));
+            SettlementTier legacyPaidTarget = oldPaidTier < 0 ? null : (schema < SAVE_SCHEMA && oldPaidTier == savedTier + 1
+                ? s.tier().next() : (schema < SAVE_SCHEMA ? SettlementTier.fromLegacyOrdinal(oldPaidTier)
+                    : SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, oldPaidTier))]));
+            s.promotionPaidTier = legacyPaidTarget == null ? -1 : legacyPaidTarget.ordinal();
             s.upgradeContributionTarget = st.contains("upgradeContributionTarget")
                 ? st.getInt("upgradeContributionTarget") : -1;
             ListTag contributionList = st.getList("upgradeContributions", Tag.TAG_COMPOUND);
@@ -530,6 +531,7 @@ public final class SettlementData extends SavedData {
             if (schema < SAVE_SCHEMA && s.promotionPaidTier >= 0) {
                 SettlementTier paidTarget = SettlementTier.values()[s.promotionPaidTier];
                 s.upgradeContributionTarget = paidTarget.ordinal();
+                if (paidTarget == SettlementTier.SUMMIT) s.achievements.add("legacy_promotion_credit");
                 for (var cost : SettlementCosts.materials(paidTarget, s).entrySet()) {
                     s.upgradeContributions.put(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(cost.getKey()).toString(), cost.getValue());
                 }

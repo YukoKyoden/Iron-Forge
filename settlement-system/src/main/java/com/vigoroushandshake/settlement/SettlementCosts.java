@@ -44,7 +44,8 @@ public final class SettlementCosts {
                 cost.put(Items.GOLD_INGOT, 32);
                 cost.put(Items.EMERALD, 16);
                 cost.put(Items.OBSIDIAN, 32);
-                if (settlement == null || !settlement.hasAchievement("wither_defeated")) {
+                if (settlement == null || (!settlement.hasAchievement("wither_defeated")
+                    && !settlement.hasAchievement("legacy_promotion_credit"))) {
                     cost.put(Items.NETHER_STAR, 1);
                 }
             }
@@ -103,7 +104,11 @@ public final class SettlementCosts {
     }
 
     public static String describe(SettlementTier target) {
-        Map<Item, Integer> costs = materials(target);
+        return describe(target, null);
+    }
+
+    public static String describe(SettlementTier target, SettlementData.Settlement settlement) {
+        Map<Item, Integer> costs = materials(target, settlement);
         StringBuilder text = new StringBuilder();
         for (Map.Entry<Item, Integer> entry : costs.entrySet()) {
             if (text.length() > 0) text.append(", ");
