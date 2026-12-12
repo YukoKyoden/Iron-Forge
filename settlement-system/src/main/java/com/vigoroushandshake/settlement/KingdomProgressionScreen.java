@@ -73,14 +73,16 @@ public final class KingdomProgressionScreen extends Screen {
             }).bounds(x + 18, y + 76 + i * 38, 142, 30).build());
         }
 
-        this.addRenderableWidget(Button.builder(Component.literal("‹"), b -> {
-            requirementPage = Math.max(0, requirementPage - 1);
-        }).bounds(x + 180, y + 346, 26, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("›"), b -> {
-            int pages = Math.max(1, ((data == null ? 0 : data.progressionRequirements().size())
-                + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE);
-            requirementPage = Math.min(Math.max(0, pages - 1), requirementPage + 1);
-        }).bounds(x + 210, y + 346, 26, 20).build());
+        if (data != null && selectedTier == current.next().ordinal()) {
+            this.addRenderableWidget(Button.builder(Component.literal("‹"), b -> {
+                requirementPage = Math.max(0, requirementPage - 1);
+            }).bounds(x + 180, y + 346, 26, 20).build());
+            this.addRenderableWidget(Button.builder(Component.literal("›"), b -> {
+                int pages = Math.max(1, (data.progressionRequirements().size()
+                    + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE);
+                requirementPage = Math.min(Math.max(0, pages - 1), requirementPage + 1);
+            }).bounds(x + 210, y + 346, 26, 20).build());
+        }
 
         this.addRenderableWidget(Button.builder(Component.literal("Back to Town Center"), b -> {
             if (data == null) {
@@ -124,6 +126,7 @@ public final class KingdomProgressionScreen extends Screen {
             SettlementTier tier = SettlementTier.values()[i];
             int iy = y + 83 + i * 38;
             g.renderItem(tierIcon(tier), x + 25, iy);
+            if (i == selected.ordinal()) g.fill(x + 157, iy - 3, x + 160, iy + 23, 0xFFFFD55F);
             if (i == current.ordinal()) {
                 g.fill(x + 18, iy - 3, x + 21, iy + 23, 0xFF55FF55);
                 g.drawString(this.font, "NOW", x + 133, iy + 5, 0xFF55FF55, true);
