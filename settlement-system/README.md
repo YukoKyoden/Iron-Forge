@@ -45,7 +45,7 @@ The existing registration system remains and now validates additional structures
 - Blacksmith: furnace/blast furnace, anvil, smithing table and storage.
 - Mine: four stone/deepslate blocks, ladder or rail, and storage; registered Mines give nearby pickaxe mining a modest 15% speed bonus.
 - Workshop: crafting table, stonecutter/loom/cartography table, and storage.
-- Barracks: two beds, armor stand or storage, and an armory feature.
+- Barracks: two beds, storage, and an armory/training feature (target, iron bars, chain or armory workstation).
 - Palace: bell, bed, and four qualifying stone/quartz/andesite/gold blocks.
 Existing Defense, Industry, Living, Watchtower, Gatehouse, Ballista and Trap registrations remain. Pending markers explain what is missing. Breaking a required feature makes the building pending again; restoring it reactivates it.
 The existing blueprint preview/confirmation, gradual wall construction, permanent tower anchors, watchtower construction and ballista upgrade/range display are retained.
