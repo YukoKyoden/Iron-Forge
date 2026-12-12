@@ -568,15 +568,15 @@ public final class SettlementData extends SavedData {
             boolean overlaps = false;
             for (Settlement other : data.settlements.values()) {
                 if (other.id.equals(candidate.id) || !other.dimension.equals(candidate.dimension)) continue;
-                int otherRadius = legacyKingdoms.contains(other.id) ? SettlementTier.KINGDOM.radius : other.territoryRadius();
-                if (SettlementMath.overlaps(candidate.center.getX(), candidate.center.getZ(), SettlementTier.KINGDOM.radius,
+                int otherRadius = legacyKingdoms.contains(other.id) ? SettlementTier.PINNACLE.radius : other.territoryRadius();
+                if (SettlementMath.overlaps(candidate.center.getX(), candidate.center.getZ(), SettlementTier.PINNACLE.radius,
                         other.center.getX(), other.center.getZ(), otherRadius)) {
                     overlaps = true;
                     break;
                 }
             }
             if (!overlaps) {
-                candidate.territoryRadius = SettlementTier.KINGDOM.radius;
+                candidate.territoryRadius = SettlementTier.PINNACLE.radius;
                 data.setDirty();
             }
         }
@@ -612,7 +612,7 @@ public final class SettlementData extends SavedData {
         public final ResourceLocation dimension;
         public final BlockPos center;
         int tier;
-        int territoryRadius = SettlementTier.OUTPOST.radius;
+        int territoryRadius = SettlementTier.HAVEN.radius;
         int tierRaidVictories;
         int treasuryValue;
         final Map<UUID, String> members = new LinkedHashMap<>();

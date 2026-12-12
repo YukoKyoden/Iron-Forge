@@ -40,7 +40,7 @@ public final class SettlementEvents {
         SettlementData data = SettlementData.get(level.getServer());
 
         if (state.is(SettlementBlocks.CORE.get())) {
-            if (data.ownedBy(player.getUUID()) != null || data.overlaps(level.dimension().location(), pos, SettlementTier.OUTPOST)) {
+            if (data.ownedBy(player.getUUID()) != null || data.overlaps(level.dimension().location(), pos, SettlementTier.HAVEN)) {
                 rejectPlacement(event, player, "You already own a settlement or this territory overlaps another.");
                 return;
             }

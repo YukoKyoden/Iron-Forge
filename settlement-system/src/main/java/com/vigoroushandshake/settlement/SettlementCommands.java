@@ -107,7 +107,7 @@ public final class SettlementCommands {
             + s.tier().requiredWatchtowers + " | Defense structures " + s.defenseStructureCount() + "/" + s.tier().defenseCapacity));
         p.sendSystemMessage(Component.literal("Town Center integrity " + Math.round(s.coreIntegrity()) + "/"
             + Math.round(s.maxCoreIntegrity()) + " | Raid victories " + s.raidWins() + " · Progress "
-            + s.tierRaidVictories() + "/9 · Defenses " + s.raidDefenses()));
+            + s.tierRaidVictories() + "/" + s.tier().standardRaidsRequired() + " preparation raids · Promotion defense follows · Defenses " + s.raidDefenses()));
         p.sendSystemMessage(Component.literal("Prosperity: " + data.prosperityLabel(s) + " · Renown: " + data.renownLabel(s)
             + " · Treasury value: " + s.treasuryValue()));
         p.sendSystemMessage(Component.literal("Promotion raid: "
