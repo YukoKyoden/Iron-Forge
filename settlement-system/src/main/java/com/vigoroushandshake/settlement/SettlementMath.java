@@ -55,9 +55,19 @@ public final class SettlementMath {
     }
 
     public static int[][] raidApproachOffsets() {
-        return new int[][] {
-            {0, -3}, {2, -2}, {3, 0}, {2, 2},
-            {0, 3}, {-2, 2}, {-3, 0}, {-2, -2}
+        int[][] directions = {
+            {0, -1}, {1, -1}, {1, 0}, {1, 1},
+            {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}
         };
+        int[][] offsets = new int[directions.length * 3][2];
+        int index = 0;
+        for (int radius = 3; radius <= 5; radius++) {
+            for (int[] direction : directions) {
+                offsets[index][0] = direction[0] * radius;
+                offsets[index][1] = direction[1] * radius;
+                index++;
+            }
+        }
+        return offsets;
     }
 }

@@ -40,7 +40,7 @@ public final class SettlementRaidManager {
     private static final int SPAWN_SAMPLES_PER_RING = 48;
     private static final int SPAWN_SURFACE_SCAN_DEPTH = 48;
     private static final int MAX_SURFACES_PER_COLUMN = 3;
-    private static final int MAX_CANDIDATE_ROUTE_CHECKS = 16;
+    private static final int MAX_SPAWN_CANDIDATE_ATTEMPTS = 64;
     private static final int MAX_DEBUG_PARTICLES = 32;
     private SettlementRaidManager() {}
 
@@ -126,11 +126,31 @@ public final class SettlementRaidManager {
                         if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.getNavigation().stop();
                         continue;
                     }
-                    if ((mob.getTarget() == null || !mob.getTarget().isAlive())
-                        && (mob.getNavigation().isDone() || mob.tickCount % 40 == 0)) {
-                        ApproachPath route = findApproachPath(mob, settlement, null);
-                        if (route != null) {
-                            mob.getNavigation().moveTo(route.path(), 1.0D + raid.targetTier * 0.1D);
+                    if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
+                        if (mob.getTags().contains(raid.pendingRouteTag())) {
+                            // Ground navigation cannot search until the mob has entered the level
+                            // and completed a world tick that establishes its grounded state.
+                            if (!mob.onGround() && !mob.isInWater()) continue;
+                            ApproachPath route = findApproachPath(level, mob, settlement, null);
+                            if (route != null && mob.getNavigation().moveTo(route.path(),
+                                    1.0D + raid.targetTier * 0.1D)) {
+                                mob.removeTag(raid.pendingRouteTag());
+                                sendRaidDebugParticle(server, level, settlement, route.target(),
+                                    ParticleTypes.HAPPY_VILLAGER, new SpawnDiagnostics());
+                            } else if (mob.tickCount >= 200) {
+                                raid.routeFailures++;
+                                mob.discard();
+                                if (raid.routeFailures == 1) {
+                                    notifySettlement(server, settlement,
+                                        "A raider could not establish a real ground path to the Town Center. "
+                                        + "It was removed safely; no wall bypass or teleport was used.");
+                                }
+                            }
+                        } else if (mob.getNavigation().isDone() || mob.tickCount % 40 == 0) {
+                            ApproachPath route = findApproachPath(level, mob, settlement, null);
+                            if (route != null) {
+                                mob.getNavigation().moveTo(route.path(), 1.0D + raid.targetTier * 0.1D);
+                            }
                         }
                     }
                 }
@@ -152,6 +172,12 @@ public final class SettlementRaidManager {
                     }
                 }
                 if (mobs.isEmpty() && now - raid.lastWaveSpawned >= 40L) {
+                    if (raid.waveSpawned > 0 && raid.routeFailures >= raid.waveSpawned) {
+                        fail(server, data, settlement, raid,
+                            "The raid failed because none of the spawned raiders could establish a safe ground route. "
+                            + "The Town Center and settlement defenses were left intact.");
+                        iterator.remove(); save(server); continue;
+                    }
                     if (raid.wave >= raid.totalWaves) {
                         win(server, data, settlement, raid);
                         iterator.remove(); save(server); continue;
@@ -187,7 +213,7 @@ public final class SettlementRaidManager {
             int attempts = 0;
 
             for (BlockPos candidate : candidates) {
-                if (attempts++ >= MAX_CANDIDATE_ROUTE_CHECKS) break;
+                if (attempts++ >= MAX_SPAWN_CANDIDATE_ATTEMPTS) break;
                 diagnostics.spawnCandidatesTried++;
 
                 Mob mob = type.create(level);
@@ -212,18 +238,8 @@ public final class SettlementRaidManager {
                     continue;
                 }
 
-                ApproachPath initialRoute = findApproachPath(mob, settlement, diagnostics);
-                if (initialRoute == null) {
-                    diagnostics.candidatesWithoutRoute++;
-                    if (diagnostics.candidatesWithoutRoute <= 4) {
-                        sendRaidDebugParticle(server, level, settlement, candidate,
-                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
-                    }
-                    mob.discard();
-                    continue;
-                }
-
                 mob.addTag(raid.tag());
+                mob.addTag(raid.pendingRouteTag());
                 mob.setPersistenceRequired();
                 mob.setCustomName(Component.literal(raid.wave == raid.totalWaves
                     ? "Raid Champion" : "Settlement Raider"));
@@ -247,34 +263,10 @@ public final class SettlementRaidManager {
                     continue;
                 }
 
-                ApproachPath liveRoute = findApproachPath(mob, settlement, diagnostics);
-                if (liveRoute == null) {
-                    diagnostics.postSpawnRouteFailures++;
-                    if (diagnostics.postSpawnRouteFailures <= 3) {
-                        sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
-                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
-                    }
-                    mob.discard();
-                    continue;
-                }
-
-                double speed = 1.0D + raid.targetTier * 0.1D;
-                if (!mob.getNavigation().moveTo(liveRoute.path(), speed)) {
-                    diagnostics.navigationStartFailures++;
-                    if (diagnostics.navigationStartFailures <= 3) {
-                        sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
-                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
-                    }
-                    mob.discard();
-                    continue;
-                }
-
                 reservedSpawns.add(candidate);
                 spawned++;
                 diagnostics.spawned++;
                 sendRaidDebugParticle(server, level, settlement, candidate, ParticleTypes.END_ROD, diagnostics);
-                sendRaidDebugParticle(server, level, settlement, liveRoute.target(),
-                    ParticleTypes.HAPPY_VILLAGER, diagnostics);
                 break;
             }
         }
@@ -283,6 +275,8 @@ public final class SettlementRaidManager {
             return new SpawnResult(0, diagnostics.failureMessage());
         }
 
+        raid.waveSpawned = spawned;
+        raid.routeFailures = 0;
         notifySettlement(server, settlement, diagnostics.successMessage(requested, spawned));
         return new SpawnResult(spawned, "");
     }
@@ -407,14 +401,26 @@ public final class SettlementRaidManager {
         return level.noCollision(mob, mob.getBoundingBox());
     }
 
-    private static ApproachPath findApproachPath(Mob mob, SettlementData.Settlement settlement,
-                                                  SpawnDiagnostics diagnostics) {
+    private static ApproachPath findApproachPath(ServerLevel level, Mob mob,
+            SettlementData.Settlement settlement, SpawnDiagnostics diagnostics) {
         List<BlockPos> targets = new ArrayList<>();
-        int[] verticalOffsets = {0, -1, 1};
-        for (int dy : verticalOffsets) {
-            for (int[] offset : SettlementMath.raidApproachOffsets()) {
-                targets.add(settlement.center.offset(offset[0], dy, offset[1]));
-            }
+        for (int[] offset : SettlementMath.raidApproachOffsets()) {
+            int x = settlement.center.getX() + offset[0];
+            int z = settlement.center.getZ() + offset[1];
+            if (!level.hasChunkAt(new BlockPos(x, settlement.center.getY(), z))) continue;
+            // Use each approach column's actual surface height. This handles sloped ground,
+            // terraces and valley floors rather than assuming the core's Y level surrounds it.
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos target = new BlockPos(x, y, z);
+            if (y <= level.getMinBuildHeight() + 1
+                || !level.getFluidState(target).isEmpty()
+                || !level.getBlockState(target.below()).isFaceSturdy(level, target.below(), Direction.UP)) continue;
+            AABB targetBox = mob.getBoundingBox().move(
+                target.getX() + 0.5D - mob.getX(),
+                target.getY() - mob.getY(),
+                target.getZ() + 0.5D - mob.getZ());
+            if (!level.noCollision(mob, targetBox)) continue;
+            targets.add(target);
         }
         BlockPos from = mob.blockPosition();
         targets.sort(Comparator.comparingDouble(target -> from.distSqr(target)));
@@ -464,10 +470,10 @@ public final class SettlementRaidManager {
         int pathChecks;
 
         String successMessage(int requested, int deployed) {
-            return "Raid spawn check: deployed " + deployed + "/" + requested
-                + " raiders; checked " + columnsChecked + " terrain columns, found "
-                + safeGroundCandidates + " ground candidates and made " + pathChecks
-                + " path checks. End Rod marks spawn points; green particles mark Town Center approaches.";
+            return "Raid spawn check: spawned " + deployed + "/" + requested
+                + " raiders on safe ground; checked " + columnsChecked + " terrain columns and found "
+                + safeGroundCandidates + " ground candidates. End Rod marks spawn points; "
+                + "raiders validate their ground routes after their first world tick.";
         }
 
         String failureMessage() {
@@ -481,12 +487,6 @@ public final class SettlementRaidManager {
             if (safeGroundCandidates == 0) {
                 return "Raid spawn failed: no safe, loaded ground was found outside the next-tier territory. "
                     + "No walls or terraforming are required. Keep the surrounding valley chunks loaded and retry."
-                    + counts;
-            }
-            if (candidatesWithoutRoute > 0 && postSpawnRouteFailures == 0) {
-                return "Raid spawn failed: safe terrain was found, but vanilla navigation could not reach any "
-                    + "of the 24 Town Center approach points. Raiders will never teleport through walls. "
-                    + "If the core is fully enclosed, leave a real opening; open settlements need no changes."
                     + counts;
             }
             if (postSpawnRouteFailures > 0 || postSpawnCollisionRejections > 0
@@ -677,6 +677,8 @@ public final class SettlementRaidManager {
                 t.putLong("lastWaveSpawned", r.lastWaveSpawned); t.putLong("lastCoreHit", r.lastCoreHit);
                 t.putLong("lastBallistaTick", r.lastBallistaTick); t.putLong("lastTrapTick", r.lastTrapTick);
                 t.putLong("activeTicks", r.activeTicks);
+                t.putInt("waveSpawned", r.waveSpawned);
+                t.putInt("routeFailures", r.routeFailures);
                 list.add(t);
             }
             tag.put("raids", list);
@@ -693,6 +695,7 @@ public final class SettlementRaidManager {
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
                 r.activeTicks=t.getLong("activeTicks");
+                r.waveSpawned=t.getInt("waveSpawned"); r.routeFailures=t.getInt("routeFailures");
                 store.saved.put(r.id,r);
                 RAIDS.put(r.id,r);
             }
@@ -709,6 +712,7 @@ public final class SettlementRaidManager {
         final int totalWaves, targetTier;
         final boolean promotion;
         long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick, activeTicks;
+        int waveSpawned, routeFailures;
         Raid(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, long startedAt,
              long nextActionAt, int wave, int totalWaves, int targetTier, boolean promotion,
              long lastWaveSpawned, long lastCoreHit) {
@@ -718,5 +722,6 @@ public final class SettlementRaidManager {
             this.lastWaveSpawned=lastWaveSpawned; this.lastCoreHit=lastCoreHit;
         }
         String tag() { return "vh_raid_" + id.toString().replace("-", ""); }
+        String pendingRouteTag() { return tag() + "_pending_route"; }
     }
 }
