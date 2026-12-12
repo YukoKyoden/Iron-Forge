@@ -17,6 +17,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
+import net.minecraft.world.entity.monster.Pillager;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -55,7 +63,13 @@ public final class SettlementEvents {
             : state.is(SettlementBlocks.WATCHTOWER.get()) ? "watchtower"
             : state.is(SettlementBlocks.GATEHOUSE.get()) ? "gatehouse"
             : state.is(SettlementBlocks.BALLISTA.get()) ? "ballista"
-            : state.is(SettlementBlocks.TRAP.get()) ? "trap" : null;
+            : state.is(SettlementBlocks.TRAP.get()) ? "trap"
+            : state.is(SettlementBlocks.FARM.get()) ? "farm"
+            : state.is(SettlementBlocks.BLACKSMITH.get()) ? "blacksmith"
+            : state.is(SettlementBlocks.MINE.get()) ? "mine"
+            : state.is(SettlementBlocks.WORKSHOP.get()) ? "workshop"
+            : state.is(SettlementBlocks.BARRACKS.get()) ? "barracks"
+            : state.is(SettlementBlocks.PALACE.get()) ? "palace" : null;
         if (type == null) {
             BuildingRequirements.refreshNearby(level, pos, data);
             return;
@@ -114,7 +128,10 @@ public final class SettlementEvents {
         boolean marker = state.is(SettlementBlocks.DEFENSE.get()) || state.is(SettlementBlocks.INDUSTRY.get())
             || state.is(SettlementBlocks.LIVING.get()) || state.is(SettlementBlocks.WATCHTOWER.get())
             || state.is(SettlementBlocks.GATEHOUSE.get()) || state.is(SettlementBlocks.BALLISTA.get())
-            || state.is(SettlementBlocks.TRAP.get());
+            || state.is(SettlementBlocks.TRAP.get()) || state.is(SettlementBlocks.FARM.get())
+            || state.is(SettlementBlocks.BLACKSMITH.get()) || state.is(SettlementBlocks.MINE.get())
+            || state.is(SettlementBlocks.WORKSHOP.get()) || state.is(SettlementBlocks.BARRACKS.get())
+            || state.is(SettlementBlocks.PALACE.get());
         if (marker) {
             if (settlement != null && !data.canManage(settlement, player.getUUID()) && !player.hasPermissions(2)) {
                 event.setCanceled(true);
@@ -135,6 +152,46 @@ public final class SettlementEvents {
         }
         PENDING_BUILDING_REFRESH.computeIfAbsent(player.level().dimension().location(), ignored -> new HashSet<>())
             .add(event.getPos().asLong());
+    }
+
+    public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
+        SettlementDifficulty.onFinalizeSpawn(event);
+    }
+
+    public static void onAdvancementEarned(AdvancementEarnEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        String path = event.getAdvancement().id().getPath();
+        SettlementData data = SettlementData.get(player.server);
+        SettlementData.Settlement settlement = data.primaryForPlayer(player.getUUID());
+        if (settlement == null) return;
+        if (path.endsWith("find_fortress") || path.contains("nether_fortress")) data.recordAchievement(settlement, "nether_fortress");
+        if (path.endsWith("loot_bastion") || path.contains("bastion")) data.recordAchievement(settlement, "bastion");
+        if (path.endsWith("kill_mob_near_sculk_catalyst") || path.contains("ancient_city")) data.recordAchievement(settlement, "ancient_city");
+        if (path.endsWith("elytra") || path.contains("end_city")) data.recordAchievement(settlement, "end_city");
+        if (path.endsWith("summon_wither") || path.endsWith("kill_wither")) data.recordAchievement(settlement, "wither_defeated");
+        if (path.endsWith("kill_dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
+        if (path.contains("end/") && path.contains("dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
+        SettlementNetworking.sendTownCenter(player, settlement);
+    }
+
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
+        SettlementEconomy economy = SettlementEconomy.get(killer.server);
+        if (event.getEntity() instanceof Pillager) economy.recordPillagerKill(killer.getUUID());
+        if (event.getEntity() instanceof ServerPlayer target) economy.claimBounty(killer, target);
+    }
+
+    public static void onLivingDrops(LivingDropsEvent event) {
+        if (!(event.getEntity().level() instanceof ServerLevel level)) return;
+        var mob = event.getEntity();
+        int coins = mob.getTags().contains(SettlementDifficulty.INVADER_TAG) ? 8
+            : mob.getTags().contains(SettlementDifficulty.CHAMPION_TAG) ? 4
+            : mob.getTags().contains(SettlementDifficulty.ELITE_TAG) ? 1 : 0;
+        if (coins > 0) event.getDrops().add(new ItemEntity(level, mob.getX(), mob.getY() + 0.2D, mob.getZ(),
+            new ItemStack(SettlementBlocks.SILVER_COIN.get(), Math.min(16, coins + level.random.nextInt(3)))));
+        if (mob.getTags().contains(SettlementDifficulty.INVADER_TAG) && level.random.nextFloat() < 0.2F) {
+            event.getDrops().add(new ItemEntity(level, mob.getX(), mob.getY() + 0.2D, mob.getZ(), new ItemStack(Items.DIAMOND)));
+        }
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
