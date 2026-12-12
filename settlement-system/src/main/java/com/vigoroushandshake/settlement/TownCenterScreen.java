@@ -33,11 +33,11 @@ public final class TownCenterScreen extends Screen {
     @Override
     protected void init() {
         int x=left(), y=top();
-        String[] tabs={"Overview","Vault","Buildings","Raids","Members"};
+        String[] tabs={"Overview","Build","Buildings","Raids","Threat","Members"};
         for(int i=0;i<tabs.length;i++){
             final int selected=i;
             this.addRenderableWidget(Button.builder(Component.literal(tabs[i]),b->{tab=selected;rebuildWidgets();})
-                .bounds(x+14+i*98,y+46,92,22).build());
+                .bounds(x+12+i*82,y+46,78,22).build());
         }
         this.addRenderableWidget(Button.builder(Component.literal("Refresh"),b->refresh())
             .bounds(x+PANEL_W-112,y+12,62,20).build());
@@ -50,7 +50,8 @@ public final class TownCenterScreen extends Screen {
             case 1 -> initVault(x,y);
             case 2 -> initBuildings(x,y);
             case 3 -> initRaids(x,y);
-            case 4 -> initMembers(x,y);
+            case 4 -> initThreat(x,y);
+            case 5 -> initMembers(x,y);
             default -> {}
         }
     }
@@ -126,6 +127,10 @@ public final class TownCenterScreen extends Screen {
         }
     }
 
+    private void initThreat(int x,int y) {
+        // Read-only difficulty reference; no extra menu or progression currency.
+    }
+
     private void initMembers(int x,int y) {
         if(data.canManage()){
             textInput=new EditBox(this.font,x+18,y+94,220,20,Component.literal("Online player name"));
@@ -183,7 +188,7 @@ public final class TownCenterScreen extends Screen {
         SettlementGuiStyle.panel(g,x,y,PANEL_W,PANEL_H);
         SettlementGuiStyle.section(g,x+10,y+8,PANEL_W-20,34);
         SettlementGuiStyle.section(g,x+10,y+74,PANEL_W-20,PANEL_H-86);
-        if(data!=null && tab==4) renderMemberRowBackgrounds(g,x,y);
+        if(data!=null && tab==5) renderMemberRowBackgrounds(g,x,y);
         super.render(g,mouseX,mouseY,partialTick);
         // Draw custom copy after widgets so it stays in the crisp foreground GUI layer.
         g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.CORE.get()),x+17,y+11);
@@ -226,11 +231,10 @@ public final class TownCenterScreen extends Screen {
                 if(data.owner()) g.drawString(font,"Rename your settlement using the field below.",x+18,y+211,0xFFAAAAAA);
             }
             case 1 -> {
-                g.drawString(font,"Town Center vault",x+18,y+88,0xFFFFD55F,true);
-                g.drawString(font,"A shared 54-slot resource store for your settlement.",x+18,y+112,0xFFE0E0E0);
-                g.drawString(font,"Blueprint construction withdraws materials here automatically.",x+18,y+130,0xFFAAAAAA);
-                g.drawString(font,"Stored resources contribute to settlement prosperity.",x+18,y+148,0xFFAAAAAA);
-                g.drawString(font,"Treasury prosperity score: "+data.treasuryValue(),x+18,y+176,0xFFFFAA00);
+                g.drawString(font,"BUILD SUPPLIES",x+18,y+88,0xFFFFD55F,true);
+                g.drawString(font,"The Town Center keeps a small construction buffer for existing blueprint and tower projects.",x+18,y+112,0xFFE0E0E0);
+                g.drawString(font,"Kingdom advancement materials are contributed from personal inventories to the active upgrade project.",x+18,y+140,0xFFAAAAAA);
+                g.drawString(font,"No treasury score or shared stockpile is required for kingdom progression.",x+18,y+168,0xFFAAAAAA);
             }
             case 2 -> {
                 g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFFFFD55F,true);
@@ -259,6 +263,18 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Contribute materials from personal inventory at the Town Center.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
+                SettlementTier tier=currentTier();
+                g.drawString(font,"WORLD THREAT  •  "+tier.label.toUpperCase(java.util.Locale.ROOT),x+18,y+84,0xFFFFD55F,true);
+                g.drawWordWrap(font,Component.literal(tier.threatDescription),x+18,y+103,470,0xFFE0E0E0);
+                g.drawString(font,"Enemy health: "+String.format(java.util.Locale.ROOT,"%.2fx",tier.healthMultiplier()),x+18,y+142,0xFFFFFFFF);
+                g.drawString(font,"Equipment: ",x+18,y+160,0xFFAAAAAA);
+                g.drawWordWrap(font,Component.literal(tier.equipmentSummary()),x+18,y+175,470,0xFFE0E0E0);
+                g.drawString(font,"Elite: "+tier.eliteChanceLabel()+"   Champions: "+tier.championChanceLabel()+"   Invaders: "+tier.invaderChanceLabel(),x+18,y+218,0xFFFFD55F);
+                g.drawString(font,"Loot: ",x+18,y+240,0xFFAAAAAA);
+                g.drawWordWrap(font,Component.literal(tier.lootSummary()),x+18,y+255,470,0xFFE0E0E0);
+                g.drawWordWrap(font,Component.literal("Difficulty follows your Home Settlement while you travel. Nearby players determine local spawn difficulty."),x+18,y+290,470,0xFFAAAAAA);
+            }
+            case 5 -> {
                 g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFFFFD55F,true);
                 List<SettlementNetworking.MemberInfo> members=data.members();
                 int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
@@ -272,6 +288,12 @@ public final class TownCenterScreen extends Screen {
             }
             default -> {}
         }
+    }
+
+    private SettlementTier currentTier() {
+        if(data==null) return SettlementTier.HAVEN;
+        for(SettlementTier tier:SettlementTier.values()) if(tier.label.equalsIgnoreCase(data.tier())) return tier;
+        return SettlementTier.HAVEN;
     }
 
     private void drawCount(GuiGraphics g,int x,int y,String label,int value,int color) {
