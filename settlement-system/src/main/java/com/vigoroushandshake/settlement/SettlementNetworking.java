@@ -26,7 +26,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "2";
+    private static final String NETWORK_VERSION = "3";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
@@ -57,6 +57,8 @@ public final class SettlementNetworking {
             (payload, context) -> context.enqueueWork(() -> townCenterAction(payload, context)));
         registrar.playToServer(RenameBlueprintC2S.TYPE, RenameBlueprintC2S.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> renameBlueprint(payload, context)));
+        registrar.playToServer(UpgradeBallistaC2S.TYPE, UpgradeBallistaC2S.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> upgradeBallista(payload, context)));
 
         registrar.playToClient(BlueprintListS2C.TYPE, BlueprintListS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
@@ -69,6 +71,8 @@ public final class SettlementNetworking {
         registrar.playToClient(RaidHudS2C.TYPE, RaidHudS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(NoticeS2C.TYPE, NoticeS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(BallistaDataS2C.TYPE, BallistaDataS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
     }
 
@@ -244,6 +248,96 @@ public final class SettlementNetworking {
         result(player, true, "Construction started: " + placements.size() + " blocks reserved from the Town Center vault.");
     }
 
+    public static void openBallista(ServerPlayer player, BlockPos pos) {
+        if (player == null || pos == null || !player.serverLevel().hasChunkAt(pos)
+            || !player.serverLevel().getBlockState(pos).is(SettlementBlocks.BALLISTA.get())
+            || player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > 64.0D) return;
+        SettlementData data = SettlementData.get(player.server);
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
+        if (settlement == null || !settlement.isMember(player.getUUID()) || !data.isBuildingActive(settlement, pos)) {
+            result(player, false, "This ballista tower is not active or is not available to you.");
+            return;
+        }
+        int level = settlement.ballistaLevel(pos);
+        int range = ballistaRange(level);
+        int damage = ballistaDamage(level);
+        int nextRange = level >= 4 ? range : ballistaRange(level + 1);
+        int nextDamage = level >= 4 ? damage : ballistaDamage(level + 1);
+        Map<String, Integer> cost = level >= 4 ? Map.of() : ballistaUpgradeCost(level);
+        SettlementCoreBlockEntity core = player.serverLevel().hasChunkAt(settlement.center)
+            && player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity found
+                ? found : null;
+        boolean canManage = data.canManage(settlement, player.getUUID());
+        boolean canAfford = level < 4 && core != null && core.hasMaterials(cost);
+        PacketDistributor.sendToPlayer(player, new BallistaDataS2C(pos.getX(), pos.getY(), pos.getZ(),
+            settlement.towerPlatformY(pos), level, 4, range, damage, nextRange, nextDamage,
+            level >= 4 ? "Maximum upgrade reached" : describeBallistaCost(cost), canManage, canAfford));
+    }
+
+    private static void upgradeBallista(UpgradeBallistaC2S payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        BlockPos pos = new BlockPos(payload.x(), payload.y(), payload.z());
+        if (!player.serverLevel().hasChunkAt(pos)
+            || !player.serverLevel().getBlockState(pos).is(SettlementBlocks.BALLISTA.get())
+            || player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > 64.0D) {
+            result(player, false, "Move closer to the ballista upgrade block.");
+            return;
+        }
+        SettlementData data = SettlementData.get(player.server);
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
+        if (settlement == null || !data.isMember(player.getUUID()) || !data.canManage(settlement, player.getUUID())
+            || !data.isBuildingActive(settlement, pos)) {
+            result(player, false, "Only settlement owners and stewards can upgrade an active ballista.");
+            return;
+        }
+        int level = settlement.ballistaLevel(pos);
+        if (level >= 4) {
+            result(player, false, "This ballista is already at maximum level.");
+            openBallista(player, pos);
+            return;
+        }
+        if (!player.serverLevel().hasChunkAt(settlement.center)
+            || !(player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) {
+            result(player, false, "The Town Center vault is unavailable.");
+            return;
+        }
+        Map<String, Integer> cost = ballistaUpgradeCost(level);
+        if (!core.withdrawMaterials(cost)) {
+            result(player, false, "The Town Center vault does not have the required upgrade materials.");
+            openBallista(player, pos);
+            return;
+        }
+        data.setBallistaLevel(settlement, pos, level + 1);
+        result(player, true, "Ballista upgraded to level " + (level + 1) + ".");
+        openBallista(player, pos);
+    }
+
+    private static Map<String, Integer> ballistaUpgradeCost(int currentLevel) {
+        return switch (currentLevel) {
+            case 1 -> Map.of("minecraft:iron_ingot", 16, "minecraft:copper_ingot", 8);
+            case 2 -> Map.of("minecraft:iron_ingot", 24, "minecraft:gold_ingot", 8);
+            case 3 -> Map.of("minecraft:gold_ingot", 16, "minecraft:diamond", 4);
+            default -> Map.of();
+        };
+    }
+
+    private static int ballistaRange(int level) {
+        return switch (level) { case 2 -> 26; case 3 -> 34; case 4 -> 42; default -> 18; };
+    }
+
+    private static int ballistaDamage(int level) {
+        return switch (level) { case 2 -> 7; case 3 -> 10; case 4 -> 14; default -> 4; };
+    }
+
+    private static String describeBallistaCost(Map<String, Integer> cost) {
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : cost.entrySet()) {
+            String item = entry.getKey().substring(entry.getKey().indexOf(':') + 1).replace('_', ' ');
+            parts.add(entry.getValue() + " " + item);
+        }
+        return String.join(" + ", parts);
+    }
+
     public static void sendNotice(ServerPlayer player, String title, String message, int tone) {
         if (player == null) return;
         String safeTitle = title == null ? "SETTLEMENT" : title.substring(0, Math.min(64, title.length()));
@@ -277,12 +371,13 @@ public final class SettlementNetworking {
         }
         members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
+        BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
         boolean activeRaid = SettlementRaidManager.isActive(player.server, settlement);
         boolean paid = next != settlement.tier() && data.promotionPaidFor(settlement, next);
         PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
             next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next),
-            projectStatus(player, settlement),
+            projectStatus(player, settlement), BuildingRequirements.summary(player.serverLevel(), settlement),
             settlement.tier().radius, settlement.memberCount(), settlement.tier().memberLimit,
             settlement.buildingCount(), settlement.tier().buildingLimit,
             settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
@@ -581,7 +676,7 @@ public final class SettlementNetworking {
     public record MemberInfo(String uuid, String name, String role) {}
 
     public record TownCenterDataS2C(String name, String tier, String nextTier, String promotionCost, String projectStatus,
-        int radius, int memberCount, int memberLimit, int buildingCount, int buildingLimit,
+        String buildingStatus, int radius, int memberCount, int memberLimit, int buildingCount, int buildingLimit,
         int defenseStructures, int defenseCapacity, int defense, int industry, int living, int watchtowers,
         int requiredWatchtowers, int coreHealth, int maxCoreHealth, int raidWins, int raidDefenses,
         int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
@@ -593,7 +688,7 @@ public final class SettlementNetworking {
         public TownCenterDataS2C { members = List.copyOf(members); }
         private static void encode(RegistryFriendlyByteBuf b, TownCenterDataS2C v) {
             b.writeUtf(v.name(), 64); b.writeUtf(v.tier(), 24); b.writeUtf(v.nextTier(), 24);
-            b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256);
+            b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 256);
             b.writeVarInt(v.radius()); b.writeVarInt(v.memberCount()); b.writeVarInt(v.memberLimit());
             b.writeVarInt(v.buildingCount()); b.writeVarInt(v.buildingLimit());
             b.writeVarInt(v.defenseStructures()); b.writeVarInt(v.defenseCapacity());
@@ -609,7 +704,7 @@ public final class SettlementNetworking {
             for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
         }
         private static TownCenterDataS2C decode(RegistryFriendlyByteBuf b) {
-            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), cost=b.readUtf(160), project=b.readUtf(256);
+            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), cost=b.readUtf(160), project=b.readUtf(256), buildingStatus=b.readUtf(256);
             int radius=b.readVarInt(), memberCount=b.readVarInt(), memberLimit=b.readVarInt();
             int buildingCount=b.readVarInt(), buildingLimit=b.readVarInt(), defenseStructures=b.readVarInt(), defenseCapacity=b.readVarInt();
             int defense=b.readVarInt(), industry=b.readVarInt(), living=b.readVarInt(), towers=b.readVarInt(), requiredTowers=b.readVarInt();
@@ -619,7 +714,7 @@ public final class SettlementNetworking {
             boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean();
             int count=Math.max(0,Math.min(32,b.readVarInt())); List<MemberInfo> members=new ArrayList<>(count);
             for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
-            return new TownCenterDataS2C(name,tier,next,cost,project,radius,memberCount,memberLimit,buildingCount,buildingLimit,
+            return new TownCenterDataS2C(name,tier,next,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
                 defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
                 x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,members);
         }
@@ -702,6 +797,30 @@ public final class SettlementNetworking {
             return new BlueprintDataS2C(name, sizeX, sizeY, sizeZ, blocks, materials);
         }
 
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record UpgradeBallistaC2S(int x, int y, int z) implements CustomPacketPayload {
+        public static final Type<UpgradeBallistaC2S> TYPE = new Type<>(id("upgrade_ballista"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeBallistaC2S> STREAM_CODEC =
+            StreamCodec.of((b,v)->{ b.writeInt(v.x()); b.writeInt(v.y()); b.writeInt(v.z()); },
+                b->new UpgradeBallistaC2S(b.readInt(),b.readInt(),b.readInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record BallistaDataS2C(int x, int y, int z, int platformY, int level, int maxLevel,
+        int range, int damage, int nextRange, int nextDamage, String cost, boolean canManage, boolean canAfford)
+        implements CustomPacketPayload {
+        public static final Type<BallistaDataS2C> TYPE = new Type<>(id("ballista_data"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, BallistaDataS2C> STREAM_CODEC =
+            StreamCodec.of((b,v)->{
+                b.writeInt(v.x()); b.writeInt(v.y()); b.writeInt(v.z()); b.writeInt(v.platformY());
+                b.writeVarInt(v.level()); b.writeVarInt(v.maxLevel()); b.writeVarInt(v.range()); b.writeVarInt(v.damage());
+                b.writeVarInt(v.nextRange()); b.writeVarInt(v.nextDamage()); b.writeUtf(v.cost(),128);
+                b.writeBoolean(v.canManage()); b.writeBoolean(v.canAfford());
+            }, b->new BallistaDataS2C(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readVarInt(),
+                b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readUtf(128),
+                b.readBoolean(),b.readBoolean()));
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 

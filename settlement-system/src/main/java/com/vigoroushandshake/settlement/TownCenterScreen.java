@@ -95,11 +95,11 @@ public final class TownCenterScreen extends Screen {
         if(data.canManage()){
             boolean hasProject=!data.projectStatus().contains("No active");
             Button resume=Button.builder(Component.literal("Resume construction"),b->action(11,"",false))
-                .bounds(x+18,y+250,170,22).build();
+                .bounds(x+18,y+294,170,22).build();
             resume.active=hasProject&&data.projectStatus().toLowerCase(java.util.Locale.ROOT).contains("paused");
             this.addRenderableWidget(resume);
             Button cancel=Button.builder(Component.literal("Cancel construction"),b->action(12,"",false))
-                .bounds(x+198,y+250,170,22).build();
+                .bounds(x+198,y+294,170,22).build();
             cancel.active=hasProject;
             this.addRenderableWidget(cancel);
         }
@@ -228,8 +228,10 @@ public final class TownCenterScreen extends Screen {
                 drawCount(g,x+340,y+112,"Living",data.living(),0xFF78C98A);
                 drawCount(g,x+18,y+146,"Watchtowers",data.watchtowers()+"/"+data.requiredWatchtowers(),0xFFE6B44C);
                 drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFB9C7D0);
-                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+180,0xFF80C9E0,true);
-                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+198,470,0xFFE0E8ED);
+                g.drawString(font,"REGISTRATION CHECKS",x+18,y+180,0xFF80C9E0,true);
+                g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+196,470,0xFFE0E8ED);
+                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+234,0xFF80C9E0,true);
+                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+250,470,0xFFE0E8ED);
             }
             case 3 -> {
                 g.drawString(font,"RAID COMMAND",x+18,y+88,0xFF80C9E0,true);

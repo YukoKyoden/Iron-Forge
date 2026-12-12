@@ -1,9 +1,14 @@
 package com.vigoroushandshake.settlement;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class SettlementEvents {
     private static int serverTickCounter;
+    private static final Map<ResourceLocation, Set<Long>> PENDING_BUILDING_REFRESH = new HashMap<>();
     private SettlementEvents() {}
 
     public static void onPlace(BlockEvent.EntityPlaceEvent event) {
@@ -49,7 +55,10 @@ public final class SettlementEvents {
             : state.is(SettlementBlocks.GATEHOUSE.get()) ? "gatehouse"
             : state.is(SettlementBlocks.BALLISTA.get()) ? "ballista"
             : state.is(SettlementBlocks.TRAP.get()) ? "trap" : null;
-        if (type == null) return;
+        if (type == null) {
+            BuildingRequirements.refreshNearby(level, pos, data);
+            return;
+        }
         if (settlement == null || !data.canManage(settlement, player.getUUID())) {
             rejectPlacement(event, player, "Building markers must be placed inside a settlement you manage.");
             return;
@@ -62,13 +71,21 @@ public final class SettlementEvents {
             rejectPlacement(event, player, "This settlement has reached its building or defense capacity.");
             return;
         }
-        if (BuildingType.isDefensiveStructure(type)) {
-            player.sendSystemMessage(Component.literal("Registered " + type + " (" + settlement.defenseStructureCount()
-                + "/" + settlement.tier().defenseCapacity + " defense structures)."));
-        } else {
-            player.sendSystemMessage(Component.literal("Registered " + type + " building ("
-                + settlement.buildingCount() + "/" + settlement.tier().buildingLimit + ")."));
+        if (type.equals("watchtower") || type.equals("ballista")) {
+            if (!SettlementBlueprintConstructionData.get(level.getServer()).startTower(player, settlement, pos, type)) {
+                data.removeBuilding(level.dimension().location(), pos);
+                rejectPlacement(event, player, "Tower construction could not start. Check the Town Center vault, required materials, clear space, and active construction queue.");
+                return;
+            }
+            player.sendSystemMessage(Component.literal((type.equals("ballista") ? "Ballista tower" : "Watchtower")
+                + " scaffold construction started. Materials were reserved from the Town Center vault."));
+            return;
         }
+        BuildingRequirements.refreshNearby(level, pos, data);
+        BuildingRequirements.Result needs = BuildingRequirements.evaluate(level, settlement, pos, type);
+        player.sendSystemMessage(Component.literal(needs.complete()
+            ? "Building activated: " + type + ". " + needs.message()
+            : "Building registered but pending: " + type + ". " + needs.message()));
     }
 
     private static void rejectPlacement(BlockEvent.EntityPlaceEvent event, ServerPlayer player, String message) {
@@ -101,8 +118,20 @@ public final class SettlementEvents {
                 player.sendSystemMessage(Component.literal("Only the owner or a steward can remove registered settlement structures."));
                 return;
             }
+            if (state.is(SettlementBlocks.WATCHTOWER.get()) || state.is(SettlementBlocks.BALLISTA.get())) {
+                SettlementBlueprintConstructionData construction = SettlementBlueprintConstructionData.get(player.server);
+                if (construction.hasStructureProject(settlement, event.getPos())
+                    && !construction.cancelStructure(settlement, event.getPos(), player.server)) {
+                    event.setCanceled(true);
+                    player.sendSystemMessage(Component.literal("Load the Town Center chunk before removing this tower so its reserved materials can be returned."));
+                    return;
+                }
+            }
             data.removeBuilding(player.level().dimension().location(), event.getPos());
+            return;
         }
+        PENDING_BUILDING_REFRESH.computeIfAbsent(player.level().dimension().location(), ignored -> new HashSet<>())
+            .add(event.getPos().asLong());
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -119,11 +148,21 @@ public final class SettlementEvents {
 
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        SettlementData data = SettlementData.get(server);
+        for (Map.Entry<ResourceLocation, Set<Long>> entry : PENDING_BUILDING_REFRESH.entrySet()) {
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.getKey()));
+            if (level == null) continue;
+            for (long packed : entry.getValue()) BuildingRequirements.refreshNearby(level, BlockPos.of(packed), data);
+        }
+        PENDING_BUILDING_REFRESH.clear();
         SettlementConstructionData.get(server).tick(server);
         SettlementBlueprintConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);
         if (++serverTickCounter % 20 != 0) return;
-        SettlementData data = SettlementData.get(server);
+        // Periodic loaded-chunk reconciliation catches changes made by explosions, commands, or other mods.
+        if (serverTickCounter % 200 == 0) {
+            for (ServerLevel level : server.getAllLevels()) BuildingRequirements.refreshAllLoaded(level, data);
+        }
         // Upgrade cores placed by pre-vault versions without loading their chunks.
         for (SettlementData.Settlement settlement : data.all()) {
             ServerLevel coreLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));

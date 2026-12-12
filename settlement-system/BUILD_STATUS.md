@@ -2,10 +2,15 @@
 This branch is an isolated development line containing three independent Minecraft 1.21.1 NeoForge 21.1.268 projects:
 - Hearth & Hunger 0.1.9 — existing lightweight hunger/meal mechanics.
 - Hearth & Climate 0.1.11 — existing lightweight temperature, hydration, fatigue and daytime rest mechanics.
-- The Vigorous Handshake: Settlement System 0.6.3 — territory protection, Town Center integrity, watchtower progression requirements, Pillager-style promotion raids, defensive structures, a combined Town Center inventory console, locked 3D blueprint placement, slower gradual construction and custom block/item visuals.
+- The Vigorous Handshake: Settlement System 0.6.4 — territory protection, Town Center integrity, validated building registration, automatic watchtower/ballista scaffold construction, vault-funded ballista upgrades, Pillager-style promotion raids, defensive structures, the Town Center inventory console, locked 3D blueprint placement, gradual construction and custom block/item visuals.
 
-The settlement system keeps the existing Builder's Wand, 54-slot Town Center Vault, full management screen, Blueprint Workshop, locked 3D placement hologram, gradual construction queue, raid HUD, styled notifications, material-reserving construction queues, raid waves, boss bar, automatic ballista/trap defenses and persistent settlement state.
+## Settlement System 0.6.4
+- Building registration blocks now have pending/active states. Only buildings meeting their nearby functional requirements count toward progression, home-settlement effects and defensive capacity.
+- Living requires a bed and light source; Industry requires a furnace, workstation and storage; Defense requires storage and an armory feature; Gatehouse requires a door/fence gate; Trap requires a redstone trigger and mechanism.
+- Required-feature removal deactivates a building; restoring the feature reactivates it. The Town Center Buildings tab reports pending needs.
+- Watchtower and Ballista registration blocks now trigger slow, resource-reserved construction of a simple oak scaffold from the Town Center vault. The bottom marker remains the permanent registration anchor; players can customize and extend towers without invalidating the required base frame.
+- Ballista base blocks open an upgrade console. Levels 1–4 increase horizontal range from 18 to 42 blocks and damage from 4 to 14. Costs are withdrawn from the Town Center vault. The client shows a cyan world-range ring when the upgrade panel is opened.
+- Tower projects persist, can be paused/cancelled through existing construction controls, and return unplaced reserved materials if the registration anchor is removed.
+- Existing raid spawning/pathfinding, Town Center integrity, promotion progression, territory protection, vault storage, blueprint placement, and gradual construction remain intact.
 
-The 0.6.3 visual pass refines all seven non-core marker models. The Living marker is now a timber planter with visible soil and low-saturation moss/leaf clusters instead of a bright green block. Crate-style markers receive consistent plinths, metal bands, corner reinforcement and face plaques. Industry, Defense, Watchtower, Gatehouse, Ballista and Trap markers have distinct, more readable silhouettes. The Town Center Core model remains unchanged. Wood, moss, redstone and teal core-glow pixel-art textures are updated and a new soil texture is added.
-
-All 11 bundled block PNGs were decoded and CRC-checked. All 8 block-model JSON files parse, and every model texture reference resolves. The GitHub Actions matrix builds each project and runs settlement logic assertions. No live SMP server files or worlds are modified by this branch.
+No live SMP server files or worlds are modified by this branch. All changes are isolated to the development branch and must be tested on a copied world before use on the live SMP.

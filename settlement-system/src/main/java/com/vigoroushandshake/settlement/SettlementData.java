@@ -116,7 +116,7 @@ public final class SettlementData extends SavedData {
         SettlementTier next = s.tier().next();
         int required = SettlementMath.buildingsRequiredFor(next);
         if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
-        List<BlockPos> towers = s.positions("watchtower");
+        List<BlockPos> towers = s.registeredPositions("watchtower");
         int[] towerX = towers.stream().mapToInt(BlockPos::getX).toArray();
         int[] towerZ = towers.stream().mapToInt(BlockPos::getZ).toArray();
         if (!SettlementMath.watchtowersSpaced(towerX, towerZ, next.requiredWatchtowers, 16)) return false;
@@ -142,18 +142,56 @@ public final class SettlementData extends SavedData {
         BuildingType buildingType = BuildingType.fromId(type);
         if (buildingType == null) return false;
         if (buildingType.defensiveStructure) {
-            if (s.defenseStructureCount() >= s.tier().defenseCapacity) return false;
-        } else if (s.buildingCount() >= s.tier().buildingLimit) {
+            if (s.registeredDefenseStructureCount() >= s.tier().defenseCapacity) return false;
+        } else if (s.registeredBuildingCount() >= s.tier().buildingLimit) {
             return false;
         }
         s.buildings.put(pos.asLong(), type);
+        s.inactiveBuildings.add(pos.asLong());
+        if (type.equals("ballista")) s.ballistaLevels.put(pos.asLong(), 1);
         setDirty();
         return true;
     }
 
+    public boolean setBuildingActive(Settlement s, BlockPos pos, boolean active) {
+        if (s == null || !s.buildings.containsKey(pos.asLong())) return false;
+        boolean changed = active ? s.inactiveBuildings.remove(pos.asLong())
+                                 : s.inactiveBuildings.add(pos.asLong());
+        if (changed) setDirty();
+        return changed;
+    }
+
+    public boolean isBuildingActive(Settlement s, BlockPos pos) {
+        return s != null && s.buildings.containsKey(pos.asLong())
+            && !s.inactiveBuildings.contains(pos.asLong());
+    }
+
+    public int ballistaLevel(Settlement s, BlockPos pos) {
+        return s == null ? 1 : Math.max(1, Math.min(4, s.ballistaLevels.getOrDefault(pos.asLong(), 1)));
+    }
+
+    public boolean setBallistaLevel(Settlement s, BlockPos pos, int level) {
+        if (s == null || !"ballista".equals(s.buildings.get(pos.asLong()))) return false;
+        int safe = Math.max(1, Math.min(4, level));
+        s.ballistaLevels.put(pos.asLong(), safe);
+        setDirty();
+        return true;
+    }
+
+    public int towerPlatformY(Settlement s, BlockPos pos) {
+        return s == null ? pos.getY() + 8 : s.towerPlatformYs.getOrDefault(pos.asLong(), pos.getY() + 8);
+    }
+
+    public void setTowerPlatformY(Settlement s, BlockPos pos, int platformY) {
+        if (s != null && s.buildings.containsKey(pos.asLong())) {
+            s.towerPlatformYs.put(pos.asLong(), platformY);
+            setDirty();
+        }
+    }
+
     public boolean canPlaceWatchtower(Settlement s, BlockPos pos) {
         if (s == null) return false;
-        List<BlockPos> towers = s.positions("watchtower");
+        List<BlockPos> towers = s.registeredPositions("watchtower");
         for (BlockPos tower : towers) {
             long dx = (long)tower.getX() - pos.getX();
             long dz = (long)tower.getZ() - pos.getZ();
@@ -193,7 +231,13 @@ public final class SettlementData extends SavedData {
 
     public void removeBuilding(ResourceLocation dimension, BlockPos pos) {
         for (Settlement s : settlements.values()) {
-            if (s.dimension.equals(dimension) && s.buildings.remove(pos.asLong()) != null) setDirty();
+            if (!s.dimension.equals(dimension)) continue;
+            long key = pos.asLong();
+            boolean changed = s.buildings.remove(key) != null;
+            changed |= s.inactiveBuildings.remove(key);
+            changed |= s.ballistaLevels.remove(key) != null;
+            changed |= s.towerPlatformYs.remove(key) != null;
+            if (changed) setDirty();
         }
     }
 
@@ -301,6 +345,29 @@ public final class SettlementData extends SavedData {
                 CompoundTag b = new CompoundTag(); b.putLong("pos", entry.getKey()); b.putString("type", entry.getValue()); buildings.add(b);
             }
             st.put("buildings", buildings);
+            ListTag inactive = new ListTag();
+            for (long pos : s.inactiveBuildings) {
+                CompoundTag entry = new CompoundTag();
+                entry.putLong("pos", pos);
+                inactive.add(entry);
+            }
+            st.put("inactiveBuildings", inactive);
+            ListTag ballistas = new ListTag();
+            for (var entry : s.ballistaLevels.entrySet()) {
+                CompoundTag b = new CompoundTag();
+                b.putLong("pos", entry.getKey());
+                b.putInt("level", entry.getValue());
+                ballistas.add(b);
+            }
+            st.put("ballistaLevels", ballistas);
+            ListTag platforms = new ListTag();
+            for (var entry : s.towerPlatformYs.entrySet()) {
+                CompoundTag p = new CompoundTag();
+                p.putLong("pos", entry.getKey());
+                p.putInt("y", entry.getValue());
+                platforms.add(p);
+            }
+            st.put("towerPlatforms", platforms);
             list.add(st);
         }
         tag.put("settlements", list);
@@ -343,6 +410,18 @@ public final class SettlementData extends SavedData {
                 CompoundTag b = buildings.getCompound(j);
                 s.buildings.put(b.getLong("pos"), b.getString("type"));
             }
+            ListTag inactive = st.getList("inactiveBuildings", Tag.TAG_COMPOUND);
+            for (int j = 0; j < inactive.size(); j++) s.inactiveBuildings.add(inactive.getCompound(j).getLong("pos"));
+            ListTag ballistas = st.getList("ballistaLevels", Tag.TAG_COMPOUND);
+            for (int j = 0; j < ballistas.size(); j++) {
+                CompoundTag b = ballistas.getCompound(j);
+                s.ballistaLevels.put(b.getLong("pos"), Math.max(1, Math.min(4, b.getInt("level"))));
+            }
+            ListTag platforms = st.getList("towerPlatforms", Tag.TAG_COMPOUND);
+            for (int j = 0; j < platforms.size(); j++) {
+                CompoundTag p = platforms.getCompound(j);
+                s.towerPlatformYs.put(p.getLong("pos"), p.getInt("y"));
+            }
             data.settlementInsert(s);
         }
         ListTag homeList = tag.getList("homes", Tag.TAG_COMPOUND);
@@ -370,6 +449,9 @@ public final class SettlementData extends SavedData {
         int tier;
         final Map<UUID, String> members = new LinkedHashMap<>();
         final Map<Long, String> buildings = new LinkedHashMap<>();
+        final Set<Long> inactiveBuildings = new HashSet<>();
+        final Map<Long, Integer> ballistaLevels = new HashMap<>();
+        final Map<Long, Integer> towerPlatformYs = new HashMap<>();
         boolean playerRaidsEnabled;
         boolean scheduledRaidsOptIn;
         int raidWins;
@@ -384,23 +466,59 @@ public final class SettlementData extends SavedData {
         public int memberCount() { return members.size(); }
         public int buildingCount() {
             int n = 0;
-            for (String value : buildings.values()) if (!BuildingType.isDefensiveStructure(value)) n++;
+            for (var entry : buildings.entrySet()) {
+                if (!inactiveBuildings.contains(entry.getKey()) && !BuildingType.isDefensiveStructure(entry.getValue())) n++;
+            }
             return n;
         }
         public int defenseStructureCount() {
+            int n = 0;
+            for (var entry : buildings.entrySet()) {
+                if (!inactiveBuildings.contains(entry.getKey()) && BuildingType.isDefensiveStructure(entry.getValue())) n++;
+            }
+            return n;
+        }
+        public int registeredBuildingCount() {
+            int n = 0;
+            for (String value : buildings.values()) if (!BuildingType.isDefensiveStructure(value)) n++;
+            return n;
+        }
+        public int registeredDefenseStructureCount() {
             int n = 0;
             for (String value : buildings.values()) if (BuildingType.isDefensiveStructure(value)) n++;
             return n;
         }
         public List<BlockPos> positions(String type) {
             List<BlockPos> result = new ArrayList<>();
+            for (var entry : buildings.entrySet()) {
+                if (entry.getValue().equals(type) && !inactiveBuildings.contains(entry.getKey())) result.add(BlockPos.of(entry.getKey()));
+            }
+            return result;
+        }
+        public List<BlockPos> registeredPositions(String type) {
+            List<BlockPos> result = new ArrayList<>();
             for (var entry : buildings.entrySet()) if (entry.getValue().equals(type)) result.add(BlockPos.of(entry.getKey()));
             return result;
         }
+        public String buildingTypeAt(BlockPos pos) { return buildings.get(pos.asLong()); }
+        public boolean buildingActive(BlockPos pos) { return buildings.containsKey(pos.asLong()) && !inactiveBuildings.contains(pos.asLong()); }
+        public int ballistaLevel(BlockPos pos) { return Math.max(1, Math.min(4, ballistaLevels.getOrDefault(pos.asLong(), 1))); }
+        public int towerPlatformY(BlockPos pos) { return towerPlatformYs.getOrDefault(pos.asLong(), pos.getY() + 8); }
+        public int pendingBuildingCount() { return inactiveBuildings.size(); }
         public float coreIntegrity() { return coreIntegrity; }
         public float maxCoreIntegrity() { return 100.0F + tier * 50.0F; }
         public int count(String type) {
-            int n = 0; for (String value : buildings.values()) if (value.equals(type)) n++;
+            int n = 0;
+            for (var entry : buildings.entrySet()) {
+                if (entry.getValue().equals(type) && !inactiveBuildings.contains(entry.getKey())) n++;
+            }
+            return n;
+        }
+        public int pendingCount(String type) {
+            int n = 0;
+            for (var entry : buildings.entrySet()) {
+                if (entry.getValue().equals(type) && inactiveBuildings.contains(entry.getKey())) n++;
+            }
             return n;
         }
         public boolean isMember(UUID player) { return members.containsKey(player); }

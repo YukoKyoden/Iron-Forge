@@ -53,6 +53,8 @@ public final class SettlementClient {
     private static SettlementNetworking.BlueprintDataS2C activeBlueprint;
     private static SettlementNetworking.TownCenterDataS2C townCenterData;
     private static SettlementNetworking.RaidHudS2C raidHud;
+    private static SettlementNetworking.BallistaDataS2C activeBallista;
+    private static int ballistaRangeTicks;
     private static String noticeTitle = "";
     private static String noticeMessage = "";
     private static int noticeTone;
@@ -134,6 +136,12 @@ public final class SettlementClient {
         noticeTicks = 100;
     }
 
+    public static void receive(SettlementNetworking.BallistaDataS2C payload) {
+        activeBallista = payload;
+        ballistaRangeTicks = 1200;
+        Minecraft.getInstance().setScreen(new BallistaUpgradeScreen(payload));
+    }
+
     public static List<SettlementNetworking.BlueprintSummary> blueprintSummaries() {
         return blueprintSummaries;
     }
@@ -164,6 +172,8 @@ public final class SettlementClient {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
         if (noticeTicks > 0) noticeTicks--;
+        if (ballistaRangeTicks > 0) ballistaRangeTicks--;
+        else activeBallista = null;
 
         while (OPEN_WORKSHOP.consumeClick()) {
             if (minecraft.screen == null || minecraft.screen instanceof TownCenterScreen) openWorkshop();
@@ -305,7 +315,9 @@ public final class SettlementClient {
     }
 
     private static void renderWorld(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || activeBlueprint == null) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (activeBallista != null && ballistaRangeTicks > 0) renderBallistaRange(event);
+        if (activeBlueprint == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
         updateAnchorAndValidity();
@@ -348,6 +360,40 @@ public final class SettlementClient {
         RenderSystem.disableBlend();
     }
 
+    private static void renderBallistaRange(RenderLevelStageEvent event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null || activeBallista == null) return;
+        BlockPos base = new BlockPos(activeBallista.x(), activeBallista.y(), activeBallista.z());
+        if (!minecraft.level.hasChunkAt(base)
+            || minecraft.player.distanceToSqr(base.getX() + 0.5D, base.getY() + 0.5D, base.getZ() + 0.5D) > 64.0D * 64.0D) return;
+
+        PoseStack pose = event.getPoseStack();
+        Vec3 camera = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-camera.x, -camera.y, -camera.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        double centerX = base.getX() + 0.5D;
+        double centerZ = base.getZ() + 0.5D;
+        double y = base.getY() + 0.08D;
+        double radius = activeBallista.range();
+        int segments = 96;
+        for (int i = 0; i < segments; i++) {
+            double a = Math.PI * 2.0D * i / segments;
+            double b = Math.PI * 2.0D * (i + 1) / segments;
+            lines.addVertex(pose.last().pose(), (float)(centerX + Math.cos(a) * radius), (float)y,
+                (float)(centerZ + Math.sin(a) * radius))
+                .setColor(0.20F, 0.82F, 1.0F, 0.95F)
+                .setNormal(pose.last().normal(), 0.0F, 1.0F, 0.0F);
+            lines.addVertex(pose.last().pose(), (float)(centerX + Math.cos(b) * radius), (float)y,
+                (float)(centerZ + Math.sin(b) * radius))
+                .setColor(0.20F, 0.82F, 1.0F, 0.95F)
+                .setNormal(pose.last().normal(), 0.0F, 1.0F, 0.0F);
+        }
+        buffers.endBatch(RenderType.lines());
+        pose.popPose();
+    }
+
     private static void renderHud(RenderGuiEvent.Post event) {
         Minecraft minecraft=Minecraft.getInstance();
         GuiGraphics graphics=event.getGuiGraphics();
@@ -375,6 +421,14 @@ public final class SettlementClient {
                 :"Right-click Lock Preview   •   Left-click does nothing",x,y+62,0xFFE0E8ED,true);
             graphics.drawString(minecraft.font,"R Rotate   •   X Cancel   •   B Library",x,y+78,0xFF9CB0BE,true);
             graphics.drawString(minecraft.font,localStatus,x,y+92,0xFF9CB0BE,true);
+        }
+        if (activeBallista != null && ballistaRangeTicks > 0 && minecraft.screen == null) {
+            int x = 8, y = activeBlueprint == null ? 8 : 122;
+            graphics.fill(x - 4, y - 4, x + 224, y + 30, 0xD9161D25);
+            graphics.fill(x - 4, y - 4, x + 224, y - 2, 0xFF63B8D8);
+            graphics.drawString(minecraft.font, "BALLISTA RANGE PREVIEW", x, y, 0xFF80C9E0, true);
+            graphics.drawString(minecraft.font, "Level " + activeBallista.level() + "  •  " + activeBallista.range()
+                + " blocks  •  " + activeBallista.damage() + " damage", x, y + 14, 0xFFFFFFFF, true);
         }
         if (raidHud != null) {
             int width=286,x=(screenWidth-width)/2,y=36;
@@ -598,7 +652,8 @@ public final class SettlementClient {
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; noticeTicks=0; vaultTab=0;
+        clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; activeBallista=null;
+        ballistaRangeTicks=0; noticeTicks=0; vaultTab=0;
     }
 
     private record GhostBlock(int x,int y,int z,BlockState state) {}

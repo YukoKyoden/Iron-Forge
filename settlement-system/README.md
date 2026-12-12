@@ -1,4 +1,4 @@
-# The Vigorous Handshake — Settlement System 0.6.3 development build
+# The Vigorous Handshake — Settlement System 0.6.4 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
 
@@ -11,6 +11,29 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Kept the Settlement Core model and its slate/bronze/teal look unchanged; regenerated its teal crystal glow PNG with valid PNG checksums while preserving the same visual direction.
 - Updated wood, moss, redstone and core-glow pixel-art textures for clearer material definition; added a soil texture for the Living planter.
 - Validated all 11 bundled block PNGs and all 8 block-model JSON files; every model texture reference resolves.
+
+## Building registration and tower construction (0.6.4)
+- Registration blocks no longer count immediately. They remain pending until the nearby building meets its required features; active counts are used for settlement progression and home-settlement benefits.
+- Living: at least one bed and one light source within 4 blocks.
+- Industry: at least one furnace, blast furnace or smoker; one crafting/workstation block; and one chest or barrel within 4 blocks.
+- Defense: at least one chest or barrel and one armory feature (anvil, grindstone, smithing table, fletching table or target block) within 4 blocks.
+- Gatehouse: at least one door or fence gate within 4 blocks.
+- Trap: at least one pressure plate, tripwire hook or lever, plus one dispenser, dropper, piston, observer or TNT mechanism within 4 blocks.
+- Right-click a registration block to inspect whether it is active and what is still missing. The Buildings tab in the Town Center lists pending registration requirements.
+- Breaking a required feature marks the building pending again; restoring the missing feature reactivates it. A periodic loaded-chunk reconciliation catches changes made by commands, explosions and other mods.
+- Place a Watchtower or Ballista registration block on clear ground inside your settlement. It automatically reserves materials from the Town Center vault and builds a basic open oak scaffold: four fence supports, a 5x5 platform, ladder, cross-bracing and railings. Ballista towers also receive a simple top mount.
+- The marker at the bottom is the permanent registration/upgrade point. The scaffold must be complete for the tower to count; players may freely build around it, enclose it, decorate it and extend it upward. Custom additions do not change tower stats or invalidate the base frame.
+- Watchtowers must remain at least 16 blocks apart. Completed watchtowers count toward promotion requirements and add 10 seconds of raid preparation time.
+- Breaking a tower's registration block unregisters it. If scaffold construction is still running, the project is cancelled and unplaced reserved materials are returned to the Town Center vault.
+
+## Ballista upgrades
+- Right-click the Ballista registration block at the bottom of the tower to open its upgrade console. Upgrades are paid from the Town Center vault.
+- The range preview displays a cyan circle in the world and the current range/damage in the upgrade panel.
+- Level 1: 18-block horizontal range, 4 damage.
+- Level 2: 26-block horizontal range, 7 damage. Cost: 16 iron ingots + 8 copper ingots.
+- Level 3: 34-block horizontal range, 10 damage. Cost: 24 iron ingots + 8 gold ingots.
+- Level 4: 42-block horizontal range, 14 damage. Cost: 16 gold ingots + 4 diamonds.
+- Ballista attacks retain the existing 30-tick firing interval. Upgrades improve range and damage, not fire rate.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
@@ -27,7 +50,7 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Raids spawn vanilla pillagers, vindicators and higher-tier champions (ravagers, witches and evokers) around the settlement in safe, already-loaded terrain.
 - Raiders use vanilla navigation toward 24 ground-aware approach positions across three distances and all eight sides of the Town Center. Each approach uses its own terrain height, so slopes and valley floors are handled naturally. Spawn searches cover multiple rings outside the next-tier claim and inspect lower terrain surfaces. Mobs are collision-checked before and after insertion; route searches begin only after the mob has entered the world and completed a grounded tick. Reaching the core's assault radius damages Core Integrity. A zero-integrity Town Center loses the raid but is never destroyed as a block.
 - Spawn diagnostics report loaded terrain, safe positions and route checks. End Rod particles mark accepted spawn points, Happy Villager particles mark Town Center approaches, and smoke/angry particles mark rejected candidates. Raiders follow actual block collision and pathfinding; they never teleport through walls. Open settlements require no walls or terraforming.
-- Ballistas automatically damage nearby raid mobs; traps damage and slow nearby raid mobs. Defensive capacity is tier-limited.
+- Completed Ballista towers automatically damage raid mobs within their upgraded horizontal range; traps damage and slow nearby raid mobs. Defensive capacity is tier-limited.
 - Promotion costs:
   - Settlement: 32 iron ingots, 32 stone bricks, 8 gold ingots and 15 XP levels.
   - Town: 16 diamonds, 32 gold ingots, 16 emeralds and 30 XP levels.
@@ -51,10 +74,10 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **Enter** confirm locked blueprint, **X** cancel.
 
 ## Defensive structures
-- Watchtower: counts toward tier requirements and adds 10 seconds of raid preparation time.
-- Gatehouse Marker: designates an entrance opening for the Wall Planner.
-- Ballista: automated ranged defense during promotion raids.
-- Raid Trap: short-range damage and slowness during promotion raids.
+- Watchtower: place the registration block to construct the open scaffold; the completed frame counts toward tier requirements and adds 10 seconds of raid preparation time.
+- Gatehouse Marker: registers only when a door or fence gate is nearby and designates an entrance for raid pathfinding.
+- Ballista Tower: place the registration block to construct a tower scaffold with a top mount; upgrade its range and damage from the base block using Town Center vault materials.
+- Raid Trap: registers only when a redstone trigger and mechanism are nearby; it damages and slows nearby promotion-raid mobs.
 - These structures use dedicated capacity separate from the Defense, Industry and Living building requirements.
 
 ## Territory protection and roles

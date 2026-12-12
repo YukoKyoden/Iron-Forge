@@ -542,15 +542,30 @@ public final class SettlementRaidManager {
     private static void runDefenses(ServerLevel level, SettlementData.Settlement settlement,
                                     Raid raid, List<Mob> mobs, long now) {
         if (mobs.isEmpty()) return;
-        if (now - raid.lastBallistaTick >= 30L) {
+        List<BlockPos> ballistas = settlement.positions("ballista");
+        if (!ballistas.isEmpty() && now - raid.lastBallistaTick >= 30L) {
             raid.lastBallistaTick = now;
-            for (BlockPos pos : settlement.positions("ballista")) {
+            for (BlockPos pos : ballistas) {
                 if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(SettlementBlocks.BALLISTA.get())) continue;
-                Mob target = nearest(mobs, pos, 18.0D);
+                int upgrade = settlement.ballistaLevel(pos);
+                double range = switch (upgrade) {
+                    case 2 -> 26.0D;
+                    case 3 -> 34.0D;
+                    case 4 -> 42.0D;
+                    default -> 18.0D;
+                };
+                float damage = switch (upgrade) {
+                    case 2 -> 7.0F;
+                    case 3 -> 10.0F;
+                    case 4 -> 14.0F;
+                    default -> 4.0F;
+                };
+                BlockPos firingPosition = new BlockPos(pos.getX(), settlement.towerPlatformY(pos) + 1, pos.getZ());
+                Mob target = nearestHorizontal(mobs, firingPosition, range);
                 if (target != null) {
-                    target.hurt(level.damageSources().magic(), 4.0F);
+                    target.hurt(level.damageSources().magic(), damage);
                     level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 0.8D,
-                        target.getZ(), 4, 0.2D, 0.2D, 0.2D, 0.05D);
+                        target.getZ(), 4 + upgrade * 2, 0.2D, 0.2D, 0.2D, 0.05D);
                 }
             }
         }
@@ -567,6 +582,21 @@ public final class SettlementRaidManager {
                 }
             }
         }
+    }
+
+    private static Mob nearestHorizontal(List<Mob> mobs, BlockPos pos, double range) {
+        Mob closest = null;
+        double best = range * range;
+        for (Mob mob : mobs) {
+            double dx = mob.getX() - (pos.getX() + 0.5D);
+            double dz = mob.getZ() - (pos.getZ() + 0.5D);
+            double horizontal = dx * dx + dz * dz;
+            if (horizontal < best && Math.abs(mob.getY() - pos.getY()) <= 24.0D) {
+                best = horizontal;
+                closest = mob;
+            }
+        }
+        return closest;
     }
 
     private static Mob nearest(List<Mob> mobs, BlockPos pos, double range) {

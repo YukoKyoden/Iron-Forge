@@ -25,7 +25,24 @@ public final class SettlementProtection {
             event.setCanceled(true);
             return;
         }
-        if (!mayBuild(player, event.getPos())) event.setCanceled(true);
+        if (!mayBuild(player, event.getPos())) {
+            event.setCanceled(true);
+            return;
+        }
+        BlockPos pos = event.getPos();
+        if (!player.serverLevel().hasChunkAt(pos)) return;
+        SettlementData data = SettlementData.get(player.server);
+        BuildingRequirements.refreshNearby(player.serverLevel(), pos, data);
+        SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
+        String type = settlement == null ? null : settlement.buildingTypeAt(pos);
+        if (type == null) return;
+        if (type.equals("ballista")) {
+            SettlementNetworking.openBallista(player, pos);
+        } else {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                BuildingRequirements.describe(player.serverLevel(), settlement, pos)));
+        }
+        event.setCanceled(true);
     }
 
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
