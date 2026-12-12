@@ -221,12 +221,12 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Territory  "+data.radius()+" blocks",x+18,y+140,0xFFE0E0E0);
                 g.drawString(font,"Members  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+155,0xFFE0E0E0);
                 g.drawString(font,"Buildings  "+data.buildingCount()+" / "+data.buildingLimit(),x+180,y+140,0xFFE0E0E0);
-                g.drawString(font,"Defense slots  "+data.defenseStructures()+" / "+data.defenseCapacity(),x+180,y+155,0xFFE0E0E0);
+                g.drawString(font,"Watchtowers  "+data.watchtowers()+" / "+data.requiredWatchtowers(),x+180,y+155,0xFFE0E0E0);
                 g.drawString(font,"TOWN CENTER INTEGRITY",x+18,y+178,0xFFAAAAAA);
                 drawBar(g,x+18,y+191,260,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
                 g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+284,y+189,0xFFFFFFFF);
                 g.drawString(font,"DEFENSE ECONOMY",x+310,y+84,0xFFFFD55F,true);
-                g.drawString(font,"Registered towers  "+data.towerCount(),x+310,y+103,0xFFE0E0E0);
+                g.drawString(font,"Towers built  "+data.towerCount()+"  •  "+(data.towerCount()*64)+" planks",x+310,y+103,0xFFE0E0E0);
                 g.renderItem(new ItemStack(Items.OAK_PLANKS),x+310,y+113);
                 g.drawString(font,"Core stock  "+data.corePlanks()+" planks",x+330,y+117,0xFFE0E0E0);
                 g.drawString(font,"Cost  64 planks per tower",x+310,y+139,0xFFFFD55F);
