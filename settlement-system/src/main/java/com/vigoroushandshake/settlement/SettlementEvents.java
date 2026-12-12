@@ -365,7 +365,6 @@ public final class SettlementEvents {
             SettlementData.Settlement affected = data.get(kingdomId);
             if (affected != null) SettlementNetworking.sendTownCenterToMembers(server, affected);
         }
-        SettlementConstructionData.get(server).tick(server);
         SettlementBlueprintConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);
         if (++serverTickCounter % 20 != 0) return;
