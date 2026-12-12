@@ -16,9 +16,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * practical effects of each tier using native Minecraft item artwork.
  */
 public final class KingdomProgressionScreen extends Screen {
-    private static final int PANEL_W = 650;
-    private static final int PANEL_H = 400;
-    private static final int REQUIREMENTS_PER_PAGE = 6;
+    private static final int PANEL_W = 600;
+    private static final int PANEL_H = 350;
+    private static final int REQUIREMENTS_PER_PAGE = 5;
 
     private SettlementNetworking.TownCenterDataS2C data;
     private int selectedTier = -1;
@@ -76,12 +76,12 @@ public final class KingdomProgressionScreen extends Screen {
         if (data != null && current != SettlementTier.PINNACLE && selectedTier == current.next().ordinal()) {
             this.addRenderableWidget(Button.builder(Component.literal("‹"), b -> {
                 requirementPage = Math.max(0, requirementPage - 1);
-            }).bounds(x + 180, y + 346, 26, 20).build());
+            }).bounds(x + 180, y + 320, 26, 20).build());
             this.addRenderableWidget(Button.builder(Component.literal("›"), b -> {
                 int pages = Math.max(1, (data.progressionRequirements().size()
                     + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE);
                 requirementPage = Math.min(Math.max(0, pages - 1), requirementPage + 1);
-            }).bounds(x + 210, y + 346, 26, 20).build());
+            }).bounds(x + 210, y + 320, 26, 20).build());
         }
 
         this.addRenderableWidget(Button.builder(Component.literal("Back to Town Center"), b -> {
@@ -92,14 +92,14 @@ public final class KingdomProgressionScreen extends Screen {
             net.minecraft.client.Minecraft.getInstance().setScreen(new TownCenterScreen(data));
             PacketDistributor.sendToServer(new SettlementNetworking.RequestTownCenterC2S(
                 data.coreX(), data.coreY(), data.coreZ()));
-        }).bounds(x + PANEL_W - 174, y + PANEL_H - 30, 156, 20).build());
+        }).bounds(x + PANEL_W - 156, y + PANEL_H - 30, 138, 20).build());
 
         if (data != null && data.owner() && selectedTier == current.next().ordinal()
             && data.canUpgrade() && !data.raidActive()) {
             this.addRenderableWidget(Button.builder(Component.literal("Begin Promotion Defense"), b -> {
                 PacketDistributor.sendToServer(new SettlementNetworking.TownCenterActionC2S(
                     6, data.coreX(), data.coreY(), data.coreZ(), "", false));
-            }).bounds(x + 390, y + 346, 190, 20).build());
+            }).bounds(x + 260, y + PANEL_H - 30, 150, 20).build());
         }
     }
 
@@ -151,8 +151,8 @@ public final class KingdomProgressionScreen extends Screen {
             renderTierEffects(g, rx, y, rw, selected, true);
         } else {
             renderTierEffects(g, rx, y, rw, selected, false);
-            g.drawString(this.font, "LOCKED — reach " + SettlementTier.values()[selected.ordinal() - 1].label
-                + " first.", rx, y + 350, 0xFFFFAA55, true);
+            g.drawString(this.font, "Reach " + SettlementTier.values()[selected.ordinal() - 1].label + " to unlock this tier.",
+                rx, y + 312, 0xFFFFAA55, true);
         }
 
         if (data != null && selected.ordinal() == current.ordinal() + 1) {
@@ -164,13 +164,13 @@ public final class KingdomProgressionScreen extends Screen {
             for (int i = start; i < end; i++) {
                 String line = requirements.get(i);
                 boolean complete = line.startsWith("✓");
-                SettlementGuiStyle.row(g, rx - 3, y + 255 + (i - start) * 15, rw - 2, 14);
-                g.drawString(this.font, line, rx + 3, y + 258 + (i - start) * 15,
+                SettlementGuiStyle.row(g, rx - 3, y + 238 + (i - start) * 14, rw - 2, 13);
+                g.drawString(this.font, line, rx + 3, y + 240 + (i - start) * 14,
                     complete ? 0xFF77DD77 : 0xFFFF7777);
             }
             g.drawString(this.font, requirements.isEmpty() ? "No additional requirements."
                 : "Page " + (requirementPage + 1) + " / " + pages + "   •   " + requirements.size() + " milestones",
-                rx + 62, y + 350, 0xFFAAAAAA);
+                rx, y + 310, 0xFFAAAAAA);
         }
     }
 
@@ -204,13 +204,13 @@ public final class KingdomProgressionScreen extends Screen {
         g.drawString(this.font, "Elite: " + tier.eliteChanceLabel() + "   •   Champions: "
             + tier.championChanceLabel() + "   •   Invaders: " + tier.invaderChanceLabel(), x, y + 203, 0xFFE0E0E0);
         g.drawWordWrap(this.font, Component.literal("World threat: " + tier.threatDescription),
-            x, y + 222, width, 0xFFCCCCCC);
+            x, y + 219, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Equipment: " + tier.equipmentSummary()),
-            x, y + 254, width, 0xFFCCCCCC);
+            x, y + 244, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Loot: " + tier.lootSummary()),
-            x, y + 286, width, 0xFFCCCCCC);
+            x, y + 269, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Unlocks: " + tier.unlockSummary()),
-            x, y + 318, width, 0xFFCCCCCC);
+            x, y + 294, width, 0xFFCCCCCC);
     }
 
     @Override
