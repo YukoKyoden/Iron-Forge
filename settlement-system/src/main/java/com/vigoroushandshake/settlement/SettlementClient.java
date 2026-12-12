@@ -69,10 +69,25 @@ public final class SettlementClient {
     private static int vaultTab;
     private static String localStatus = "Aim at a block face to position the structure.";
 
+    private static SettlementNetworking.GearStatusS2C gearStatus;
+    public static void receive(SettlementNetworking.GearStatusS2C data) { gearStatus=data; }
+    public static String citizenshipStatus() { return gearStatus==null?"":gearStatus.status(); }
+    private static void gearTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        if(gearStatus==null||!gearStatus.enabled()) return;
+        int required=KingdomGear.required(event.getItemStack());
+        if(required==0) return;
+        boolean met=gearStatus.tier()>=required;
+        event.getToolTip().add(Component.literal("Requires: "+KingdomGear.label(required)).withStyle(met?net.minecraft.ChatFormatting.GREEN:net.minecraft.ChatFormatting.RED));
+        if(!met&&gearStatus.recruit()) event.getToolTip().add(Component.literal("Citizenship required").withStyle(net.minecraft.ChatFormatting.GRAY));
+        int xpTier=KingdomGear.xpTier(event.getItemStack());
+        if(xpTier>=2&&xpTier<6&&event.getItemStack().is(net.minecraft.world.item.Items.ENCHANTED_BOOK))
+            event.getToolTip().add(Component.literal("Apply at XP level "+gearStatus.xp(xpTier)).withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
     private SettlementClient() {}
 
     public static void init(net.neoforged.bus.api.IEventBus modBus) {
         modBus.addListener(SettlementClient::registerKeyMappings);
+        NeoForge.EVENT_BUS.addListener(SettlementClient::gearTooltip);
         NeoForge.EVENT_BUS.addListener(SettlementClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(SettlementClient::onInteraction);
         NeoForge.EVENT_BUS.addListener(SettlementClient::renderWorld);
@@ -713,6 +728,7 @@ public final class SettlementClient {
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        gearStatus=null;
         clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; activeBallista=null;
         ballistaRangeTicks=0; noticeTicks=0; vaultTab=0;
     }

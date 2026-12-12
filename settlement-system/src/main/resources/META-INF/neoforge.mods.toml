@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="settlement_system"
-version="0.7.0"
+version="0.7.1"
 displayName="The Vigorous Handshake: Settlement System"
 description='''Six-tier kingdom progression, validated settlement buildings, project contributions, player-local hostile difficulty, settlement raids, Silver Coin economy, and Minecraft-style Town Center interfaces.'''
 [[dependencies.settlement_system]]
@@ -21,3 +21,6 @@ side="BOTH"
 
 [[mixins]]
 config="settlement_system.mixins.json"
+
+[[mixins]]
+config="settlement_gear.mixins.json"
