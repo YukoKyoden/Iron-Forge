@@ -632,7 +632,7 @@ public final class SettlementNetworking {
                 ok = contributed > 0;
                 message = ok ? "Added " + contributed + " items to the " + settlement.tier().next().label
                     + " upgrade project. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next())
-                    : "You have no missing upgrade materials in your inventory. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next());
+                    : "Stand near the Core as a manager and deposit the missing upgrade materials. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next());
             }
             case 17 -> {
                 int contributed = KingdomGearEvents.citizenshipSupplies(player, data, settlement);
