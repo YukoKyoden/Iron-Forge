@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -188,8 +189,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         ServerLevel level = player.serverLevel();
         if (!level.dimension().location().equals(settlement.dimension)) return false;
         if (!level.hasChunkAt(settlement.center)
-            || !level.getBlockState(settlement.center).is(SettlementBlocks.CORE.get())
-            || !(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) return false;
+            || !level.getBlockState(settlement.center).is(SettlementBlocks.CORE.get())) return false;
 
         List<Placement> toBuild = new ArrayList<>();
         for (Placement placement : requested) {
@@ -206,7 +206,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         }
         if (toBuild.isEmpty()) return false;
         Map<String, Integer> required = requirements(toBuild);
-        if (required.isEmpty() || !core.withdrawMaterials(required)) return false;
+        if (required.isEmpty() || !consumeMaterials(player.getInventory(), required)) return false;
 
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             List.copyOf(toBuild), new LinkedHashMap<>(required), 0, false, "Building",
@@ -473,10 +473,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                 project.pauseReason = "waiting for the Town Center chunk";
                 continue;
             }
-            if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) {
+            if (!level.getBlockState(settlement.center).is(SettlementBlocks.CORE.get())) {
                 project.paused = true;
-                project.pauseReason = "Town Center vault unavailable";
-                notifyOwner(server, project.owner, "Construction paused: the Town Center vault is unavailable.");
+                project.pauseReason = "Town Center unavailable";
+                notifyOwner(server, project.owner, "Construction paused: the Town Center is missing.");
                 setDirty();
                 continue;
             }
@@ -514,7 +514,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             BlockState existing = level.getBlockState(pos);
             String itemId = placement.itemId();
             if (existing.equals(desired)) {
-                refundOne(core, level, settlement.center, itemId);
+                refundOne(project.owner, server, level, settlement.center, itemId);
                 decrement(project.reservedMaterials, itemId);
                 project.index++;
             } else if (!existing.canBeReplaced()) {
@@ -559,9 +559,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         else materials.put(itemId, amount - 1);
     }
 
-    private static void refundOne(SettlementCoreBlockEntity core, ServerLevel level, BlockPos corePos, String itemId) {
-        Map<String, Integer> overflow = core.depositMaterials(Map.of(itemId, 1));
-        dropOverflow(level, corePos, overflow);
+    private static void refundOne(UUID owner, MinecraftServer server, ServerLevel level, BlockPos corePos, String itemId) {
+        returnMaterials(owner, server, level, corePos, Map.of(itemId, 1));
     }
 
     private static boolean refund(Project project, MinecraftServer server) {
@@ -571,12 +570,75 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         SettlementData.Settlement settlement = SettlementData.get(server).get(project.settlement);
         BlockPos corePos = settlement == null ? BlockPos.ZERO : settlement.center;
         if (!level.hasChunkAt(corePos)) return false;
-        Map<String, Integer> overflow = Map.copyOf(project.reservedMaterials);
-        if (level.getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core) {
-            overflow = core.depositMaterials(overflow);
-        }
-        dropOverflow(level, corePos, overflow);
+        returnMaterials(project.owner, server, level, corePos, Map.copyOf(project.reservedMaterials));
         project.reservedMaterials.clear();
+        return true;
+    }
+
+    private static void returnMaterials(UUID ownerId, MinecraftServer server, ServerLevel level,
+                                        BlockPos pos, Map<String, Integer> materials) {
+        ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+        Map<String, Integer> overflow = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> entry : materials.entrySet()) {
+            Item item;
+            try { item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey())); }
+            catch (RuntimeException ignored) { continue; }
+            if (item == Items.AIR || entry.getValue() <= 0) continue;
+            int remaining = entry.getValue();
+            while (remaining > 0) {
+                int count = Math.min(remaining, item.getDefaultMaxStackSize());
+                ItemStack stack = new ItemStack(item, count);
+                if (owner == null || !owner.getInventory().add(stack)) {
+                    overflow.merge(entry.getKey(), stack.getCount(), Integer::sum);
+                }
+                remaining -= count;
+            }
+        }
+        if (owner != null) owner.getInventory().setChanged();
+        dropOverflow(level, pos, overflow);
+    }
+
+    public static int available(Inventory inventory, String itemId) {
+        Item item;
+        try { item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId)); }
+        catch (RuntimeException ignored) { return 0; }
+        if (item == Items.AIR) return 0;
+        int total = 0;
+        for (ItemStack stack : inventory.items) if (stack.is(item)) total += stack.getCount();
+        for (ItemStack stack : inventory.offhand) if (stack.is(item)) total += stack.getCount();
+        return total;
+    }
+
+    public static boolean hasMaterials(Inventory inventory, Map<String, Integer> required) {
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            if (available(inventory, entry.getKey()) < entry.getValue()) return false;
+        }
+        return true;
+    }
+
+    public static boolean consumeMaterials(Inventory inventory, Map<String, Integer> required) {
+        if (!hasMaterials(inventory, required)) return false;
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            Item item;
+            try { item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey())); }
+            catch (RuntimeException ignored) { return false; }
+            int remaining = entry.getValue();
+            for (ItemStack stack : inventory.items) {
+                if (remaining <= 0) break;
+                if (!stack.is(item)) continue;
+                int used = Math.min(remaining, stack.getCount());
+                stack.shrink(used);
+                remaining -= used;
+            }
+            for (ItemStack stack : inventory.offhand) {
+                if (remaining <= 0) break;
+                if (!stack.is(item)) continue;
+                int used = Math.min(remaining, stack.getCount());
+                stack.shrink(used);
+                remaining -= used;
+            }
+        }
+        inventory.setChanged();
         return true;
     }
 
