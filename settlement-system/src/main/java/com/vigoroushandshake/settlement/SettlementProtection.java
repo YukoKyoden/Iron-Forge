@@ -33,7 +33,6 @@ public final class SettlementProtection {
         BlockPos pos = event.getPos();
         if (!player.serverLevel().hasChunkAt(pos)) return;
         SettlementData data = SettlementData.get(player.server);
-        BuildingRequirements.refreshNearby(player.serverLevel(), pos, data);
         SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
         String type = settlement == null ? null : settlement.buildingTypeAt(pos);
         if (type == null) return;
