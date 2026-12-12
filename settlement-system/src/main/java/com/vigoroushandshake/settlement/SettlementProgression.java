@@ -162,7 +162,7 @@ public final class SettlementProgression {
         if (target == SettlementTier.PINNACLE) {
             lines.add(check(settlement.hasAchievement("ender_dragon_defeated")) + "Defeat the Ender Dragon");
             int alternatives = countAny(settlement, "end_city", "ancient_city", "bastion");
-            lines.add(check(alternatives >= 2) + "Complete End City, Ancient City, or Bastion objectives  " + alternatives + " / 2");
+            lines.add(check(alternatives >= 2) + "End City / Ancient City / Bastion objectives  " + alternatives + " / 2");
         }
 
         boolean territory = data.territoryCanExpand(settlement, target);
