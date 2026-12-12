@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
-import net.neoforged.neoforge.event.entity.living.LivingAttackEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 
 public final class SettlementProtection {
@@ -58,7 +58,7 @@ public final class SettlementProtection {
         if (!mayBuild(player, target.blockPosition())) event.setCanceled(true);
     }
 
-    public static void onLivingAttack(LivingAttackEvent event) {
+    public static void onLivingAttack(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer defender)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
         if (attacker.hasPermissions(2) || attacker.getUUID().equals(defender.getUUID())) return;
