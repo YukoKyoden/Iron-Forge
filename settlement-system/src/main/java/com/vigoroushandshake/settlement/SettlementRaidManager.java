@@ -396,10 +396,12 @@ public final class SettlementRaidManager {
 
     private static ApproachPath findApproachPath(Mob mob, SettlementData.Settlement settlement,
                                                   SpawnDiagnostics diagnostics) {
-        BlockPos feetLevel = settlement.center.above();
         List<BlockPos> targets = new ArrayList<>();
-        for (int[] offset : SettlementMath.raidApproachOffsets()) {
-            targets.add(feetLevel.offset(offset[0], 0, offset[1]));
+        int[] verticalOffsets = {0, -1, 1};
+        for (int dy : verticalOffsets) {
+            for (int[] offset : SettlementMath.raidApproachOffsets()) {
+                targets.add(settlement.center.offset(offset[0], dy, offset[1]));
+            }
         }
         BlockPos from = mob.blockPosition();
         targets.sort(Comparator.comparingDouble(target -> from.distSqr(target)));
@@ -467,7 +469,7 @@ public final class SettlementRaidManager {
             }
             if (candidatesWithoutRoute > 0 && postSpawnRouteFailures == 0) {
                 return "Raid spawn failed: safe terrain was found, but vanilla navigation could not reach any "
-                    + "of the eight Town Center approach points. Raiders will never teleport through walls. "
+                    + "of the 24 Town Center approach points. Raiders will never teleport through walls. "
                     + "If the core is fully enclosed, leave a real opening; open settlements need no changes."
                     + counts;
             }
