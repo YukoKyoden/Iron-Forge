@@ -46,10 +46,6 @@ public final class SettlementCommands {
                 .then(Commands.literal("list").executes(ctx -> blueprintList(ctx.getSource())))
                 .then(Commands.literal("delete").then(Commands.argument("name", StringArgumentType.word())
                     .executes(ctx -> blueprintDelete(ctx.getSource(), StringArgumentType.getString(ctx, "name"))))))
-            .then(Commands.literal("wall")
-                .then(Commands.literal("resume").executes(ctx -> wallResume(ctx.getSource())))
-                .then(Commands.literal("cancel").executes(ctx -> wallCancel(ctx.getSource())))
-                .then(Commands.literal("status").executes(ctx -> wallStatus(ctx.getSource()))))
             .then(Commands.literal("raids")
                 .then(Commands.literal("player").then(Commands.argument("enabled", BoolArgumentType.bool())
                     .executes(ctx -> togglePlayerRaids(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
@@ -76,9 +72,7 @@ public final class SettlementCommands {
 
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("The Vigorous Handshake — Settlement Help"), false);
-        source.sendSuccess(() -> Component.literal("Blueprints: hold the Builder's Wand, right-click the first corner, then sneak-right-click the opposite corner."), false);
         source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
-        source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save a selection, choose Preview, then position the 3D hologram."), false);
         source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Project, Buildings, Raids, Threat and Members tabs."), false);
         source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement contract list, /settlement bounty list."), false);
         source.sendSuccess(() -> Component.literal("Contracts reward physical Silver Coins. Use coins for player-to-player trades and player-run shops; there is no bank or currency exchange."), false);
