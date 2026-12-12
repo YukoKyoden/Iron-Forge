@@ -27,7 +27,7 @@ No live SMP server files, modpack export or world data have been changed. The br
 - In-game tests not yet performed: fresh world startup, copied-world migration, all six promotion paths, all marker validation cases, multi-kingdom raid combat windows, mixed-tier spawn locality, elite/loot drops, player contracts/bounties, Xaero overlay and client/server sync.
 ## Known incomplete or intentionally deferred
 - Third-party crafting recipes for Epic Knights, Simply Swords and cooking are described as tier capabilities but are not hard-locked by the recipe manager.
-- The legacy 54-slot Town Center container is withdraw-only for old saved items. New blueprint/tower/ballista construction consumes personal inventory materials; kingdom advancement uses its own project ledger.
+- The legacy 54-slot Town Center container is withdraw-only for old saved items. New blueprint/tower/ballista construction and Town Center repairs consume personal inventory materials; kingdom advancement uses its own project ledger.
 - Player shops are manual coin-based player-run trades; automated shop blocks/menus are not included.
 - The repository does not contain the CurseForge modpack manifest/export. Requested removals and dependency recommendations are documented separately and are not applied to the current pack.
 - The 40–60 hour progression target is a balancing target; no live-group playtest has been performed.

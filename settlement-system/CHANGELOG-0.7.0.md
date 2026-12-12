@@ -16,7 +16,7 @@
 - Kingdom advancement no longer costs XP levels or uses a shared vault payment.
 - Successful raid requirements are distributed across the five promotions for ten total wins, rather than nine ordinary wins at every tier.
 - Legacy four-tier saves and in-progress raids migrate to the six-tier model.
-- The Town Center block now opens the management screen first. The legacy container is withdraw-only for pre-0.7.0 items; all new construction and kingdom projects consume personal-inventory contributions.
+- The Town Center block now opens the management screen first. The legacy container is withdraw-only for pre-0.7.0 items; construction, ballista upgrades, repairs and kingdom projects use personal-inventory materials or the saved project ledger.
 ## Preserved
 - Existing building registration and validation framework.
 - Blueprint preview/confirmation and gradual wall construction.
