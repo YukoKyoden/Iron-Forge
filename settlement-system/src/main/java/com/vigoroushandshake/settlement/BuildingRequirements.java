@@ -41,6 +41,8 @@ public final class BuildingRequirements {
 
         int beds = 0, lights = 0, storage = 0, furnaces = 0, workstations = 0;
         int armory = 0, gates = 0, triggers = 0, mechanisms = 0;
+        int farmland = 0, crops = 0, mineBlocks = 0, laddersOrRails = 0, anvils = 0;
+        int smithingTables = 0, secondaryWorkstations = 0, armorStands = 0, bells = 0, palaceBlocks = 0;
         BlockPos min = anchor.offset(-HORIZONTAL_SCAN, -BELOW_SCAN, -HORIZONTAL_SCAN);
         BlockPos max = anchor.offset(HORIZONTAL_SCAN, ABOVE_SCAN, HORIZONTAL_SCAN);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
@@ -48,6 +50,20 @@ public final class BuildingRequirements {
             BlockState state = level.getBlockState(pos);
             if (state.is(BlockTags.BEDS)) beds++;
             if (state.getLightEmission() >= 8) lights++;
+            if (state.is(Blocks.FARMLAND)) farmland++;
+            if (state.is(Blocks.WHEAT) || state.is(Blocks.CARROTS) || state.is(Blocks.POTATOES)
+                || state.is(Blocks.BEETROOTS) || state.is(Blocks.PUMPKIN_STEM) || state.is(Blocks.MELON_STEM)
+                || state.is(Blocks.SWEET_BERRY_BUSH)) crops++;
+            if (state.is(Blocks.STONE) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.DEEPSLATE)
+                || state.is(Blocks.COBBLED_DEEPSLATE)) mineBlocks++;
+            if (state.is(Blocks.LADDER) || state.is(Blocks.RAIL) || state.is(Blocks.POWERED_RAIL)) laddersOrRails++;
+            if (state.is(Blocks.ANVIL) || state.is(Blocks.CHIPPED_ANVIL) || state.is(Blocks.DAMAGED_ANVIL)) anvils++;
+            if (state.is(Blocks.SMITHING_TABLE)) smithingTables++;
+            if (state.is(Blocks.STONECUTTER) || state.is(Blocks.LOOM) || state.is(Blocks.CARTOGRAPHY_TABLE)) secondaryWorkstations++;
+            if (state.is(Blocks.ARMOR_STAND)) armorStands++;
+            if (state.is(Blocks.BELL)) bells++;
+            if (state.is(Blocks.QUARTZ_BLOCK) || state.is(Blocks.POLISHED_ANDESITE) || state.is(Blocks.STONE_BRICKS)
+                || state.is(Blocks.GOLD_BLOCK)) palaceBlocks++;
             if (state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.BARREL)) storage++;
             if (state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE) || state.is(Blocks.SMOKER)) furnaces++;
             if (isWorkstation(state)) workstations++;
@@ -62,6 +78,33 @@ public final class BuildingRequirements {
             case "living" -> beds > 0 && lights > 0
                 ? new Result(true, "Living building complete.")
                 : new Result(false, missing(beds == 0 ? "a bed" : null, lights == 0 ? "a light source" : null));
+            case "farm" -> farmland > 0 && crops > 0 && lights > 0
+                ? new Result(true, "Farm plot complete.")
+                : new Result(false, missing(farmland == 0 ? "farmland" : null, crops == 0 ? "a planted crop" : null,
+                    lights == 0 ? "a light source" : null));
+            case "blacksmith" -> furnaces > 0 && anvils > 0 && smithingTables > 0 && storage > 0
+                ? new Result(true, "Blacksmith complete.")
+                : new Result(false, missing(furnaces == 0 ? "a furnace or blast furnace" : null,
+                    anvils == 0 ? "an anvil" : null, smithingTables == 0 ? "a smithing table" : null,
+                    storage == 0 ? "a chest or barrel" : null));
+            case "mine" -> mineBlocks >= 4 && laddersOrRails > 0 && storage > 0
+                ? new Result(true, "Mine entrance and workings complete.")
+                : new Result(false, missing(mineBlocks < 4 ? "four stone/deepslate blocks" : null,
+                    laddersOrRails == 0 ? "a ladder or rail" : null, storage == 0 ? "a chest or barrel" : null));
+            case "workshop" -> workstations > 0 && secondaryWorkstations > 0 && storage > 0
+                ? new Result(true, "Workshop complete.")
+                : new Result(false, missing(workstations == 0 ? "a crafting table" : null,
+                    secondaryWorkstations == 0 ? "a stonecutter, loom, or cartography table" : null,
+                    storage == 0 ? "a chest or barrel" : null));
+            case "barracks" -> beds >= 2 && (armorStands > 0 || storage > 0) && armory > 0
+                ? new Result(true, "Barracks complete.")
+                : new Result(false, missing(beds < 2 ? "two beds" : null,
+                    armorStands == 0 && storage == 0 ? "an armor stand or chest" : null,
+                    armory == 0 ? "an anvil, grindstone, smithing table, or target" : null));
+            case "palace" -> bells > 0 && beds > 0 && palaceBlocks >= 4
+                ? new Result(true, "Palace complete.")
+                : new Result(false, missing(bells == 0 ? "a bell" : null, beds == 0 ? "a bed" : null,
+                    palaceBlocks < 4 ? "four stone brick, quartz, polished andesite, or gold blocks" : null));
             case "industry" -> furnaces > 0 && workstations > 0 && storage > 0
                 ? new Result(true, "Industry building complete.")
                 : new Result(false, missing(furnaces == 0 ? "a furnace, blast furnace, or smoker" : null,
