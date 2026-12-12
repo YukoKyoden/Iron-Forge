@@ -18,7 +18,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Heightmap;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -151,13 +151,17 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         return false;
     }
 
+    public boolean hasProject(SettlementData.Settlement settlement) {
+        return settlement != null && projects.values().stream().anyMatch(project -> project.settlement.equals(settlement.id));
+    }
+
     public boolean cancel(SettlementData.Settlement settlement, MinecraftServer server) {
         if (settlement == null) return false;
         Iterator<Project> iterator = projects.values().iterator();
         while (iterator.hasNext()) {
             Project project = iterator.next();
             if (!project.settlement.equals(settlement.id)) continue;
-            refund(project, server);
+            if (!refund(project, server)) return false;
             iterator.remove();
             setDirty();
             return true;
@@ -269,18 +273,20 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         dropOverflow(level, corePos, overflow);
     }
 
-    private static void refund(Project project, MinecraftServer server) {
-        if (project.reservedMaterials.isEmpty()) return;
+    private static boolean refund(Project project, MinecraftServer server) {
+        if (project.reservedMaterials.isEmpty()) return true;
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, project.dimension));
-        if (level == null) return;
+        if (level == null) return false;
         SettlementData.Settlement settlement = SettlementData.get(server).get(project.settlement);
         BlockPos corePos = settlement == null ? BlockPos.ZERO : settlement.center;
+        if (!level.hasChunkAt(corePos)) return false;
         Map<String, Integer> overflow = Map.copyOf(project.reservedMaterials);
         if (level.getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core) {
             overflow = core.depositMaterials(overflow);
         }
         dropOverflow(level, corePos, overflow);
         project.reservedMaterials.clear();
+        return true;
     }
 
     private static void dropOverflow(ServerLevel level, BlockPos pos, Map<String, Integer> overflow) {

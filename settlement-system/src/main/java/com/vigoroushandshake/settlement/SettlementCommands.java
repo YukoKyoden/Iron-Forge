@@ -443,8 +443,12 @@ public final class SettlementCommands {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement settlement = wallSettlement(p, data);
-        boolean blueprintCancelled = settlement != null
-            && SettlementBlueprintConstructionData.get(source.getServer()).cancel(settlement, source.getServer());
+        SettlementBlueprintConstructionData blueprintProjects = SettlementBlueprintConstructionData.get(source.getServer());
+        boolean blueprintCancelled = settlement != null && blueprintProjects.cancel(settlement, source.getServer());
+        if (settlement != null && blueprintProjects.hasProject(settlement) && !blueprintCancelled) {
+            p.sendSystemMessage(Component.literal("Load the Town Center chunk before cancelling so reserved materials can be safely returned."));
+            return 0;
+        }
         boolean legacyCancelled = settlement != null && SettlementConstructionData.get(source.getServer()).cancel(settlement);
         boolean cancelled = blueprintCancelled || legacyCancelled;
         p.sendSystemMessage(Component.literal(cancelled
@@ -506,8 +510,12 @@ public final class SettlementCommands {
             p.sendSystemMessage(Component.literal("You cannot disband a settlement during an active promotion raid."));
             return 0;
         }
+        SettlementBlueprintConstructionData blueprintProjects = SettlementBlueprintConstructionData.get(source.getServer());
+        if (blueprintProjects.hasProject(s) && !blueprintProjects.cancel(s, source.getServer())) {
+            p.sendSystemMessage(Component.literal("Load the Town Center chunk before disbanding so reserved construction materials can be safely returned."));
+            return 0;
+        }
         var level = source.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, s.dimension));
-        SettlementBlueprintConstructionData.get(source.getServer()).cancel(s, source.getServer());
         SettlementBlueprintData.get(source.getServer()).remove(s.id);
         SettlementConstructionData.get(source.getServer()).cancel(s);
         if (level != null) {
