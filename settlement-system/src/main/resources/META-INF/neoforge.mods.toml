@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="settlement_system"
-version="0.7.1"
+version="0.8.0"
 displayName="The Vigorous Handshake: Settlement System"
-description='''Six-tier kingdom progression, validated settlement buildings, project contributions, player-local hostile difficulty, settlement raids, Silver Coin economy, and Minecraft-style Town Center interfaces.'''
+description='''Six-tier kingdom progression UI, detailed world-tier milestones and unlocks, 64-plank defense towers funded from the shared Town Center inventory, validated settlement buildings, player-local hostile difficulty, settlement raids, and Silver Coin economy.'''
 [[dependencies.settlement_system]]
 modId="neoforge"
 type="required"
