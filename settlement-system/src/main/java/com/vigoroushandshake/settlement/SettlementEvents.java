@@ -168,7 +168,7 @@ public final class SettlementEvents {
         if (path.endsWith("loot_bastion") || path.contains("bastion")) data.recordAchievement(settlement, "bastion");
         if (path.endsWith("kill_mob_near_sculk_catalyst") || path.contains("ancient_city")) data.recordAchievement(settlement, "ancient_city");
         if (path.endsWith("elytra") || path.contains("end_city")) data.recordAchievement(settlement, "end_city");
-        if (path.endsWith("summon_wither") || path.endsWith("kill_wither")) data.recordAchievement(settlement, "wither_defeated");
+        if (path.endsWith("kill_wither")) data.recordAchievement(settlement, "wither_defeated");
         if (path.endsWith("kill_dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
         if (path.contains("end/") && path.contains("dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
         SettlementNetworking.sendTownCenter(player, settlement);
@@ -179,6 +179,22 @@ public final class SettlementEvents {
         SettlementEconomy economy = SettlementEconomy.get(killer.server);
         if (event.getEntity() instanceof Pillager) economy.recordPillagerKill(killer.getUUID());
         if (event.getEntity() instanceof ServerPlayer target) economy.claimBounty(killer, target);
+        String milestone = event.getEntity() instanceof net.minecraft.world.entity.boss.wither.WitherBoss ? "wither_defeated"
+            : event.getEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon ? "ender_dragon_defeated" : null;
+        if (milestone != null) {
+            SettlementData data = SettlementData.get(killer.server);
+            SettlementData.Settlement kingdom = data.primaryForPlayer(killer.getUUID());
+            if (kingdom != null) {
+                data.recordAchievement(kingdom, milestone);
+                for (ServerPlayer member : killer.server.getPlayerList().getPlayers()) {
+                    if (kingdom.isMember(member.getUUID()) && member.level().dimension().location().equals(event.getEntity().level().dimension().location())
+                        && member.distanceToSqr(event.getEntity()) <= 128.0D * 128.0D) {
+                        data.recordAchievement(kingdom, milestone);
+                    }
+                }
+                SettlementNetworking.sendKingdomMapToAll(killer.server);
+            }
+        }
     }
 
     public static void onLivingDrops(LivingDropsEvent event) {
