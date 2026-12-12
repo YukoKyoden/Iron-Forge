@@ -9,6 +9,8 @@ import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ChestScreen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -29,6 +31,7 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -43,6 +46,8 @@ public final class SettlementClient {
         "key.settlement_system.rotate_blueprint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.settlement_system");
     private static final KeyMapping CANCEL_PREVIEW = new KeyMapping(
         "key.settlement_system.cancel_blueprint_preview", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, "key.categories.settlement_system");
+    private static final KeyMapping CONFIRM_PREVIEW = new KeyMapping(
+        "key.settlement_system.confirm_blueprint_preview", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_ENTER, "key.categories.settlement_system");
 
     private static List<SettlementNetworking.BlueprintSummary> blueprintSummaries = List.of();
     private static SettlementNetworking.BlueprintDataS2C activeBlueprint;
@@ -56,6 +61,8 @@ public final class SettlementClient {
     private static int rotation;
     private static BlockPos anchor;
     private static boolean validPlacement;
+    private static boolean anchorLocked;
+    private static int vaultTab;
     private static String localStatus = "Aim at a block face to position the structure.";
 
     private SettlementClient() {}
@@ -66,6 +73,8 @@ public final class SettlementClient {
         NeoForge.EVENT_BUS.addListener(SettlementClient::onInteraction);
         NeoForge.EVENT_BUS.addListener(SettlementClient::renderWorld);
         NeoForge.EVENT_BUS.addListener(SettlementClient::renderHud);
+        NeoForge.EVENT_BUS.addListener(SettlementClient::renderCoreVaultOverlay);
+        NeoForge.EVENT_BUS.addListener(SettlementClient::onCoreVaultMouseClick);
         NeoForge.EVENT_BUS.addListener(SettlementClient::onLogout);
     }
 
@@ -74,6 +83,7 @@ public final class SettlementClient {
         event.register(OPEN_MANAGEMENT);
         event.register(ROTATE_PREVIEW);
         event.register(CANCEL_PREVIEW);
+        event.register(CONFIRM_PREVIEW);
     }
 
     public static void receive(SettlementNetworking.BlueprintListS2C payload) {
@@ -85,7 +95,9 @@ public final class SettlementClient {
         activeBlueprint = payload;
         rotation = 0;
         rebuildRotatedBlocks();
-        localStatus = "Move your crosshair to position the structure.";
+        anchorLocked = false;
+        anchor = null;
+        localStatus = "Aim at a block face, then right-click to lock the preview.";
         Minecraft.getInstance().setScreen(null);
     }
 
@@ -106,7 +118,7 @@ public final class SettlementClient {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.screen instanceof TownCenterScreen screen) {
             screen.setData(payload);
-        } else {
+        } else if (!isTownCenterVaultScreen(minecraft.screen)) {
             minecraft.setScreen(new TownCenterScreen(payload));
         }
     }
@@ -133,7 +145,8 @@ public final class SettlementClient {
     public static void openWorkshop() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
-        if (minecraft.screen != null && !(minecraft.screen instanceof TownCenterScreen)) return;
+        if (minecraft.screen != null && !(minecraft.screen instanceof TownCenterScreen)
+            && !isTownCenterVaultScreen(minecraft.screen)) return;
         minecraft.setScreen(new BlueprintWorkshopScreen());
         PacketDistributor.sendToServer(new SettlementNetworking.RequestBlueprintListC2S());
     }
@@ -174,6 +187,9 @@ public final class SettlementClient {
                 minecraft.player.displayClientMessage(Component.literal("Blueprint preview cancelled."), true);
             }
         }
+        while (CONFIRM_PREVIEW.consumeClick()) {
+            if (activeBlueprint != null && anchorLocked) confirmPreview();
+        }
     }
 
     private static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
@@ -181,21 +197,28 @@ public final class SettlementClient {
         if (event.isAttack()) {
             event.setCanceled(true);
             event.setSwingHand(false);
+            if (anchorLocked) {
+                anchorLocked = false;
+                localStatus = "Preview unlocked. Aim again and right-click to reposition it.";
+            }
             return;
         }
         if (event.isUseItem()) {
             event.setCanceled(true);
             event.setSwingHand(true);
-            if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) placePreview();
+            if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
+                if (anchorLocked) confirmPreview();
+                else lockPreview();
+            }
         }
     }
 
-    private static void placePreview() {
+    private static void lockPreview() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || activeBlueprint == null) return;
         updateAnchorAndValidity();
         if (anchor == null) {
-            localStatus = "Aim at a block face before placing.";
+            localStatus = "Aim at a block face before locking the preview.";
             minecraft.player.displayClientMessage(Component.literal(localStatus), true);
             return;
         }
@@ -204,9 +227,27 @@ public final class SettlementClient {
             minecraft.player.displayClientMessage(Component.literal(localStatus), true);
             return;
         }
+        anchorLocked = true;
+        localStatus = "Preview locked in place. Inspect it, then right-click again or press Enter to confirm.";
+    }
+
+    private static void confirmPreview() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || activeBlueprint == null) return;
+        if (!anchorLocked || anchor == null) {
+            localStatus = "Lock the preview in place before confirming.";
+            return;
+        }
+        updateAnchorAndValidity();
+        if (!validPlacement) {
+            localStatus = "The locked preview is now obstructed. Left-click to reposition it.";
+            minecraft.player.displayClientMessage(Component.literal(localStatus), true);
+            return;
+        }
         if (!minecraft.player.getMainHandItem().is(SettlementBlocks.BUILDERS_WAND.get())
             && !minecraft.player.getOffhandItem().is(SettlementBlocks.BUILDERS_WAND.get())) {
-            minecraft.player.displayClientMessage(Component.literal("Hold the Builder's Wand to confirm placement."), true);
+            localStatus = "Hold the Builder's Wand to confirm construction.";
+            minecraft.player.displayClientMessage(Component.literal(localStatus), true);
             return;
         }
         PacketDistributor.sendToServer(new SettlementNetworking.PlaceBlueprintC2S(
@@ -241,13 +282,19 @@ public final class SettlementClient {
     private static void updateAnchorAndValidity() {
         Minecraft minecraft = Minecraft.getInstance();
         Level level = minecraft.level;
-        anchor = null;
         validPlacement = false;
-        if (level == null || activeBlueprint == null || !(minecraft.hitResult instanceof BlockHitResult hit)
-            || hit.getType() != HitResult.Type.BLOCK) return;
-        BlockPos hitPos = hit.getBlockPos();
-        BlockState hitState = level.getBlockState(hitPos);
-        anchor = hitState.canBeReplaced() ? hitPos.immutable() : hitPos.relative(hit.getDirection());
+        if (level == null || activeBlueprint == null) {
+            anchor = null;
+            return;
+        }
+        if (!anchorLocked) {
+            anchor = null;
+            if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+            BlockPos hitPos = hit.getBlockPos();
+            BlockState hitState = level.getBlockState(hitPos);
+            anchor = hitState.canBeReplaced() ? hitPos.immutable() : hitPos.relative(hit.getDirection());
+        }
+        if (anchor == null) return;
         validPlacement = !rotatedBlocks.isEmpty();
         for (GhostBlock ghost : rotatedBlocks) {
             BlockPos pos = anchor.offset(ghost.x(), ghost.y(), ghost.z());
@@ -317,12 +364,16 @@ public final class SettlementClient {
             graphics.drawString(minecraft.font,"BLUEPRINT  /  "+activeBlueprint.name(),x,y,0xFFFFFFFF,true);
             graphics.drawString(minecraft.font,activeBlueprint.sizeX()+" × "+activeBlueprint.sizeY()+" × "+activeBlueprint.sizeZ()
                 +"   •   "+rotatedBlocks.size()+" blocks",x,y+14,0xFFB9D5E4,true);
-            String status=anchor==null?"Aim at a block face":(validPlacement?"Placement looks clear":"Blocked / invalid location");
+            String status=anchor==null?"Aim at a block face":(validPlacement
+                ?(anchorLocked?"Preview locked — ready to confirm":"Preview follows your crosshair")
+                :"Blocked / invalid location");
             graphics.drawString(minecraft.font,status,x,y+29,validPlacement?0xFF65E6A7:0xFFFF7777,true);
             graphics.drawString(minecraft.font,"Rotation: "+(rotation*90)+"°   •   "+(missing==0?"Vault materials ready":missing+" materials short"),
                 x,y+44,missing==0?0xFF65E6A7:0xFFFFC36A,true);
-            graphics.drawString(minecraft.font,"R Rotate   •   Right-click Build   •   X Cancel",x,y+62,0xFFE0E8ED,true);
-            graphics.drawString(minecraft.font,"B Blueprint library",x,y+78,0xFF9CB0BE,true);
+            graphics.drawString(minecraft.font,anchorLocked
+                ?"Enter / Right-click Confirm   •   Left-click Unlock"
+                :"Right-click Lock Preview   •   Left-click does nothing",x,y+62,0xFFE0E8ED,true);
+            graphics.drawString(minecraft.font,"R Rotate   •   X Cancel   •   B Library",x,y+78,0xFF9CB0BE,true);
             graphics.drawString(minecraft.font,localStatus,x,y+92,0xFF9CB0BE,true);
         }
         if (raidHud != null) {
@@ -349,11 +400,205 @@ public final class SettlementClient {
     }
 
     private static void clearPreview() {
-        activeBlueprint=null; rotatedBlocks=List.of(); anchor=null; validPlacement=false; rotation=0;
+        activeBlueprint=null; rotatedBlocks=List.of(); anchor=null; validPlacement=false; anchorLocked=false; rotation=0;
+    }
+
+    private static boolean isTownCenterVaultScreen(Screen screen) {
+        return screen instanceof ChestScreen chest && "Town Center Vault".equalsIgnoreCase(chest.getTitle().getString());
+    }
+
+    public static void openManagementFromVault() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (townCenterData != null) minecraft.setScreen(new TownCenterScreen(townCenterData));
+        else if (minecraft.player != null) {
+            BlockPos pos = minecraft.player.blockPosition();
+            PacketDistributor.sendToServer(new SettlementNetworking.RequestTownCenterC2S(pos.getX(), pos.getY(), pos.getZ()));
+        }
+    }
+
+    private static void sendVaultAction(int action) {
+        if (townCenterData == null) return;
+        PacketDistributor.sendToServer(new SettlementNetworking.TownCenterActionC2S(action,
+            townCenterData.coreX(), townCenterData.coreY(), townCenterData.coreZ(), "", false));
+    }
+
+    private static void renderCoreVaultOverlay(ScreenEvent.Render.Post event) {
+        if (!isTownCenterVaultScreen(event.getScreen())) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        SettlementNetworking.TownCenterDataS2C data = townCenterData;
+        GuiGraphics g = event.getGuiGraphics();
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+        int chestX = (screenWidth - 176) / 2;
+        int panelW = Math.min(110, Math.max(64, (screenWidth - 192) / 2));
+        int panelY = Math.max(3, (screenHeight - 222) / 2);
+        int leftX = chestX - panelW - 8;
+        int rightX = chestX + 184;
+        int panelH = 222;
+
+        drawVaultPanel(g, leftX, panelY, panelW, panelH, 0xFF26323B);
+        drawVaultPanel(g, rightX, panelY, panelW, panelH, 0xFF26323B);
+        g.fill(rightX + 4, panelY + 30, rightX + panelW - 4, panelY + 164, 0xE6D8C59D);
+        g.fill(rightX + 4, panelY + 30, rightX + panelW - 4, panelY + 32, 0xFFB18A4D);
+        g.drawString(minecraft.font, "TOWN", leftX + 8, panelY + 9, 0xFF80C9E0, true);
+        g.drawString(minecraft.font, "CENTER", leftX + 8, panelY + 21, 0xFFFFFFFF, true);
+        if (data != null) {
+            g.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(data.name(), panelW - 16),
+                leftX + 8, panelY + 38, 0xFFFFD28A);
+            g.drawString(minecraft.font, data.tier(), leftX + 8, panelY + 51, 0xFFB9C7D0);
+        }
+        String[] fullTabs = {"Overview", "Buildings", "Raids", "Members", "Blueprints"};
+        String[] shortTabs = {"Home", "Build", "Raids", "Team", "Plans"};
+        for (int i = 0; i < 5; i++) {
+            int by = panelY + 72 + i * 27;
+            String label = panelW < 92 ? shortTabs[i] : fullTabs[i];
+            drawVaultButton(g, minecraft, leftX + 6, by, panelW - 12, 21, label, vaultTab == i, event.getMouseX(), event.getMouseY());
+        }
+        if (data != null) {
+            int healthY = panelY + 204;
+            g.fill(leftX + 8, healthY, leftX + panelW - 8, healthY + 6, 0xFF3A4650);
+            float health = data.maxCoreHealth() <= 0 ? 0F : Math.max(0F, Math.min(1F, data.coreHealth() / (float)data.maxCoreHealth()));
+            g.fill(leftX + 8, healthY, leftX + 8 + (int)((panelW - 16) * health), healthY + 6,
+                health > 0.5F ? 0xFF58C98A : health > 0.25F ? 0xFFE6B44C : 0xFFE45B5B);
+        }
+
+        String heading = switch (vaultTab) {
+            case 1 -> "BUILDINGS";
+            case 2 -> "RAID STATUS";
+            case 3 -> "SETTLEMENT TEAM";
+            case 4 -> "BLUEPRINTS";
+            default -> "OVERVIEW";
+        };
+        g.drawString(minecraft.font, heading, rightX + 8, panelY + 10, 0xFF80C9E0, true);
+        if (data == null) {
+            g.drawWordWrap(minecraft.font, Component.literal("Loading settlement details..."),
+                rightX + 8, panelY + 34, panelW - 16, 0xFF34424A);
+        } else {
+            switch (vaultTab) {
+                case 1 -> {
+                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW, "Defense: " + data.defense(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 49, panelW, "Industry: " + data.industry(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 64, panelW, "Living: " + data.living(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 79, panelW, "Towers: " + data.watchtowers() + "/" + data.requiredWatchtowers(), 0xFF8A5D23);
+                    drawVaultText(g, minecraft, rightX, panelY + 101, panelW, data.projectStatus(), 0xFFB9C7D0);
+                }
+                case 2 -> {
+                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW,
+                        data.raidActive() ? "Raid active" : "No active raid", data.raidActive() ? 0xFF9A5A22 : 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 54, panelW, "Next: " + data.nextTier(), 0xFF34424A);
+                    g.drawWordWrap(minecraft.font, Component.literal(data.promotionCost()),
+                        rightX + 8, panelY + 73, panelW - 16, 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW,
+                        "Player raids: " + (data.playerRaids() ? "ON" : "OFF"), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 127, panelW,
+                        "Scheduled: " + (data.scheduledRaids() ? "ON" : "OFF"), 0xFF34424A);
+                }
+                case 3 -> {
+                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW,
+                        data.memberCount() + " / " + data.memberLimit() + " members", 0xFFE0E8ED);
+                    int row = 0;
+                    for (SettlementNetworking.MemberInfo member : data.members()) {
+                        if (row >= 7) break;
+                        String name = minecraft.font.plainSubstrByWidth(member.name(), panelW - 16);
+                        g.drawString(minecraft.font, name, rightX + 8, panelY + 54 + row * 16, 0xFF34424A);
+                        row++;
+                    }
+                }
+                case 4 -> {
+                    g.drawWordWrap(minecraft.font, Component.literal("Save a structure with the Builder's Wand, then preview and place it from your blueprint library."),
+                        rightX + 8, panelY + 36, panelW - 16, 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW, "Builds use vault materials.", 0xFF8A5D23);
+                }
+                default -> {
+                    drawVaultText(g, minecraft, rightX, panelY + 34, panelW, "Radius: " + data.radius() + " blocks", 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 50, panelW, "Members: " + data.memberCount() + "/" + data.memberLimit(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 66, panelW, "Buildings: " + data.buildingCount() + "/" + data.buildingLimit(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 82, panelW, "Defense: " + data.defenseStructures() + "/" + data.defenseCapacity(), 0xFF34424A);
+                    drawVaultText(g, minecraft, rightX, panelY + 105, panelW,
+                        "Core: " + data.coreHealth() + "/" + data.maxCoreHealth(), 0xFF8A5D23);
+                    drawVaultText(g, minecraft, rightX, panelY + 124, panelW,
+                        "Wins: " + data.raidWins() + "  •  Defenses: " + data.raidDefenses(), 0xFF34424A);
+                }
+            }
+        }
+
+        String primary = switch (vaultTab) {
+            case 1, 4 -> "Open Workshop";
+            case 2 -> data != null && data.canUpgrade() && !data.raidActive() ? "Start Promotion" : "Raid Settings";
+            case 3 -> "Manage Team";
+            default -> data != null && data.canManage() && data.coreHealth() < data.maxCoreHealth() ? "Repair Core" : "Full Controls";
+        };
+        drawVaultButton(g, minecraft, rightX + 6, panelY + 168, panelW - 12, 20, primary, false, event.getMouseX(), event.getMouseY());
+        drawVaultButton(g, minecraft, rightX + 6, panelY + 193, panelW - 12, 20, "Full Controls", false, event.getMouseX(), event.getMouseY());
+    }
+
+    private static void drawVaultPanel(GuiGraphics g, int x, int y, int w, int h, int fill) {
+        g.fill(x, y, x + w, y + h, 0xE9162029);
+        g.fill(x, y, x + w, y + 2, 0xFF63B8D8);
+        g.fill(x, y + h - 2, x + w, y + h, 0xFF8D7045);
+        g.fill(x, y, x + 2, y + h, 0xFF43525E);
+        g.fill(x + w - 2, y, x + w, y + h, 0xFF43525E);
+    }
+
+    private static void drawVaultText(GuiGraphics g, Minecraft minecraft, int x, int y, int panelW, String text, int color) {
+        g.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(text, panelW - 16), x + 8, y, color);
+    }
+
+    private static void drawVaultButton(GuiGraphics g, Minecraft minecraft, int x, int y, int w, int h,
+                                        String label, boolean selected, int mouseX, int mouseY) {
+        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        int fill = selected ? 0xFF36515C : hovered ? 0xFF3B4B56 : 0xFF273640;
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x, y, x + w, y + 1, selected ? 0xFF77D6CE : 0xFF526674);
+        g.fill(x, y + h - 1, x + w, y + h, 0xFF18222A);
+        g.drawCenteredString(minecraft.font, minecraft.font.plainSubstrByWidth(label, w - 8), x + w / 2, y + 6,
+            selected ? 0xFFFFD28A : 0xFFE4EDF2);
+    }
+
+    private static void onCoreVaultMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_1 || !isTownCenterVaultScreen(event.getScreen())) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+        int chestX = (screenWidth - 176) / 2;
+        int panelW = Math.min(110, Math.max(64, (screenWidth - 192) / 2));
+        int panelY = Math.max(3, (screenHeight - 222) / 2);
+        int leftX = chestX - panelW - 8;
+        int rightX = chestX + 184;
+        int mouseX = (int)event.getMouseX(), mouseY = (int)event.getMouseY();
+        if (mouseX >= leftX + 6 && mouseX < leftX + panelW - 6
+            && mouseY >= panelY + 72 && mouseY < panelY + 72 + 5 * 27) {
+            vaultTab = Math.max(0, Math.min(4, (mouseY - (panelY + 72)) / 27));
+            event.setCanceled(true);
+            return;
+        }
+        if (mouseX >= rightX + 6 && mouseX < rightX + panelW - 6) {
+            if (mouseY >= panelY + 168 && mouseY < panelY + 188) {
+                switch (vaultTab) {
+                    case 1, 4 -> openWorkshop();
+                    case 2 -> {
+                        if (townCenterData != null && townCenterData.canUpgrade() && !townCenterData.raidActive()) sendVaultAction(6);
+                        else openManagementFromVault();
+                    }
+                    case 3 -> openManagementFromVault();
+                    default -> {
+                        if (townCenterData != null && townCenterData.canManage()
+                            && townCenterData.coreHealth() < townCenterData.maxCoreHealth()) sendVaultAction(7);
+                        else openManagementFromVault();
+                    }
+                }
+                event.setCanceled(true);
+                return;
+            }
+            if (mouseY >= panelY + 193 && mouseY < panelY + 213) {
+                openManagementFromVault();
+                event.setCanceled(true);
+            }
+        }
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; noticeTicks=0;
+        clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; noticeTicks=0; vaultTab=0;
     }
 
     private record GhostBlock(int x,int y,int z,BlockState state) {}

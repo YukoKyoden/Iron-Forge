@@ -1,6 +1,6 @@
-# The Vigorous Handshake — Settlement System 0.5.0 development build
+# The Vigorous Handshake — Settlement System 0.6.0 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
-Server-authoritative settlements with a unified Town Center management hub, shared vault, Blueprint Workshop, 3D placement HUD, raid HUD and in-world notifications. Install on both client and dedicated server.
+Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
@@ -28,15 +28,17 @@ Server-authoritative settlements with a unified Town Center management hub, shar
 - Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
 ## Settlement interface
-- Right-click the Town Center to open its unified management panel. Press **M** to open settlement management while inside a settlement or in the same dimension as your Home Settlement.
+- Right-click the Town Center to open the combined inventory console: the persistent 54-slot vault stays in the center, navigation controls sit on the left, and settlement details/actions sit on the right. Press **M** to open the full management screen while inside a settlement or in the same dimension as your Home Settlement.
 - The Town Center panel includes Overview, Vault, Buildings, Raids and Members tabs. It shows tier, territory, core integrity, member capacity, building counts, defense capacity, raid record and construction status.
 - Owners can rename the settlement, invite/remove members, promote or demote stewards, set the Home Settlement, manage raid opt-ins, repair the core and start promotion raids. Stewards can invite members and manage construction. Member permissions are checked on the server.
-- The Vault tab opens the persistent 54-slot Town Center Vault. Vault access requires standing near the Town Center.
+- The central chest inventory is the Town Center Vault. Vault access requires standing near the Town Center. The side panels use a dark slate frame, parchment information panel, muted teal accents and bronze highlights.
 - The Buildings tab displays category counts, watchtower progress and active construction controls. The Raids tab displays promotion requirements and raid settings. The Members tab provides member and role management.
 - The Blueprint Workshop is available from the Town Center or with **B**. It displays blueprint dimensions and block counts, supports name filtering, rename/delete, and opens the 3D placement hologram.
-- The placement HUD reports dimensions, rotation, validity and Town Center material availability. **R** rotates, right-click confirms, and **X** cancels.
+- The placement hologram follows your crosshair until you right-click once to lock it in place. Inspect it, then right-click again or press **Enter** to confirm construction. Left-click unlocks it for repositioning; **R** rotates and **X** cancels. No blocks are committed until the second confirmation.
 - Active promotion raids display a compact HUD with wave/preparation state, remaining enemies and Town Center integrity. Settlement notifications appear in a styled overlay as well as chat.
-- Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **X** cancel.
+- Blueprint construction now places one block every 10 server ticks (about 2 blocks per second), including the legacy wall queue, so large builds grow gradually instead of appearing almost instantly.
+- The Settlement Core, Defense, Industry, Living, Watchtower, Gatehouse, Ballista and Trap markers now use custom 3D block models and original 16×16 Minecraft-style textures. The Builder's Wand also has a custom pixel-art item texture. The palette uses slate, iron, timber, copper, moss, bronze and a teal core glow without forcing a specific architectural style.
+- Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **Enter** confirm locked blueprint, **X** cancel.
 
 ## Defensive structures
 - Watchtower: counts toward tier requirements and adds 10 seconds of raid preparation time.

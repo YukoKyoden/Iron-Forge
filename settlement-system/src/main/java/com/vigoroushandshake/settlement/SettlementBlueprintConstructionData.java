@@ -29,7 +29,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     private static final String DATA_NAME = "vigorous_handshake_blueprint_projects";
     private static final int MAX_PROJECTS = 8;
     private static final int MAX_PLACEMENTS = 12000;
-    private static final int BUILD_INTERVAL_TICKS = 2;
+    private static final int BUILD_INTERVAL_TICKS = 10;
     private final Map<UUID, Project> projects = new LinkedHashMap<>();
     private int tickCounter;
 

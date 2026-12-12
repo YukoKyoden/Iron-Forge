@@ -16,5 +16,9 @@
   "tooltip.settlement_system.builders_wand.copy": "Right-click a block to select the first corner.",
   "tooltip.settlement_system.builders_wand.second_corner": "Sneak + right-click the opposite corner.",
   "tooltip.settlement_system.builders_wand.workshop": "Press B to save and reuse the selection.",
-  "key.settlement_system.open_management": "Open Settlement Management"
+  "key.settlement_system.open_management": "Open Settlement Management",
+  "key.settlement_system.confirm_blueprint_preview": "Confirm Locked Blueprint Preview",
+  "tooltip.settlement_system.builders_wand.preview": "Right-click once to lock the 3D preview.",
+  "tooltip.settlement_system.builders_wand.confirm": "Right-click again or press Enter to confirm.",
+  "tooltip.settlement_system.builders_wand.unlock": "Left-click to unlock and reposition."
 }

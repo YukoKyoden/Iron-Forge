@@ -166,7 +166,7 @@ public final class SettlementConstructionData extends SavedData {
     }
 
     public void tick(MinecraftServer server) {
-        if (++tickCounter % 4 != 0 || projects.isEmpty()) return;
+        if (++tickCounter % 10 != 0 || projects.isEmpty()) return;
         SettlementData settlements = SettlementData.get(server);
         Iterator<Project> iterator = projects.values().iterator();
         while (iterator.hasNext()) {
