@@ -50,7 +50,7 @@ public final class SettlementRaidManager {
         RaidStore.get(server);
         SettlementData data = SettlementData.get(server);
         if (!data.canManage(settlement, player.getUUID()) || settlement.coreIntegrity() <= 0.0F
-            || settlement.tierRaidVictories() >= 9
+            || settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         int waves = settlement.tier().raidWaves;
         if (waves <= 0) return false;
@@ -77,6 +77,7 @@ public final class SettlementRaidManager {
         RaidStore.get(server);
         SettlementData data = SettlementData.get(server);
         if (settlement == null || !data.canUpgrade(settlement)
+            || !SettlementCosts.contributionsComplete(settlement, settlement.tier().next())
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         SettlementTier next = settlement.tier().next();
         int waves = next.raidWaves;
@@ -231,7 +232,7 @@ public final class SettlementRaidManager {
 
     private static SpawnResult spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
-        int requested = 1 + raid.wave + raid.targetTier;
+        int requested = 1 + raid.wave + raid.targetTier / 2;
         int spawned = 0;
         SettlementData data = SettlementData.get(server);
         SpawnDiagnostics diagnostics = new SpawnDiagnostics();
@@ -255,8 +256,12 @@ public final class SettlementRaidManager {
 
                 mob.moveTo(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D,
                     level.random.nextFloat() * 360.0F, 0.0F);
+                mob.addTag(SettlementDifficulty.RAID_TAG);
+                mob.addTag(raid.tag());
                 EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(candidate),
                     MobSpawnType.EVENT, null);
+                SettlementDifficulty.applyRaidMob(mob, SettlementTier.values()[Math.max(0,
+                    Math.min(SettlementTier.values().length - 1, raid.targetTier))]);
                 AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
                 if (followRange != null) followRange.setBaseValue(128.0D);
 
@@ -269,7 +274,6 @@ public final class SettlementRaidManager {
                     continue;
                 }
 
-                mob.addTag(raid.tag());
                 mob.addTag(raid.pendingRouteTag());
                 mob.setPersistenceRequired();
                 mob.setCustomName(Component.literal(raid.wave == raid.totalWaves
@@ -546,13 +550,13 @@ public final class SettlementRaidManager {
     private static EntityType<? extends Mob> mobFor(Raid raid, int index) {
         boolean finalWave = raid.wave == raid.totalWaves;
         if (finalWave && index == 0) {
-            if (raid.targetTier >= 3) return (EntityType<? extends Mob>)EntityType.EVOKER;
-            if (raid.targetTier == 2) return (EntityType<? extends Mob>)EntityType.RAVAGER;
+            if (raid.targetTier >= 4) return (EntityType<? extends Mob>)EntityType.EVOKER;
+            if (raid.targetTier >= 3) return (EntityType<? extends Mob>)EntityType.RAVAGER;
             return (EntityType<? extends Mob>)EntityType.VINDICATOR;
         }
-        if (finalWave && raid.targetTier >= 3 && index == 1) return (EntityType<? extends Mob>)EntityType.RAVAGER;
-        if (raid.targetTier >= 2 && raid.wave >= 2 && index % 3 == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
-        if (raid.targetTier >= 3 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
+        if (finalWave && raid.targetTier >= 5 && index == 1) return (EntityType<? extends Mob>)EntityType.RAVAGER;
+        if (raid.targetTier >= 3 && raid.wave >= 2 && index % 3 == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
+        if (raid.targetTier >= 4 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
     }
 
@@ -657,6 +661,7 @@ public final class SettlementRaidManager {
         clearRaidHud(server, settlement);
         data.recordRaidVictory(settlement);
         if (raid.promotion && data.upgrade(settlement)) {
+            SettlementEconomy.get(server).recordSettlementDefense(settlement);
             data.clearPromotionPaid(settlement);
             int experienceReward = 15 * raid.targetTier;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -667,10 +672,13 @@ public final class SettlementRaidManager {
             }
             notifySettlement(server, settlement, "VICTORY! " + settlement.name + " has advanced to "
                 + settlement.tier().label + ". Members earned " + experienceReward + " XP.");
+        } else if (raid.promotion) {
+            notifySettlement(server, settlement, "VICTORY! The settlement survived the promotion challenge, but another requirement changed before advancement. Your project materials remain invested.");
         } else {
-            notifySettlement(server, settlement, "VICTORY! The settlement survived every wave. Raid victories: "
-                + settlement.tierRaidVictories() + "/9 toward promotion. Renown: "
-                + data.renownLabel(settlement) + ".");
+            SettlementEconomy.get(server).recordSettlementDefense(settlement);
+            notifySettlement(server, settlement, "VICTORY! The settlement survived every wave. Preparation raids: "
+                + settlement.tierRaidVictories() + "/" + settlement.tier().standardRaidsRequired()
+                + ". Renown: " + data.renownLabel(settlement) + ".");
         }
         SettlementNetworking.sendKingdomMapToAll(server);
         removeRaidMobs(server, settlement, raid);
@@ -793,17 +801,21 @@ public final class SettlementRaidManager {
                 t.putInt("routeFailures", r.routeFailures);
                 list.add(t);
             }
+            tag.putInt("schemaVersion", 2);
             tag.put("raids", list);
             return tag;
         }
         static RaidStore load(CompoundTag tag, HolderLookup.Provider registries) {
             RaidStore store = new RaidStore();
+            boolean legacy = !tag.contains("schemaVersion");
             ListTag list = tag.getList("raids", Tag.TAG_COMPOUND);
             for (int i=0;i<list.size();i++) {
                 CompoundTag t=list.getCompound(i);
                 Raid r = new Raid(t.getUUID("id"),t.getUUID("settlement"),t.getUUID("owner"),
                     ResourceLocation.parse(t.getString("dimension")),t.getLong("startedAt"),t.getLong("nextActionAt"),
-                    t.getInt("wave"),t.getInt("totalWaves"),t.getInt("targetTier"),t.getBoolean("promotion"),
+                    t.getInt("wave"),t.getInt("totalWaves"),legacy
+                        ? SettlementTier.fromLegacyOrdinal(t.getInt("targetTier")).ordinal()
+                        : Math.max(0, Math.min(SettlementTier.values().length - 1, t.getInt("targetTier"))),t.getBoolean("promotion"),
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
                 r.activeTicks=t.getLong("activeTicks");
