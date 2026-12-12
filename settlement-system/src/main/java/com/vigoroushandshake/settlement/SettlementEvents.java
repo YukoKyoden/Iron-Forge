@@ -252,6 +252,21 @@ public final class SettlementEvents {
         return new ItemStack(candidates.get(level.random.nextInt(candidates.size())));
     }
 
+    /** A registered Mine gives a modest local mining-speed bonus; it never tracks mined resources. */
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !event.getState().is(BlockTags.MINEABLE_WITH_PICKAXE)) return;
+        BlockPos pos = event.getPosition().orElse(null);
+        if (pos == null) return;
+        ServerLevel level = player.serverLevel();
+        SettlementData.Settlement settlement = SettlementData.get(level.getServer())
+            .findAt(level.dimension().location(), pos);
+        if (settlement == null || settlement.count("mine") == 0) return;
+        boolean nearMine = settlement.positions("mine").stream().anyMatch(mine ->
+            (mine.getX() - pos.getX()) * (mine.getX() - pos.getX())
+            + (mine.getZ() - pos.getZ()) * (mine.getZ() - pos.getZ()) <= 24 * 24);
+        if (nearMine) event.setNewSpeed(event.getNewSpeed() * 1.15F);
+    }
+
     /** A registered Farm gently improves crop growth nearby without tracking harvests or food stores. */
     public static void onCropGrow(BlockEvent.CropGrowEvent.Pre event) {
         if (!(event.getLevel() instanceof ServerLevel level)
