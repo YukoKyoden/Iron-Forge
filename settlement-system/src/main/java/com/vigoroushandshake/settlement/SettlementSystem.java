@@ -2,13 +2,16 @@ package com.vigoroushandshake.settlement;
 
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(SettlementSystem.ID)
 public final class SettlementSystem {
     public static final String ID = "settlement_system";
 
-    public SettlementSystem(IEventBus modBus) {
+    public SettlementSystem(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, SettlementConfig.SPEC);
         SettlementBlocks.register(modBus);
         modBus.addListener(SettlementNetworking::register);
         NeoForge.EVENT_BUS.addListener(SettlementCommands::register);

@@ -25,18 +25,20 @@ public final class SettlementDifficulty {
     public static final String ELITE_TAG = "settlement_system_elite";
     public static final String CHAMPION_TAG = "settlement_system_champion";
     public static final String INVADER_TAG = "settlement_system_invader";
-    private static final double PLAYER_RADIUS = 128.0D;
 
     private SettlementDifficulty() {}
 
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
+        if (!SettlementConfig.ENABLE_WORLD_DIFFICULTY.get()) return;
         if (!(event.getEntity() instanceof Monster mob) || !(mob.level() instanceof ServerLevel level)
                 || mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss) return;
         if (mob.getTags().contains(SCALED_TAG) || mob.getTags().contains(RAID_TAG)) return;
-        if (event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.NATURAL
+        if (SettlementConfig.ENABLE_DEFENSE_AURA.get()
+                && event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.NATURAL
                 && suppressNearDefenses(event, mob, level)) return;
         ServerPlayer nearest = null;
-        double nearestDistance = PLAYER_RADIUS * PLAYER_RADIUS;
+        double playerRadius = SettlementConfig.PLAYER_DIFFICULTY_RADIUS.get();
+        double nearestDistance = playerRadius * playerRadius;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) continue;
             double distance = player.distanceToSqr(mob);
@@ -58,12 +60,13 @@ public final class SettlementDifficulty {
         if (settlement == null || !SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
                 mob.blockPosition().getX(), mob.blockPosition().getZ(), 48)) return false;
         int nearbyTowers = (int)settlement.positions("watchtower").stream()
-            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
+            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= Math.pow(SettlementConfig.DEFENSE_AURA_RADIUS.get(), 2)).count();
         int nearbyBallistas = (int)settlement.positions("ballista").stream()
             .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
         int nearbyTraps = (int)settlement.positions("trap").stream()
             .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
-        float suppression = Math.min(0.55F, nearbyTowers * 0.08F + nearbyBallistas * 0.12F + nearbyTraps * 0.05F);
+        float suppression = (float)Math.min(SettlementConfig.MAX_DEFENSE_SPAWN_SUPPRESSION.get(),
+            nearbyTowers * 0.08D + nearbyBallistas * 0.12D + nearbyTraps * 0.05D);
         if (suppression > 0.0F && mob.getRandom().nextFloat() < suppression) {
             event.setSpawnCancelled(true);
             return true;
@@ -97,7 +100,7 @@ public final class SettlementDifficulty {
         equipForTier(mob, tier);
         mob.addTag(SCALED_TAG);
 
-        if (!allowElite) return;
+        if (!allowElite || !SettlementConfig.ENABLE_ELITE_ENCOUNTERS.get()) return;
         float eliteChance = new float[]{0.0F, 0.012F, 0.022F, 0.035F, 0.05F, 0.065F}[level];
         float championChance = level >= 3 ? new float[]{0,0,0,0.004F,0.009F,0.014F}[level] : 0.0F;
         float invaderChance = level >= 4 ? new float[]{0,0,0,0,0.0015F,0.003F}[level] : 0.0F;
