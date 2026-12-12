@@ -247,8 +247,8 @@ public final class TownCenterScreen extends Screen {
                 drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFAAAAAA);
                 g.drawString(font,"KINGDOM ADVANCEMENT REQUIREMENTS",x+18,y+180,0xFFFFD55F,true);
                 g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+196,470,0xFFE0E0E0);
-                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+234,0xFFFFD55F,true);
-                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+250,470,0xFFE0E0E0);
+                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+270,0xFFFFD55F,true);
+                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+286,470,0xFFE0E0E0);
             }
             case 3 -> {
                 g.drawString(font,"Raids and renown",x+18,y+88,0xFFFFD55F,true);
