@@ -68,10 +68,10 @@ public final class SettlementProgression {
                 missing.add(label(entry.getKey()) + " " + have + "/" + entry.getValue());
             }
         }
-        if (target.ordinal() >= SettlementTier.STRONGHOLD.ordinal()) {
+        if (target.ordinal() >= SettlementTier.SUMMIT.ordinal()) {
             long upgradedBallistas = settlement.positions("ballista").stream()
                 .filter(pos -> settlement.ballistaLevel(pos) >= 2).count();
-            int requiredUpgraded = target.ordinal() >= SettlementTier.SUMMIT.ordinal() ? 2 : 1;
+            int requiredUpgraded = target.ordinal() >= SettlementTier.PINNACLE.ordinal() ? 2 : 1;
             if (upgradedBallistas < requiredUpgraded) {
                 missing.add("Upgraded ballistas " + upgradedBallistas + "/" + requiredUpgraded);
             }

@@ -30,7 +30,8 @@ public final class SettlementDifficulty {
     private SettlementDifficulty() {}
 
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
-        if (!(event.getEntity() instanceof Monster mob) || !(mob.level() instanceof ServerLevel level)) return;
+        if (!(event.getEntity() instanceof Monster mob) || !(mob.level() instanceof ServerLevel level)
+                || mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss) return;
         if (mob.getTags().contains(SCALED_TAG) || mob.getTags().contains(RAID_TAG)) return;
         ServerPlayer nearest = null;
         double nearestDistance = PLAYER_RADIUS * PLAYER_RADIUS;
@@ -57,14 +58,13 @@ public final class SettlementDifficulty {
 
     private static void apply(Monster mob, SettlementTier tier, boolean allowElite) {
         int level = tier.ordinal();
-        double[] health = {1.0D, 1.12D, 1.24D, 1.36D, 1.52D, 1.68D};
         double[] armor = {0.0D, 1.0D, 2.0D, 3.0D, 5.0D, 7.0D};
         double[] toughness = {0.0D, 0.0D, 0.0D, 0.5D, 1.0D, 2.0D};
         double[] damage = {1.0D, 1.04D, 1.08D, 1.12D, 1.16D, 1.20D};
 
         AttributeInstance maxHealth = mob.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) {
-            maxHealth.setBaseValue(Math.min(80.0D, maxHealth.getBaseValue() * health[level]));
+            maxHealth.setBaseValue(Math.min(80.0D, maxHealth.getBaseValue() * tier.healthMultiplier()));
             mob.setHealth((float)maxHealth.getValue());
         }
         addAttribute(mob, Attributes.ARMOR, armor[level]);
@@ -150,9 +150,12 @@ public final class SettlementDifficulty {
             mob.setHealth((float)health.getValue());
         }
         addAttribute(mob, Attributes.ARMOR, armorBonus);
-        if (tier.ordinal() >= 3) mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 60 * 20, 0, true, false));
-        if (tag.equals(CHAMPION_TAG) || tag.equals(INVADER_TAG)) {
+        if (tag.equals(ELITE_TAG)) {
+            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 60 * 20, 0, true, false));
+        } else if (tag.equals(CHAMPION_TAG)) {
             mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 60 * 20, tier.ordinal() >= 5 ? 1 : 0, true, false));
+        } else if (tag.equals(INVADER_TAG)) {
+            mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 60 * 20, 0, true, false));
         }
         String mobName = mob.getType().getDescription().getString();
         mob.setCustomName(net.minecraft.network.chat.Component.literal(title + " " + mobName).withStyle(color));
