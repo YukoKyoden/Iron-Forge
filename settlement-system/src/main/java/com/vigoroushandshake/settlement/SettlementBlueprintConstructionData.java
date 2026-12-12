@@ -205,11 +205,15 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             toBuild.add(placement);
         }
         if (toBuild.isEmpty()) return false;
-        // Tower scaffolds are priced entirely in oak planks, regardless of their generated fence/deck blocks.
-        // One plank funds each generated block, keeping the cost predictable and the build queue refundable.
+        // Every defense tower has a flat 64-plank construction cost, paid from the shared Town Center stock.
+        // Each additional tower therefore adds another 64 planks to the kingdom's total defense investment.
         Map<String, Integer> required = plankCost
-            ? Map.of("minecraft:oak_planks", toBuild.size()) : requirements(toBuild);
-        if (required.isEmpty() || !consumeMaterials(player.getInventory(), required)) return false;
+            ? Map.of("minecraft:oak_planks", 64) : requirements(toBuild);
+        if (required.isEmpty()) return false;
+        if (plankCost) {
+            if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)
+                || !core.withdrawMaterials(required)) return false;
+        } else if (!consumeMaterials(player.getInventory(), required)) return false;
 
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             List.copyOf(toBuild), new LinkedHashMap<>(required), 0, false, "Building",
@@ -518,7 +522,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             String itemId = placement.itemId();
             String reservedItemId = project.structureType.isEmpty() ? itemId : "minecraft:oak_planks";
             if (existing.equals(desired)) {
-                refundOne(project.owner, server, level, settlement.center, reservedItemId);
+                refundProjectOne(project, server, level, settlement.center, reservedItemId);
                 decrement(project.reservedMaterials, reservedItemId);
                 project.index++;
             } else if (!existing.canBeReplaced()) {
@@ -567,6 +571,20 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         returnMaterials(owner, server, level, corePos, Map.of(itemId, 1));
     }
 
+    private static void refundProjectOne(Project project, MinecraftServer server, ServerLevel level,
+                                         BlockPos corePos, String itemId) {
+        Map<String, Integer> one = Map.of(itemId, 1);
+        if (project.structureType.isEmpty()) {
+            returnMaterials(project.owner, server, level, corePos, one);
+            return;
+        }
+        if (level.getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core) {
+            dropOverflow(level, corePos, core.depositMaterials(one));
+        } else {
+            dropOverflow(level, corePos, one);
+        }
+    }
+
     private static boolean refund(Project project, MinecraftServer server) {
         if (project.reservedMaterials.isEmpty()) return true;
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, project.dimension));
@@ -574,7 +592,13 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         SettlementData.Settlement settlement = SettlementData.get(server).get(project.settlement);
         BlockPos corePos = settlement == null ? BlockPos.ZERO : settlement.center;
         if (!level.hasChunkAt(corePos)) return false;
-        returnMaterials(project.owner, server, level, corePos, Map.copyOf(project.reservedMaterials));
+        Map<String, Integer> remaining = Map.copyOf(project.reservedMaterials);
+        if (!project.structureType.isEmpty()) {
+            if (!(level.getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core)) return false;
+            dropOverflow(level, corePos, core.depositMaterials(remaining));
+        } else {
+            returnMaterials(project.owner, server, level, corePos, remaining);
+        }
         project.reservedMaterials.clear();
         return true;
     }
