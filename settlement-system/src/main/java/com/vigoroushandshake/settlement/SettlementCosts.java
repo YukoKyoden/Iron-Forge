@@ -74,18 +74,21 @@ public final class SettlementCosts {
         return true;
     }
 
-    /** Moves only the missing amount from a member's personal inventory into this one upgrade project. */
+    /** Moves only the missing amount from the shared core inventory into this one upgrade project. */
     public static int contribute(ServerPlayer player, SettlementData data, SettlementData.Settlement settlement) {
         if (player == null || data == null || settlement == null || settlement.tier() == SettlementTier.PINNACLE) return 0;
         SettlementTier target = settlement.tier().next();
+        if (!data.canManage(settlement, player.getUUID())) return 0;
+        if (!player.serverLevel().hasChunkAt(settlement.center)
+            || !player.serverLevel().dimension().location().equals(settlement.dimension)
+            || player.distanceToSqr(settlement.center.getX()+0.5, settlement.center.getY()+0.5, settlement.center.getZ()+0.5)>64
+            || !(player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) return 0;
         int deposited = 0;
         for (Map.Entry<Item, Integer> entry : materials(target, settlement).entrySet()) {
             String id = BuiltInRegistries.ITEM.getKey(entry.getKey()).toString();
-            int already = data.upgradeContribution(settlement, target, id);
-            int needed = Math.max(0, entry.getValue() - already);
-            int amount = Math.min(needed, count(player.getInventory(), entry.getKey()));
-            if (amount <= 0) continue;
-            consume(player.getInventory(), entry.getKey(), amount);
+            int needed = Math.max(0, entry.getValue() - data.upgradeContribution(settlement, target, id));
+            int amount = Math.min(needed, core.available(id));
+            if (amount <= 0 || !core.withdrawMaterials(Map.of(id, amount))) continue;
             data.addUpgradeContribution(settlement, target, id, amount);
             if (entry.getKey() == Items.NETHER_STAR) data.recordAchievement(settlement, "nether_star_supplied");
             deposited += amount;
