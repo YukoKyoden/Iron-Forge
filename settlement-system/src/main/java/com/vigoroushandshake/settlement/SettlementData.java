@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 
 public final class SettlementData extends SavedData {
     private static final String DATA_NAME = "vigorous_handshake_settlements";
+    private static final int SAVE_SCHEMA = 2;
     private final Map<UUID, Settlement> settlements = new LinkedHashMap<>();
     private final Map<UUID, UUID> homes = new HashMap<>();
     private Raid activeRaid;
@@ -31,6 +32,57 @@ public final class SettlementData extends SavedData {
         return null;
     }
     public Settlement homeOf(UUID player) { return get(homes.get(player)); }
+
+    /** The player's permanent world-threat tier follows their Home Settlement wherever they travel. */
+    public SettlementTier playerTier(UUID player) {
+        Settlement home = homeOf(player);
+        if (home != null && home.isMember(player)) return home.tier();
+        SettlementTier highest = SettlementTier.HAVEN;
+        for (Settlement s : settlements.values()) if (s.isMember(player) && s.tier().ordinal() > highest.ordinal()) highest = s.tier();
+        return highest;
+    }
+
+    public boolean territoryCanExpand(Settlement s, SettlementTier target) {
+        if (s == null || target == null) return false;
+        for (Settlement other : settlements.values()) {
+            if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
+            if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.territoryRadius(),
+                    s.center.getX(), s.center.getZ(), target.radius)) return false;
+        }
+        return true;
+    }
+
+    public void recordAchievement(Settlement s, String key) {
+        if (s == null || key == null || key.isBlank()) return;
+        if (s.achievements.add(key)) setDirty();
+    }
+
+    public boolean hasAchievement(Settlement s, String key) {
+        return s != null && s.hasAchievement(key);
+    }
+
+    public void addUpgradeContribution(Settlement s, SettlementTier target, String itemId, int amount) {
+        if (s == null || target == null || itemId == null || amount <= 0) return;
+        if (s.upgradeContributionTarget != target.ordinal()) {
+            s.upgradeContributions.clear();
+            s.upgradeContributionTarget = target.ordinal();
+        }
+        s.upgradeContributions.merge(itemId, amount, Integer::sum);
+        setDirty();
+    }
+
+    public int upgradeContribution(Settlement s, SettlementTier target, String itemId) {
+        if (s == null || target == null || s.upgradeContributionTarget != target.ordinal()) return 0;
+        return Math.max(0, s.upgradeContributions.getOrDefault(itemId, 0));
+    }
+
+    public void clearUpgradeContributions(Settlement s) {
+        if (s == null) return;
+        s.upgradeContributions.clear();
+        s.upgradeContributionTarget = -1;
+        s.promotionPaidTier = -1;
+        setDirty();
+    }
 
     public Settlement findAt(ResourceLocation dimension, BlockPos pos) {
         for (Settlement s : settlements.values()) {
@@ -112,28 +164,18 @@ public final class SettlementData extends SavedData {
     }
 
     public boolean canUpgrade(Settlement s) {
-        if (s == null || s.tier() == SettlementTier.KINGDOM || s.tierRaidVictories < 9) return false;
-        SettlementTier next = s.tier().next();
-        int required = SettlementMath.buildingsRequiredFor(next);
-        if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
-        List<BlockPos> towers = s.registeredPositions("watchtower");
-        int[] towerX = towers.stream().mapToInt(BlockPos::getX).toArray();
-        int[] towerZ = towers.stream().mapToInt(BlockPos::getZ).toArray();
-        if (!SettlementMath.watchtowersSpaced(towerX, towerZ, next.requiredWatchtowers, next.watchtowerSpacing)) return false;
-        for (Settlement other : settlements.values()) {
-            if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
-            if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.territoryRadius(),
-                    s.center.getX(), s.center.getZ(), next.radius)) return false;
-        }
-        return true;
+        return SettlementProgression.ready(this, s);
     }
 
     public boolean upgrade(Settlement s) {
         if (!canUpgrade(s)) return false;
         SettlementTier next = s.tier().next();
+        if (!SettlementCosts.contributionsComplete(s, next)) return false;
         s.tier = next.ordinal();
         s.territoryRadius = next.radius;
         s.coreIntegrity = s.maxCoreIntegrity();
+        s.upgradeContributions.clear();
+        s.upgradeContributionTarget = -1;
         s.promotionPaidTier = -1;
         s.tierRaidVictories = 0;
         setDirty();
@@ -206,7 +248,8 @@ public final class SettlementData extends SavedData {
     }
 
     public boolean promotionPaidFor(Settlement s, SettlementTier target) {
-        return s != null && s.promotionPaidTier == target.ordinal();
+        return s != null && (s.promotionPaidTier == target.ordinal()
+            || SettlementCosts.contributionsComplete(s, target));
     }
 
     public void markPromotionPaid(Settlement s, SettlementTier target) {
@@ -220,7 +263,7 @@ public final class SettlementData extends SavedData {
     public void recordRaidVictory(Settlement s) {
         if (s != null) {
             s.raidWins++;
-            s.tierRaidVictories = Math.min(9, s.tierRaidVictories + 1);
+            s.tierRaidVictories = Math.min(s.tier().raidWinsRequired, s.tierRaidVictories + 1);
             setDirty();
         }
     }
@@ -364,6 +407,7 @@ public final class SettlementData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("schemaVersion", SAVE_SCHEMA);
         ListTag list = new ListTag();
         for (Settlement s : settlements.values()) {
             CompoundTag st = new CompoundTag();
@@ -375,6 +419,18 @@ public final class SettlementData extends SavedData {
             st.putInt("treasuryValue", s.treasuryValue);
             st.putFloat("coreIntegrity", s.coreIntegrity);
             st.putInt("promotionPaidTier", s.promotionPaidTier);
+            st.putInt("upgradeContributionTarget", s.upgradeContributionTarget);
+            ListTag contributions = new ListTag();
+            for (var entry : s.upgradeContributions.entrySet()) {
+                CompoundTag contribution = new CompoundTag();
+                contribution.putString("item", entry.getKey());
+                contribution.putInt("amount", entry.getValue());
+                contributions.add(contribution);
+            }
+            st.put("upgradeContributions", contributions);
+            ListTag achievements = new ListTag();
+            for (String achievement : s.achievements) achievements.add(net.minecraft.nbt.StringTag.valueOf(achievement));
+            st.put("achievements", achievements);
             st.putBoolean("playerRaidsEnabled", s.playerRaidsEnabled);
             st.putBoolean("scheduledRaidsOptIn", s.scheduledRaidsOptIn);
             st.putInt("raidWins", s.raidWins); st.putInt("raidDefenses", s.raidDefenses);
@@ -432,21 +488,43 @@ public final class SettlementData extends SavedData {
 
     public static SettlementData load(CompoundTag tag, HolderLookup.Provider registries) {
         SettlementData data = new SettlementData();
+        int schema = tag.contains("schemaVersion") ? tag.getInt("schemaVersion") : 0;
         Set<UUID> legacyKingdoms = new HashSet<>();
         ListTag list = tag.getList("settlements", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag st = list.getCompound(i);
             Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
-            s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
-            // Existing worlds keep their original claim size. Legacy Kingdoms are safely expanded below only when no claim overlaps.
+            int savedTier = st.getInt("tier");
+            s.tier = schema < SAVE_SCHEMA ? SettlementTier.fromLegacyOrdinal(savedTier).ordinal()
+                : Math.max(0, Math.min(SettlementTier.values().length - 1, savedTier));
+            // Preserve saved claims exactly; very old unsaved Kingdom claims are expanded only after overlap checks.
             s.territoryRadius = st.contains("territoryRadius") ? Math.max(1, Math.min(256, st.getInt("territoryRadius")))
-                : legacyTerritoryRadius(s.tier);
-            if (!st.contains("territoryRadius") && s.tier == SettlementTier.KINGDOM.ordinal()) legacyKingdoms.add(s.id);
-            s.tierRaidVictories = Math.max(0, Math.min(9, st.getInt("tierRaidVictories")));
+                : legacyTerritoryRadius(savedTier);
+            if (!st.contains("territoryRadius") && savedTier == 3) legacyKingdoms.add(s.id);
+            s.tierRaidVictories = Math.max(0, Math.min(s.tier().standardRaidsRequired(), st.getInt("tierRaidVictories")));
             s.treasuryValue = Math.max(0, Math.min(2_000_000, st.getInt("treasuryValue")));
             s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F + s.tier * 50.0F;
-            s.promotionPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
+            int oldPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
+            s.promotionPaidTier = oldPaidTier < 0 ? -1 : (schema < SAVE_SCHEMA
+                ? SettlementTier.fromLegacyOrdinal(oldPaidTier).ordinal()
+                : Math.max(-1, Math.min(SettlementTier.values().length - 1, oldPaidTier)));
+            s.upgradeContributionTarget = st.contains("upgradeContributionTarget")
+                ? st.getInt("upgradeContributionTarget") : -1;
+            ListTag contributionList = st.getList("upgradeContributions", Tag.TAG_COMPOUND);
+            for (int j = 0; j < contributionList.size(); j++) {
+                CompoundTag entry = contributionList.getCompound(j);
+                s.upgradeContributions.put(entry.getString("item"), Math.max(0, entry.getInt("amount")));
+            }
+            ListTag achievementList = st.getList("achievements", Tag.TAG_STRING);
+            for (int j = 0; j < achievementList.size(); j++) s.achievements.add(achievementList.getString(j));
+            if (schema < SAVE_SCHEMA && s.promotionPaidTier >= 0) {
+                SettlementTier paidTarget = SettlementTier.values()[s.promotionPaidTier];
+                s.upgradeContributionTarget = paidTarget.ordinal();
+                for (var cost : SettlementCosts.materials(paidTarget, s).entrySet()) {
+                    s.upgradeContributions.put(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(cost.getKey()).toString(), cost.getValue());
+                }
+            }
             s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
             s.scheduledRaidsOptIn = st.getBoolean("scheduledRaidsOptIn");
             s.raidWins = st.getInt("raidWins"); s.raidDefenses = st.getInt("raidDefenses");
@@ -537,6 +615,9 @@ public final class SettlementData extends SavedData {
         int raidDefenses;
         float coreIntegrity = 100.0F;
         int promotionPaidTier = -1;
+        int upgradeContributionTarget = -1;
+        final Map<String, Integer> upgradeContributions = new LinkedHashMap<>();
+        final Set<String> achievements = new LinkedHashSet<>();
 
         Settlement(UUID id, UUID owner, String name, ResourceLocation dimension, BlockPos center) {
             this.id = id; this.owner = owner; this.name = name; this.dimension = dimension; this.center = center;
@@ -544,6 +625,12 @@ public final class SettlementData extends SavedData {
         public SettlementTier tier() { return SettlementTier.values()[tier]; }
         public int territoryRadius() { return territoryRadius; }
         public int tierRaidVictories() { return tierRaidVictories; }
+        public boolean hasAchievement(String key) { return achievements.contains(key); }
+        public java.util.Set<String> achievements() { return java.util.Collections.unmodifiableSet(achievements); }
+        public int upgradeContribution(SettlementTier target, String itemId) {
+            return target != null && upgradeContributionTarget == target.ordinal()
+                ? Math.max(0, upgradeContributions.getOrDefault(itemId, 0)) : 0;
+        }
         public int treasuryValue() { return treasuryValue; }
         public int memberCount() { return members.size();}
         public int buildingCount() {
