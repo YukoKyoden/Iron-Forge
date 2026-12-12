@@ -23,8 +23,8 @@ import net.minecraft.world.level.block.Rotation;
 public final class SettlementBlueprintData extends SavedData {
     private static final String DATA_NAME = "vigorous_handshake_blueprints";
     public static final int MAX_BLUEPRINTS_PER_SETTLEMENT = 24;
-    public static final int MAX_AXIS_SIZE = 16;
-    public static final int MAX_BLOCKS = 2048;
+    public static final int MAX_AXIS_SIZE = 32;
+    public static final int MAX_BLOCKS = 4096;
     private final Map<UUID, LinkedHashMap<String, Blueprint>> blueprints = new LinkedHashMap<>();
 
     public static SettlementBlueprintData get(MinecraftServer server) {
@@ -46,7 +46,7 @@ public final class SettlementBlueprintData extends SavedData {
         int sizeY = Math.abs(first.getY() - second.getY()) + 1;
         int sizeZ = Math.abs(first.getZ() - second.getZ()) + 1;
         if (sizeX > MAX_AXIS_SIZE || sizeY > MAX_AXIS_SIZE || sizeZ > MAX_AXIS_SIZE
-            || (long) sizeX * sizeY * sizeZ > 4096L) return null;
+            || (long) sizeX * sizeY * sizeZ > 32768L) return null;
 
         String key = name.toLowerCase(Locale.ROOT);
         LinkedHashMap<String, Blueprint> owned = blueprints.computeIfAbsent(settlement.id, ignored -> new LinkedHashMap<>());
@@ -77,7 +77,7 @@ public final class SettlementBlueprintData extends SavedData {
         setDirty();
         player.sendSystemMessage(Component.literal("Blueprint '" + name + "' captured: "
             + entries.size() + " blocks, " + sizeX + " x " + sizeY + " x " + sizeZ
-            + ". Block-entity blocks (including inventories) are excluded."));
+            + ". Containers and block-entity blocks are excluded to protect inventories and avoid copying machine data."));
         return blueprint;
     }
 

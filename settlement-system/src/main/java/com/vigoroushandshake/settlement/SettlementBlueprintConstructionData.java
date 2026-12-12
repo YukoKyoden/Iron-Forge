@@ -29,13 +29,55 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     private static final String DATA_NAME = "vigorous_handshake_blueprint_projects";
     private static final int MAX_PROJECTS = 8;
     private static final int MAX_PLACEMENTS = 12000;
-    private static final int BUILD_INTERVAL_TICKS = 4;
+    private static final int BUILD_INTERVAL_TICKS = 2;
     private final Map<UUID, Project> projects = new LinkedHashMap<>();
     private int tickCounter;
 
     public static SettlementBlueprintConstructionData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
             new SavedData.Factory<>(SettlementBlueprintConstructionData::new, SettlementBlueprintConstructionData::load), DATA_NAME);
+    }
+
+    /**
+     * Plans one exact blueprint paste at an anchor block. The anchor is the lower
+     * north-west corner of the copied selection; rotation keeps the whole structure
+     * in positive local coordinates so the preview and server placement agree.
+     */
+    public static List<Placement> planSingle(ServerLevel level, SettlementData.Settlement settlement,
+                                             SettlementBlueprintData.Blueprint blueprint,
+                                             BlockPos anchor, Rotation rotation) {
+        if (level == null || settlement == null || blueprint == null || anchor == null || rotation == null) return List.of();
+        int sizeX = blueprint.sizeX();
+        int sizeZ = blueprint.sizeZ();
+        LinkedHashMap<Long, Placement> unique = new LinkedHashMap<>();
+        for (SettlementBlueprintData.BlockEntry entry : blueprint.blocks()) {
+            int x = entry.x();
+            int z = entry.z();
+            int rx;
+            int rz;
+            switch (rotation) {
+                case CLOCKWISE_90 -> { rx = sizeZ - 1 - z; rz = x; }
+                case CLOCKWISE_180 -> { rx = sizeX - 1 - x; rz = sizeZ - 1 - z; }
+                case COUNTERCLOCKWISE_90 -> { rx = z; rz = sizeX - 1 - x; }
+                default -> { rx = x; rz = z; }
+            }
+            BlockPos pos = anchor.offset(rx, entry.y(), rz);
+            if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return List.of();
+            if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
+                pos.getX(), pos.getZ(), settlement.tier().radius)) return List.of();
+            BlockState state = SettlementBlueprintData.resolveState(entry.blockId(), entry.properties(), rotation);
+            if (state.isAir() || state.hasBlockEntity()) return List.of();
+            BlockState existing = level.getBlockState(pos);
+            if (existing.equals(state)) continue;
+            if (!existing.canBeReplaced()) return List.of();
+            unique.putIfAbsent(pos.asLong(), Placement.from(pos, state));
+            if (unique.size() > MAX_PLACEMENTS) return List.of();
+        }
+        List<Placement> ordered = new ArrayList<>(unique.values());
+        ordered.sort(Comparator.comparingInt((Placement p) -> BlockPos.of(p.pos()).getY())
+            .thenComparingInt(p -> BlockPos.of(p.pos()).getZ())
+            .thenComparingInt(p -> BlockPos.of(p.pos()).getX()));
+        return List.copyOf(ordered);
     }
 
     public static List<Placement> plan(ServerLevel level, SettlementData.Settlement settlement,
@@ -105,7 +147,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     public boolean start(ServerPlayer player, SettlementData.Settlement settlement, List<Placement> requested) {
         if (player == null || settlement == null || requested == null || requested.isEmpty()
             || requested.size() > MAX_PLACEMENTS || projects.size() >= MAX_PROJECTS
-            || projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))) return false;
+            || projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))
+            || !SettlementData.get(player.server).canManage(settlement, player.getUUID())) return false;
 
         ServerLevel level = player.serverLevel();
         if (!level.dimension().location().equals(settlement.dimension)) return false;
@@ -117,7 +160,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         for (Placement placement : requested) {
             BlockPos pos = BlockPos.of(placement.pos);
             if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                pos.getX(), pos.getZ(), settlement.tier().radius)) return false;
+                pos.getX(), pos.getZ(), settlement.tier().radius) || !level.isInWorldBounds(pos)
+                || !level.hasChunkAt(pos)) return false;
             BlockState desired = placement.resolve();
             if (desired.isAir()) return false;
             if (level.hasChunkAt(pos)) {

@@ -53,7 +53,7 @@ public final class SettlementBlocks {
     public static final DeferredItem<BlockItem> GATEHOUSE_ITEM = ITEMS.registerSimpleBlockItem("gatehouse_marker", GATEHOUSE);
     public static final DeferredItem<BlockItem> BALLISTA_ITEM = ITEMS.registerSimpleBlockItem("ballista_marker", BALLISTA);
     public static final DeferredItem<BlockItem> TRAP_ITEM = ITEMS.registerSimpleBlockItem("trap_marker", TRAP);
-    public static final DeferredItem<Item> BUILDERS_WAND = ITEMS.registerSimpleItem("builders_wand", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> BUILDERS_WAND = ITEMS.registerSimpleItem("builders_wand", new BuildersWandItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("settlements",
         () -> CreativeModeTab.builder()

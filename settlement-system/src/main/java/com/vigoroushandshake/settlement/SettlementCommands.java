@@ -21,6 +21,7 @@ public final class SettlementCommands {
 
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("settlement")
+            .then(Commands.literal("help").executes(ctx -> help(ctx.getSource())))
             .then(Commands.literal("info").executes(ctx -> info(ctx.getSource())))
             .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
             .then(Commands.literal("rename").then(Commands.argument("name", StringArgumentType.greedyString())
@@ -40,17 +41,6 @@ public final class SettlementCommands {
                 .then(Commands.literal("delete").then(Commands.argument("name", StringArgumentType.word())
                     .executes(ctx -> blueprintDelete(ctx.getSource(), StringArgumentType.getString(ctx, "name"))))))
             .then(Commands.literal("wall")
-                .then(Commands.literal("blueprint")
-                    .then(Commands.literal("preview").then(Commands.argument("name", StringArgumentType.word())
-                        .executes(ctx -> wallBlueprintPreview(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
-                    .then(Commands.literal("build").then(Commands.argument("name", StringArgumentType.word())
-                        .executes(ctx -> wallBlueprintBuild(ctx.getSource(), StringArgumentType.getString(ctx, "name"))))))
-                .then(Commands.literal("preview").then(Commands.argument("style", StringArgumentType.word())
-                    .then(Commands.argument("height", IntegerArgumentType.integer(2, 8))
-                        .executes(ctx -> wallPreview(ctx.getSource(), StringArgumentType.getString(ctx, "style"), IntegerArgumentType.getInteger(ctx, "height"))))))
-                .then(Commands.literal("build").then(Commands.argument("style", StringArgumentType.word())
-                    .then(Commands.argument("height", IntegerArgumentType.integer(2, 8))
-                        .executes(ctx -> wallBuild(ctx.getSource(), StringArgumentType.getString(ctx, "style"), IntegerArgumentType.getInteger(ctx, "height"))))))
                 .then(Commands.literal("resume").executes(ctx -> wallResume(ctx.getSource())))
                 .then(Commands.literal("cancel").executes(ctx -> wallCancel(ctx.getSource())))
                 .then(Commands.literal("status").executes(ctx -> wallStatus(ctx.getSource()))))
@@ -63,6 +53,15 @@ public final class SettlementCommands {
                 .executes(ctx -> raid(ctx.getSource(), StringArgumentType.getString(ctx, "target")))))
             .then(Commands.literal("disband").executes(ctx -> disband(ctx.getSource())))
         );
+    }
+
+    private static int help(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("The Vigorous Handshake — Settlement Help"), false);
+        source.sendSuccess(() -> Component.literal("Blueprints: hold the Builder's Wand, right-click the first corner, then sneak-right-click the opposite corner."), false);
+        source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save your selection, choose Preview, then aim to position the 3D structure."), false);
+        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. Materials come from the Town Center Vault."), false);
+        source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement upgrade, /settlement core repair, /settlement wall status, /settlement wall resume, /settlement wall cancel."), false);
+        return 1;
     }
 
     private static SettlementData current(ServerPlayer player, SettlementData data) {
@@ -309,7 +308,7 @@ public final class SettlementCommands {
         SettlementBlueprintData.Blueprint blueprint = SettlementBlueprintData.get(source.getServer())
             .capture(p, settlement, name, first, second);
         if (blueprint == null) {
-            p.sendSystemMessage(Component.literal("Blueprint could not be saved. Use a 1–16 block selection on each axis, inside your settlement, with at least one placeable block. Maximum 24 blueprints."));
+            p.sendSystemMessage(Component.literal("Blueprint could not be saved. Use a 1–32 block selection on each axis, inside your settlement, with at least one placeable block (maximum 4,096 captured blocks). Maximum 24 blueprints."));
             return 0;
         }
         SettlementConstructionData.clearSelection(p);
