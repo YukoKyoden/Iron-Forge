@@ -88,13 +88,13 @@ Commands:
 Only one contract may be active per player. Contracts cover resource delivery, pillager hunts, exploration, Bastion loot and settlement defense. Bounties are paid from the issuer's personal Silver Coins and awarded to a player who kills the target.
 ## Legacy world migration
 The old 0.6.x tiers migrate as follows: Outpost → Haven, Settlement → Frontier, Town → Stronghold, Kingdom → Pinnacle. Saved claim radii are preserved. Very old Kingdom claims without a saved radius are expanded only if overlap checks allow it. Existing paid promotion projects are migrated as credited project contributions so a previously paid upgrade is not charged twice. In-progress legacy raids receive a matching tier mapping.
-The old Town Center inventory remains as a construction-material buffer because the existing blueprint and tower construction code uses it. It is no longer used to pay for kingdom advancement or to calculate upgrade requirements. Removing that legacy buffer entirely requires a separate refactor of the existing construction escrow path.
+The old 54-slot Town Center container is retained as a read-only recovery path for items stored by older worlds. New items cannot be deposited. Blueprint, tower and ballista construction now consume the builder's personal inventory; unplaced materials return to the builder or drop at the Town Center. Kingdom upgrades use their own saved project-contribution ledger.
 ## Build and test
 Run `./gradlew clean build` from this folder. The build also runs the pure Java settlement math assertions through `settlementMathTest`. GitHub Actions builds the Settlement System and the two Hearth modules.
 The automated test covers six-tier values, legacy tier migration, raid totals, territory math, spacing and the no-XP promotion rule. It does not replace a copied-world multiplayer playtest.
 ## Known review items
 - The 0.7.0 source adds tier capability descriptions and progression requirements, but does not hard-lock third-party Epic Knights, Simply Swords or cooking recipes at the recipe-manager level yet.
-- The legacy 54-slot Town Center construction buffer remains for blueprints/towers; upgrade contributions use a separate project ledger.
+- The legacy 54-slot Town Center container is withdraw-only for items saved by older versions. New blueprint/tower/ballista construction uses personal inventories; upgrade contributions use a separate project ledger.
 - Player-run shops use physical Silver Coins and manual trades; there is no automated shop GUI.
 - The requested modpack removals are documented in `NEXT_MODPACK_UPDATE.md`; this repository does not contain the CurseForge export/manifest, so no mod has been removed from the live pack or server.
 - In-game testing is still required for mob spawn behavior, raid waves, multiplayer contribution synchronization, Xaero overlays, building validation and world migration.
