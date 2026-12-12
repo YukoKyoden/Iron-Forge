@@ -390,6 +390,10 @@ public final class SettlementNetworking {
         boolean paid = next != settlement.tier() && SettlementCosts.contributionsComplete(settlement, next);
         int prosperityScore = data.prosperityScore(settlement);
         int renownScore = data.renownScore(settlement);
+        List<String> progressionRequirements = SettlementProgression.checklist(data, settlement, next);
+        int corePlanks = player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core
+            ? core.available("minecraft:oak_planks") : 0;
+        int towerCount = settlement.count("watchtower") + settlement.count("ballista");
         PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
             settlement.tier().threatDescription,
@@ -408,7 +412,8 @@ public final class SettlementNetworking {
             owner, canManage, data.canUpgrade(settlement) && SettlementCosts.contributionsComplete(settlement, next)
                 && !activeRaid && settlement.coreIntegrity() > 0,
             activeRaid, data.isHome(player.getUUID(), settlement),
-            settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, refreshBuildings, members));
+            settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, refreshBuildings,
+            progressionRequirements, corePlanks, towerCount, members));
         sendKingdomMapToPlayer(player);
     }
 
@@ -751,11 +756,14 @@ public final class SettlementNetworking {
         int prosperityScore, int renownScore,
         int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
         boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid, boolean openScreen,
-        List<MemberInfo> members) implements CustomPacketPayload {
+        List<String> progressionRequirements, int corePlanks, int towerCount, List<MemberInfo> members) implements CustomPacketPayload {
         public static final Type<TownCenterDataS2C> TYPE = new Type<>(id("town_center_data"));
         public static final StreamCodec<RegistryFriendlyByteBuf, TownCenterDataS2C> STREAM_CODEC =
             StreamCodec.of(TownCenterDataS2C::encode, TownCenterDataS2C::decode);
-        public TownCenterDataS2C { members = List.copyOf(members); }
+        public TownCenterDataS2C {
+            progressionRequirements = List.copyOf(progressionRequirements);
+            members = List.copyOf(members);
+        }
         private static void encode(RegistryFriendlyByteBuf b, TownCenterDataS2C v) {
             b.writeUtf(v.name(), 64); b.writeUtf(v.tier(), 24); b.writeUtf(v.nextTier(), 24);
             b.writeUtf(v.difficultyDescription(), 128); b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 512);
@@ -773,6 +781,9 @@ public final class SettlementNetworking {
             b.writeBoolean(v.owner()); b.writeBoolean(v.canManage()); b.writeBoolean(v.canUpgrade());
             b.writeBoolean(v.raidActive()); b.writeBoolean(v.home()); b.writeBoolean(v.playerRaids());
             b.writeBoolean(v.scheduledRaids()); b.writeBoolean(v.promotionPaid()); b.writeBoolean(v.openScreen());
+            b.writeVarInt(v.progressionRequirements().size());
+            for (String line : v.progressionRequirements()) b.writeUtf(line, 128);
+            b.writeVarInt(v.corePlanks()); b.writeVarInt(v.towerCount());
             b.writeVarInt(v.members().size());
             for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
         }
@@ -788,12 +799,16 @@ public final class SettlementNetworking {
             int x=b.readInt(), y=b.readInt(), z=b.readInt();
             boolean owner=b.readBoolean(), manage=b.readBoolean(), upgrade=b.readBoolean(), raid=b.readBoolean();
             boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean(), openScreen=b.readBoolean();
+            int requirementCount=Math.max(0,Math.min(48,b.readVarInt()));
+            List<String> requirements=new ArrayList<>(requirementCount);
+            for(int i=0;i<requirementCount;i++) requirements.add(b.readUtf(128));
+            int corePlanks=b.readVarInt(), towerCount=b.readVarInt();
             int count=Math.max(0,Math.min(32,b.readVarInt())); List<MemberInfo> members=new ArrayList<>(count);
             for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
             return new TownCenterDataS2C(name,tier,next,difficulty,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
                 defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
                 raidProgress,raidGoal,treasuryValue,prosperity,renown,prosperityScore,renownScore,
-                x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,openScreen,members);
+                x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,openScreen,requirements,corePlanks,towerCount,members);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
