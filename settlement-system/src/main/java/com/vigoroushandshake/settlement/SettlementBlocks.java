@@ -1,5 +1,6 @@
 package com.vigoroushandshake.settlement;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -7,12 +8,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredItem;
-import net.minecraft.core.registries.Registries;
 
 public final class SettlementBlocks {
     private SettlementBlocks() {}
@@ -20,9 +21,15 @@ public final class SettlementBlocks {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(SettlementSystem.ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(SettlementSystem.ID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, SettlementSystem.ID);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+        DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, SettlementSystem.ID);
 
-    public static final DeferredBlock<Block> CORE = BLOCKS.registerSimpleBlock("settlement_core",
-        BlockBehaviour.Properties.of().strength(4.0F, 1200.0F));
+    public static final DeferredBlock<SettlementCoreBlock> CORE = BLOCKS.register("settlement_core",
+        () -> new SettlementCoreBlock(BlockBehaviour.Properties.of().strength(4.0F, 1200.0F)));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SettlementCoreBlockEntity>> CORE_BLOCK_ENTITY =
+        BLOCK_ENTITIES.register("settlement_core",
+            () -> BlockEntityType.Builder.of(SettlementCoreBlockEntity::new, CORE.get()).build(null));
+
     public static final DeferredBlock<Block> DEFENSE = BLOCKS.registerSimpleBlock("defense_marker",
         BlockBehaviour.Properties.of().strength(2.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<Block> INDUSTRY = BLOCKS.registerSimpleBlock("industry_marker",
@@ -67,6 +74,7 @@ public final class SettlementBlocks {
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
         TABS.register(modBus);
     }
 }

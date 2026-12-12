@@ -53,6 +53,10 @@ public final class SettlementConstructionData extends SavedData {
         return tag.contains(key) ? BlockPos.of(tag.getLong(key)) : null;
     }
 
+    public static void clearSelection(ServerPlayer player) {
+        player.getPersistentData().remove(PLAYER_KEY);
+    }
+
     public static List<BlockPos> plan(BlockPos start, BlockPos end, int height, String style,
                                       Collection<BlockPos> gatehouses) {
         if (start == null || end == null || height < 2 || height > MAX_HEIGHT) return List.of();

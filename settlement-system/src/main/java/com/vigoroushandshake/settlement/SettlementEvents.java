@@ -2,6 +2,9 @@ package com.vigoroushandshake.settlement;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -117,8 +120,20 @@ public final class SettlementEvents {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         SettlementConstructionData.get(server).tick(server);
+        SettlementBlueprintConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);
         if (++serverTickCounter % 20 != 0) return;
-        SettlementData.get(server).updateRaids(server);
+        SettlementData data = SettlementData.get(server);
+        // Upgrade cores placed by pre-vault versions without loading their chunks.
+        for (SettlementData.Settlement settlement : data.all()) {
+            ServerLevel coreLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
+            if (coreLevel == null || !coreLevel.hasChunkAt(settlement.center)) continue;
+            if (coreLevel.getBlockState(settlement.center).is(SettlementBlocks.CORE.get())
+                && coreLevel.getBlockEntity(settlement.center) == null) {
+                coreLevel.setBlock(settlement.center, Blocks.AIR.defaultBlockState(), 3);
+                coreLevel.setBlock(settlement.center, SettlementBlocks.CORE.get().defaultBlockState(), 3);
+            }
+        }
+        data.updateRaids(server);
     }
 }

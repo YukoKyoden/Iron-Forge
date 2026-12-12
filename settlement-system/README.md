@@ -1,6 +1,6 @@
-# The Vigorous Handshake — Settlement System 0.2.0 development build
+# The Vigorous Handshake — Settlement System 0.3.0 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
-Server-authoritative settlements, territory protection, gradual wall construction, defensive structures and promotion raids. Install on both client and dedicated server.
+Server-authoritative settlements, territory protection, a shared Town Center vault, reusable wall blueprints, gradual construction, defensive structures and promotion raids. Install on both client and dedicated server.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
@@ -27,20 +27,19 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 - Promotion raids are manual and start when the owner runs `/settlement upgrade`. Bad Omen and random scheduled PvE raids are not enabled in this build.
 - Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
-## Wall Planner
-1. Craft a Builder's Wand.
-2. Hold it in your main hand. Right-click a block for endpoint A; sneak-right-click another block for endpoint B.
-3. Hold the desired wall block in your offhand.
-4. Preview with `/settlement wall preview <palisade|stone|fortified> <height>`.
-5. Start with `/settlement wall build <palisade|stone|fortified> <height>`.
-6. Check `/settlement wall status`; use `/settlement wall resume` after clearing an obstruction, or `/settlement wall cancel` to cancel.
-- Walls are straight segments between the two selected points, up to 96 blocks long and 2–8 blocks high.
-- Palisade is plain; Stone adds crenellations; Fortified uses a more open battlement pattern.
-- The selected offhand block's default state is used. Materials are counted and consumed from inventory before construction starts.
-- Construction places one block every four server ticks (about five blocks per second), only in already-loaded chunks. It never force-loads chunks.
-- Construction resumes automatically when chunks are loaded. A non-replaceable obstruction pauses the project; clear it and run `/settlement wall resume`.
-- One active construction project per settlement, with a server-wide cap of eight concurrent projects. Each active project progresses independently. Cancelling does not refund unplaced materials in this build.
-- Preview uses particles at the planned positions. The planner preserves a three-block-tall opening at registered Gatehouse Markers.
+## Blueprint wall construction
+- Open the Settlement Core to access its 54-slot shared Town Center Vault. Settlement members can access the shared storage; settlement managers can launch construction projects from it.
+- Build a short sample wall section using any registered vanilla or modded blocks. Decorative block states, facing, stair/slab shapes, and other block-state properties are captured.
+- Hold the Builder's Wand and right-click one corner of the sample, then sneak-right-click the opposite corner. Run `/settlement blueprint save <name>`.
+- Capture dimensions are limited to 16 blocks on each axis and 2,048 captured blocks. A settlement can store up to 24 blueprints.
+- Block-entity blocks (including containers) are excluded in this first version. This prevents copying inventories or duplicating stored items.
+- After saving, select the route start and end with the Builder's Wand. Run `/settlement wall blueprint preview <name>` to project the repeating sample along the route.
+- The route aligns the sample's long axis to the nearest cardinal direction. Terrain height is sampled at each target column so the wall follows hills and valleys. Use multiple projects to make corners and winding routes.
+- Run `/settlement wall blueprint build <name>` to reserve exact block-item quantities from the Town Center Vault and begin gradual construction.
+- Construction never force-loads chunks, never clears non-replaceable blocks, and pauses on obstructions or missing chunks. Clear an obstruction and use `/settlement wall resume`.
+- Cancelling returns all unplaced reserved materials to the Town Center Vault. If the vault is full, overflow drops beside the Town Center.
+- Commands: `/settlement blueprint save <name>`, `/settlement blueprint list`, `/settlement blueprint delete <name>`, `/settlement wall blueprint preview <name>`, `/settlement wall blueprint build <name>`, `/settlement wall status`, `/settlement wall resume`, `/settlement wall cancel`.
+- The previous straight-line wall planner remains available for compatibility.
 
 ## Defensive structures
 - Watchtower: counts toward tier requirements and adds 10 seconds of raid preparation time.
@@ -66,7 +65,9 @@ Server-authoritative settlements, territory protection, gradual wall constructio
 - `/settlement home set` / `/settlement home info` — set or view your Home Settlement.
 - `/settlement upgrade` — commit the tier cost and start the promotion raid.
 - `/settlement core repair` — repair Town Center integrity.
-- `/settlement wall preview <style> <height>`, `/settlement wall build <style> <height>`, `/settlement wall status`, `/settlement wall resume`, `/settlement wall cancel`.
+- `/settlement blueprint save <name>`, `/settlement blueprint list`, `/settlement blueprint delete <name>`.
+- `/settlement wall blueprint preview <name>`, `/settlement wall blueprint build <name>`.
+- Legacy straight-wall commands remain: `/settlement wall preview <style> <height>`, `/settlement wall build <style> <height>`, `/settlement wall status`, `/settlement wall resume`, `/settlement wall cancel`.
 - `/settlement raids player <true|false>` and `/settlement raids scheduled <true|false>` — existing opt-in player raid settings.
 - `/settlement raid <settlement-name>` — existing player-vs-player challenge mode.
 - `/settlement disband` — remove your settlement.

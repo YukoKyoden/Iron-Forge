@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -32,7 +33,18 @@ public final class SettlementCommands {
                 .then(Commands.literal("info").executes(ctx -> homeInfo(ctx.getSource()))))
             .then(Commands.literal("upgrade").executes(ctx -> upgrade(ctx.getSource())))
             .then(Commands.literal("core").then(Commands.literal("repair").executes(ctx -> repairCore(ctx.getSource()))))
+            .then(Commands.literal("blueprint")
+                .then(Commands.literal("save").then(Commands.argument("name", StringArgumentType.word())
+                    .executes(ctx -> blueprintSave(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
+                .then(Commands.literal("list").executes(ctx -> blueprintList(ctx.getSource())))
+                .then(Commands.literal("delete").then(Commands.argument("name", StringArgumentType.word())
+                    .executes(ctx -> blueprintDelete(ctx.getSource(), StringArgumentType.getString(ctx, "name"))))))
             .then(Commands.literal("wall")
+                .then(Commands.literal("blueprint")
+                    .then(Commands.literal("preview").then(Commands.argument("name", StringArgumentType.word())
+                        .executes(ctx -> wallBlueprintPreview(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
+                    .then(Commands.literal("build").then(Commands.argument("name", StringArgumentType.word())
+                        .executes(ctx -> wallBlueprintBuild(ctx.getSource(), StringArgumentType.getString(ctx, "name"))))))
                 .then(Commands.literal("preview").then(Commands.argument("style", StringArgumentType.word())
                     .then(Commands.argument("height", IntegerArgumentType.integer(2, 8))
                         .executes(ctx -> wallPreview(ctx.getSource(), StringArgumentType.getString(ctx, "style"), IntegerArgumentType.getInteger(ctx, "height"))))))
@@ -221,7 +233,7 @@ public final class SettlementCommands {
         SettlementData.Settlement a = data.findAt(p.level().dimension().location(), start);
         SettlementData.Settlement b = data.findAt(p.level().dimension().location(), end);
         if (a == null || b == null || !a.id.equals(b.id)) return List.of();
-        return SettlementConstructionData.plan(start, end, height, style, a.positions("gatehouse"));
+        return SettlementConstructionData.plan(start.above(), end.above(), height, style, a.positions("gatehouse"));
     }
 
     private static Block wallMaterial(ServerPlayer p) {
@@ -280,11 +292,149 @@ public final class SettlementCommands {
         return 1;
     }
 
+    private static int blueprintSave(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Only an owner or steward can save settlement blueprints."));
+            return 0;
+        }
+        BlockPos first = SettlementConstructionData.selection(p, false);
+        BlockPos second = SettlementConstructionData.selection(p, true);
+        if (first == null || second == null) {
+            p.sendSystemMessage(Component.literal("Select two opposite corners of your sample wall with the Builder's Wand first."));
+            return 0;
+        }
+        SettlementBlueprintData.Blueprint blueprint = SettlementBlueprintData.get(source.getServer())
+            .capture(p, settlement, name, first, second);
+        if (blueprint == null) {
+            p.sendSystemMessage(Component.literal("Blueprint could not be saved. Use a 1–16 block selection on each axis, inside your settlement, with at least one placeable block. Maximum 24 blueprints."));
+            return 0;
+        }
+        SettlementConstructionData.clearSelection(p);
+        p.sendSystemMessage(Component.literal("Saved '" + blueprint.name() + "'. Now select the wall route start and end with the Builder's Wand."));
+        return 1;
+    }
+
+    private static int blueprintList(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Stand inside a settlement you manage to view its blueprints."));
+            return 0;
+        }
+        List<String> names = SettlementBlueprintData.get(source.getServer()).names(settlement.id);
+        p.sendSystemMessage(Component.literal(names.isEmpty() ? "This settlement has no saved blueprints."
+            : "Settlement blueprints: " + String.join(", ", names)));
+        return names.size();
+    }
+
+    private static int blueprintDelete(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Only an owner or steward can delete settlement blueprints."));
+            return 0;
+        }
+        boolean removed = SettlementBlueprintData.get(source.getServer()).delete(settlement.id, name);
+        p.sendSystemMessage(Component.literal(removed ? "Deleted blueprint '" + name + "'." : "No blueprint named '" + name + "' exists."));
+        return removed ? 1 : 0;
+    }
+
+    private static List<SettlementBlueprintConstructionData.Placement> wallBlueprintPlan(
+        ServerPlayer player, SettlementData data, SettlementData.Settlement settlement, String name) {
+        BlockPos start = SettlementConstructionData.selection(player, false);
+        BlockPos end = SettlementConstructionData.selection(player, true);
+        if (start == null || end == null) return List.of();
+        SettlementData.Settlement a = data.findAt(player.level().dimension().location(), start);
+        SettlementData.Settlement b = data.findAt(player.level().dimension().location(), end);
+        if (a == null || b == null || !a.id.equals(settlement.id) || !b.id.equals(settlement.id)) return List.of();
+        SettlementBlueprintData.Blueprint blueprint = SettlementBlueprintData.get(player.server)
+            .get(settlement.id, name);
+        if (blueprint == null) return List.of();
+        return SettlementBlueprintConstructionData.plan(player.serverLevel(), settlement, blueprint, start, end);
+    }
+
+    private static int wallBlueprintPreview(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Stand inside a settlement you manage to preview its walls."));
+            return 0;
+        }
+        SettlementBlueprintData.Blueprint blueprint = SettlementBlueprintData.get(source.getServer())
+            .get(settlement.id, name);
+        if (blueprint == null) {
+            p.sendSystemMessage(Component.literal("Blueprint '" + name + "' was not found. Use /settlement blueprint list."));
+            return 0;
+        }
+        List<SettlementBlueprintConstructionData.Placement> placements = wallBlueprintPlan(p, data, settlement, name);
+        if (placements.isEmpty()) {
+            p.sendSystemMessage(Component.literal("Select two different route endpoints inside your settlement with the Builder's Wand."));
+            return 0;
+        }
+        if (!(p.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) {
+            p.sendSystemMessage(Component.literal("The Town Center vault is unavailable."));
+            return 0;
+        }
+        Map<String, Integer> required = SettlementBlueprintConstructionData.requirements(placements);
+        if (required.isEmpty()) {
+            p.sendSystemMessage(Component.literal("The blueprint contains blocks that cannot be supplied as items."));
+            return 0;
+        }
+        int shown = 0;
+        for (SettlementBlueprintConstructionData.Placement placement : placements) {
+            if (shown >= 1200) break;
+            BlockPos pos = BlockPos.of(placement.pos());
+            p.serverLevel().sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5D, pos.getY() + 0.5D,
+                pos.getZ() + 0.5D, 1, 0, 0, 0, 0);
+            shown++;
+        }
+        p.sendSystemMessage(Component.literal("Blueprint preview '" + blueprint.name() + "': "
+            + placements.size() + " blocks. Materials required:"));
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.parse(entry.getKey()));
+            int available = core.available(entry.getKey());
+            p.sendSystemMessage(Component.literal("• " + entry.getValue() + " x " + item.getDescription().getString()
+                + " (vault: " + available + ")" + (available < entry.getValue() ? " — MISSING" : "")));
+        }
+        p.sendSystemMessage(Component.literal("Previewed " + shown + " projection points. Build with /settlement wall blueprint build " + name + "."));
+        return 1;
+    }
+
+    private static int wallBlueprintBuild(CommandSourceStack source, String name) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = wallSettlement(p, data);
+        if (settlement == null) {
+            p.sendSystemMessage(Component.literal("Only an owner or steward can start blueprint construction."));
+            return 0;
+        }
+        List<SettlementBlueprintConstructionData.Placement> placements = wallBlueprintPlan(p, data, settlement, name);
+        if (placements.isEmpty()) {
+            p.sendSystemMessage(Component.literal("Blueprint route is invalid. Check the saved blueprint and select two route endpoints."));
+            return 0;
+        }
+        if (!SettlementBlueprintConstructionData.get(source.getServer()).start(p, settlement, placements)) {
+            p.sendSystemMessage(Component.literal("Construction could not start. Check the Town Center vault, available materials, route obstructions, territory boundary and active projects."));
+            return 0;
+        }
+        p.sendSystemMessage(Component.literal("Blueprint construction started: " + placements.size()
+            + " blocks. Required materials have been reserved from the Town Center vault."));
+        return 1;
+    }
+
     private static int wallResume(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement settlement = wallSettlement(p, data);
-        boolean resumed = settlement != null && SettlementConstructionData.get(source.getServer()).resume(settlement);
+        boolean resumed = settlement != null && (SettlementConstructionData.get(source.getServer()).resume(settlement)
+            | SettlementBlueprintConstructionData.get(source.getServer()).resume(settlement));
         p.sendSystemMessage(Component.literal(resumed ? "Wall construction resumed." : "No paused wall project was found."));
         return resumed ? 1 : 0;
     }
@@ -293,8 +443,13 @@ public final class SettlementCommands {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement settlement = wallSettlement(p, data);
-        boolean cancelled = settlement != null && SettlementConstructionData.get(source.getServer()).cancel(settlement);
-        p.sendSystemMessage(Component.literal(cancelled ? "Wall project cancelled. Unused materials are not refunded." : "No wall project was found."));
+        boolean blueprintCancelled = settlement != null
+            && SettlementBlueprintConstructionData.get(source.getServer()).cancel(settlement, source.getServer());
+        boolean legacyCancelled = settlement != null && SettlementConstructionData.get(source.getServer()).cancel(settlement);
+        boolean cancelled = blueprintCancelled || legacyCancelled;
+        p.sendSystemMessage(Component.literal(cancelled
+            ? (blueprintCancelled ? "Blueprint project cancelled. Unplaced reserved materials were returned to the Town Center vault." : "Legacy wall project cancelled.")
+            : "No wall project was found."));
         return cancelled ? 1 : 0;
     }
 
@@ -302,6 +457,7 @@ public final class SettlementCommands {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData.Settlement settlement = managedOrCurrent(p, SettlementData.get(source.getServer()));
         p.sendSystemMessage(Component.literal(SettlementConstructionData.get(source.getServer()).status(settlement)));
+        p.sendSystemMessage(Component.literal(SettlementBlueprintConstructionData.get(source.getServer()).status(settlement)));
         return 1;
     }
 
@@ -351,6 +507,8 @@ public final class SettlementCommands {
             return 0;
         }
         var level = source.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, s.dimension));
+        SettlementBlueprintConstructionData.get(source.getServer()).cancel(s, source.getServer());
+        SettlementBlueprintData.get(source.getServer()).remove(s.id);
         SettlementConstructionData.get(source.getServer()).cancel(s);
         if (level != null) {
             for (String type : List.of("defense", "industry", "living", "watchtower", "gatehouse", "ballista", "trap")) {

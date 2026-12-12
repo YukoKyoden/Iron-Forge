@@ -1,0 +1,124 @@
+package com.vigoroushandshake.settlement;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
+    public static final int VAULT_SLOTS = 54;
+    private NonNullList<ItemStack> items = NonNullList.withSize(VAULT_SLOTS, ItemStack.EMPTY);
+
+    public SettlementCoreBlockEntity(BlockPos pos, BlockState state) {
+        super(SettlementBlocks.CORE_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    @Override
+    public int getContainerSize() {
+        return VAULT_SLOTS;
+    }
+
+    @Override
+    protected NonNullList<ItemStack> getItems() {
+        return items;
+    }
+
+    @Override
+    protected void setItems(NonNullList<ItemStack> items) {
+        this.items = items;
+    }
+
+    @Override
+    protected Component getDefaultName() {
+        return Component.literal("Settlement Vault");
+    }
+
+    @Override
+    protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
+        return ChestMenu.sixRows(containerId, inventory, this);
+    }
+
+    public int available(String itemId) {
+        Item item = item(itemId);
+        if (item == Items.AIR) return 0;
+        int total = 0;
+        for (ItemStack stack : items) if (stack.is(item)) total += stack.getCount();
+        return total;
+    }
+
+    public boolean hasMaterials(Map<String, Integer> required) {
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            if (entry.getValue() > 0 && available(entry.getKey()) < entry.getValue()) return false;
+        }
+        return true;
+    }
+
+    public boolean withdrawMaterials(Map<String, Integer> required) {
+        if (!hasMaterials(required)) return false;
+        for (Map.Entry<String, Integer> entry : required.entrySet()) {
+            int remaining = entry.getValue();
+            Item item = item(entry.getKey());
+            for (int slot = 0; slot < items.size() && remaining > 0; slot++) {
+                ItemStack stack = items.get(slot);
+                if (!stack.is(item)) continue;
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+                if (stack.isEmpty()) items.set(slot, ItemStack.EMPTY);
+            }
+        }
+        setChanged();
+        return true;
+    }
+
+    /**
+     * Returns the amount that could not fit back into the vault, keyed by item registry id.
+     */
+    public Map<String, Integer> depositMaterials(Map<String, Integer> materials) {
+        Map<String, Integer> overflow = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> entry : materials.entrySet()) {
+            int remaining = Math.max(0, entry.getValue());
+            Item item = item(entry.getKey());
+            if (item == Items.AIR) {
+                if (remaining > 0) overflow.put(entry.getKey(), remaining);
+                continue;
+            }
+
+            for (ItemStack stack : items) {
+                if (remaining <= 0) break;
+                if (!stack.is(item) || stack.getCount() >= stack.getMaxStackSize()) continue;
+                int moved = Math.min(remaining, stack.getMaxStackSize() - stack.getCount());
+                stack.grow(moved);
+                remaining -= moved;
+            }
+            for (int slot = 0; slot < items.size() && remaining > 0; slot++) {
+                if (!items.get(slot).isEmpty()) continue;
+                int moved = Math.min(remaining, item.getDefaultMaxStackSize());
+                items.set(slot, new ItemStack(item, moved));
+                remaining -= moved;
+            }
+            if (remaining > 0) overflow.put(entry.getKey(), remaining);
+        }
+        setChanged();
+        return overflow;
+    }
+
+    private static Item item(String itemId) {
+        try {
+            return BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+        } catch (RuntimeException ignored) {
+            return Items.AIR;
+        }
+    }
+}
