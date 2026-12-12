@@ -1,0 +1,6 @@
+{
+  "type":"minecraft:crafting_shaped",
+  "pattern":["SWS","STS","SWS"],
+  "key":{"S":{"item":"minecraft:stone_bricks"},"W":{"item":"minecraft:oak_planks"},"T":{"item":"minecraft:torch"}},
+  "result":{"id":"settlement_system:watchtower_marker","count":1}
+}
