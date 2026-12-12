@@ -151,8 +151,6 @@ public final class KingdomProgressionScreen extends Screen {
             renderTierEffects(g, rx, y, rw, selected, true);
         } else {
             renderTierEffects(g, rx, y, rw, selected, false);
-            g.drawString(this.font, "Reach " + SettlementTier.values()[selected.ordinal() - 1].label + " to unlock this tier.",
-                rx, y + 312, 0xFFFFAA55, true);
         }
 
         if (data != null && selected.ordinal() == current.ordinal() + 1) {
