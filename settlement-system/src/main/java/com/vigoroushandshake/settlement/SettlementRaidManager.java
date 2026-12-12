@@ -814,7 +814,14 @@ public final class SettlementRaidManager {
                 Raid r = new Raid(t.getUUID("id"),t.getUUID("settlement"),t.getUUID("owner"),
                     ResourceLocation.parse(t.getString("dimension")),t.getLong("startedAt"),t.getLong("nextActionAt"),
                     t.getInt("wave"),t.getInt("totalWaves"),legacy
-                        ? SettlementTier.fromLegacyOrdinal(t.getInt("targetTier")).ordinal()
+                        ? (t.getBoolean("promotion")
+                            ? switch (t.getInt("targetTier")) {
+                                case 1 -> SettlementTier.FRONTIER.ordinal();
+                                case 2 -> SettlementTier.ASCENT.ordinal();
+                                case 3 -> SettlementTier.SUMMIT.ordinal();
+                                default -> SettlementTier.fromLegacyOrdinal(t.getInt("targetTier")).ordinal();
+                              }
+                            : SettlementTier.fromLegacyOrdinal(t.getInt("targetTier")).ordinal())
                         : Math.max(0, Math.min(SettlementTier.values().length - 1, t.getInt("targetTier"))),t.getBoolean("promotion"),
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
