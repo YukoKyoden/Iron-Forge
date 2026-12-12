@@ -183,8 +183,12 @@ public final class SettlementEvents {
     public static void onPlayerLoggedIn(PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         SettlementData data = SettlementData.get(player.server);
-        SettlementData.Settlement settlement = data.primaryForPlayer(player.getUUID());
-        if (settlement == null) return;
+        syncPlayerMilestones(player, data.primaryForPlayer(player.getUUID()));
+    }
+
+    public static void syncPlayerMilestones(ServerPlayer player, SettlementData.Settlement settlement) {
+        if (player == null || settlement == null) return;
+        SettlementData data = SettlementData.get(player.server);
         boolean changed = false;
         var progress = player.server.getPlayerList().getPlayerAdvancements(player);
         for (var advancement : player.server.getAdvancements().getAllAdvancements()) {

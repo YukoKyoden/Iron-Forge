@@ -506,6 +506,8 @@ public final class SettlementNetworking {
                     if (target == null) message = "That player is not online.";
                     else if (!data.addMember(settlement, target.getUUID())) message = "They are already a member or the settlement is full.";
                     else {
+                        SettlementEvents.syncPlayerMilestones(target, settlement);
+                        sendTownCenterToMembers(player.server, settlement);
                         ok = true; message = target.getGameProfile().getName() + " joined " + settlement.name + ".";
                         target.sendSystemMessage(Component.literal("You joined " + settlement.name + ". Open the Town Center to see your settlement."));
                     }

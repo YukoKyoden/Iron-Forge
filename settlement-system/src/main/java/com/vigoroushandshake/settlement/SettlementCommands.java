@@ -148,6 +148,8 @@ public final class SettlementCommands {
         SettlementData.Settlement s = managedOrCurrent(p, data);
         if (!data.canManage(s, p.getUUID())) { p.sendSystemMessage(Component.literal("You must own or manage a settlement to invite members.")); return 0; }
         if (!data.addMember(s, target.getUUID())) { p.sendSystemMessage(Component.literal("They are already a member or your settlement is full.")); return 0; }
+        SettlementEvents.syncPlayerMilestones(target, s);
+        SettlementNetworking.sendTownCenterToMembers(p.server, s);
         p.sendSystemMessage(Component.literal(target.getGameProfile().getName() + " joined " + s.name + "."));
         target.sendSystemMessage(Component.literal("You joined " + s.name + ". Use /settlement home set to make it your Home Settlement."));
         return 1;
