@@ -33,6 +33,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     private static final int MAX_PLACEMENTS = 12000;
     private static final int BUILD_INTERVAL_TICKS = 10;
     private final Map<UUID, Project> projects = new LinkedHashMap<>();
+    private final Map<String, List<Placement>> completedTowerBlocks = new LinkedHashMap<>();
     private int tickCounter;
 
     public static SettlementBlueprintConstructionData get(MinecraftServer server) {
@@ -147,7 +148,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
     }
 
     public boolean start(ServerPlayer player, SettlementData.Settlement settlement, List<Placement> requested) {
-        return startInternal(player, settlement, requested, "", BlockPos.ZERO, -1);
+        return startInternal(player, settlement, requested, "", BlockPos.ZERO, -1, List.of());
     }
 
     /**
@@ -166,16 +167,19 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         SettlementData data = SettlementData.get(player.server);
         data.setTowerPlatformY(settlement, anchor, plan.platformY());
         if (plan.placements().isEmpty()) {
+            completedTowerBlocks.put(towerKey(settlement.dimension, anchor.asLong()), plan.structureBlocks());
+            setDirty();
             BuildingRequirements.refreshNearby(level, anchor, data);
             return data.isBuildingActive(settlement, anchor);
         }
-        if (!startInternal(player, settlement, plan.placements(), type, anchor, plan.platformY())) return false;
+        if (!startInternal(player, settlement, plan.placements(), type, anchor, plan.platformY(),
+            plan.structureBlocks())) return false;
         return true;
     }
 
     private boolean startInternal(ServerPlayer player, SettlementData.Settlement settlement,
                                    List<Placement> requested, String structureType,
-                                   BlockPos structureAnchor, int platformY) {
+                                   BlockPos structureAnchor, int platformY, List<Placement> structureBlocks) {
         if (player == null || settlement == null || requested == null || requested.isEmpty()
             || requested.size() > MAX_PLACEMENTS || projects.size() >= MAX_PROJECTS
             || projects.values().stream().anyMatch(p -> p.settlement.equals(settlement.id))
@@ -206,7 +210,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
 
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             List.copyOf(toBuild), new LinkedHashMap<>(required), 0, false, "Building",
-            structureType, structureAnchor.asLong(), platformY);
+            structureType, structureAnchor.asLong(), platformY, structureBlocks);
         projects.put(project.id, project);
         setDirty();
         return true;
@@ -214,94 +218,66 @@ public final class SettlementBlueprintConstructionData extends SavedData {
 
     private static TowerPlan createTowerPlan(ServerLevel level, SettlementData.Settlement settlement,
                                              BlockPos anchor, boolean ballista) {
-        int[][] corners = {{-2,-2},{-2,2},{2,-2},{2,2}};
-        int[] groundY = new int[corners.length];
-        int highestGround = anchor.getY();
-        for (int i = 0; i < corners.length; i++) {
-            int x = anchor.getX() + corners[i][0];
-            int z = anchor.getZ() + corners[i][1];
-            BlockPos sample = new BlockPos(x, anchor.getY(), z);
-            if (!level.hasChunkAt(sample)) return null;
-            groundY[i] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            highestGround = Math.max(highestGround, groundY[i]);
-        }
-        int platformY = Math.max(anchor.getY() + 8, highestGround + 3);
-        if (platformY > anchor.getY() + 12) return null;
+        final int platformY = anchor.getY() + 5;
+        LinkedHashMap<Long, Placement> toBuild = new LinkedHashMap<>();
+        LinkedHashMap<Long, Placement> ownedBlocks = new LinkedHashMap<>();
 
-        LinkedHashMap<Long, Placement> placements = new LinkedHashMap<>();
-        for (int i = 0; i < corners.length; i++) {
-            int x = corners[i][0], z = corners[i][1];
-            for (int y = groundY[i]; y < platformY; y++) {
-                if (!addTowerBlock(level, settlement, anchor, placements,
-                    anchor.offset(x, y - anchor.getY(), z), Blocks.OAK_FENCE.defaultBlockState())) return null;
+        // Four corner fence posts, four blocks high.
+        for (int x : new int[]{-1, 1}) {
+            for (int z : new int[]{-1, 1}) {
+                for (int y = 1; y <= 4; y++) {
+                    if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
+                        anchor.offset(x, y, z), Blocks.OAK_FENCE.defaultBlockState())) return null;
+                }
             }
         }
 
-        // A simple ladder spine on one side keeps the scaffold climbable.
-        for (int y = anchor.getY() + 1; y < platformY; y++) {
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                new BlockPos(anchor.getX(), y, anchor.getZ() - 1), Blocks.OAK_PLANKS.defaultBlockState())) return null;
-            BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                new BlockPos(anchor.getX(), y, anchor.getZ() - 2), ladder)) return null;
+        // One simple center support column carries the ladder.
+        for (int y = 1; y <= 4; y++) {
+            if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
+                anchor.offset(0, y, 0), Blocks.OAK_PLANKS.defaultBlockState())) return null;
         }
 
-        int braceY = Math.min(platformY - 2, anchor.getY() + 4);
-        for (int i = -1; i <= 1; i++) {
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                anchor.offset(i, braceY - anchor.getY(), -2), Blocks.OAK_FENCE.defaultBlockState())) return null;
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                anchor.offset(i, braceY - anchor.getY(), 2), Blocks.OAK_FENCE.defaultBlockState())) return null;
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                anchor.offset(-2, braceY - anchor.getY(), i), Blocks.OAK_FENCE.defaultBlockState())) return null;
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                anchor.offset(2, braceY - anchor.getY(), i), Blocks.OAK_FENCE.defaultBlockState())) return null;
+        // Ladder climbs one side of the center support and reaches the top deck.
+        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
+        for (int y = 1; y <= 5; y++) {
+            if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
+                anchor.offset(0, y, -1), ladder)) return null;
         }
 
-        for (int x = -2; x <= 2; x++) {
-            for (int z = -2; z <= 2; z++) {
-                if (x == 0 && z == -2) continue; // leave the ladder exit open
-                if (!addTowerBlock(level, settlement, anchor, placements,
-                    new BlockPos(anchor.getX() + x, platformY, anchor.getZ() + z), Blocks.OAK_PLANKS.defaultBlockState())) return null;
-            }
-        }
-        for (int x = -2; x <= 2; x++) {
-            for (int z = -2; z <= 2; z++) {
-                if (Math.abs(x) != 2 && Math.abs(z) != 2) continue;
-                if (x == 0 && z == -2) continue;
-                if (!addTowerBlock(level, settlement, anchor, placements,
-                    new BlockPos(anchor.getX() + x, platformY + 1, anchor.getZ() + z), Blocks.OAK_FENCE.defaultBlockState())) return null;
+        // A plain 3x3 top deck. The ballista's target mount occupies the center tile.
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (x == 0 && z == -1) continue; // ladder exit
+                BlockState state = ballista && x == 0 && z == 0
+                    ? Blocks.TARGET.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState();
+                if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
+                    new BlockPos(anchor.getX() + x, platformY, anchor.getZ() + z), state)) return null;
             }
         }
 
-        if (ballista) {
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                new BlockPos(anchor.getX(), platformY + 1, anchor.getZ()), Blocks.IRON_BLOCK.defaultBlockState())) return null;
-            if (!addTowerBlock(level, settlement, anchor, placements,
-                new BlockPos(anchor.getX(), platformY + 2, anchor.getZ()), Blocks.TARGET.defaultBlockState())) return null;
-            for (int x : new int[]{-1, 1}) {
-                if (!addTowerBlock(level, settlement, anchor, placements,
-                    new BlockPos(anchor.getX() + x, platformY + 1, anchor.getZ()), Blocks.IRON_BARS.defaultBlockState())) return null;
-            }
-        }
-
-        List<Placement> ordered = new ArrayList<>(placements.values());
+        List<Placement> ordered = new ArrayList<>(toBuild.values());
         ordered.sort(Comparator.comparingInt((Placement p) -> BlockPos.of(p.pos()).getY())
             .thenComparingInt(p -> BlockPos.of(p.pos()).getZ())
             .thenComparingInt(p -> BlockPos.of(p.pos()).getX()));
-        return new TowerPlan(List.copyOf(ordered), platformY);
+        List<Placement> owned = new ArrayList<>(ownedBlocks.values());
+        owned.sort(Comparator.comparingInt((Placement p) -> BlockPos.of(p.pos()).getY())
+            .thenComparingInt(p -> BlockPos.of(p.pos()).getZ())
+            .thenComparingInt(p -> BlockPos.of(p.pos()).getX()));
+        return new TowerPlan(List.copyOf(ordered), List.copyOf(owned), platformY);
     }
 
     private static boolean addTowerBlock(ServerLevel level, SettlementData.Settlement settlement,
                                          BlockPos anchor, Map<Long, Placement> placements,
-                                         BlockPos pos, BlockState state) {
+                                         Map<Long, Placement> ownedBlocks, BlockPos pos, BlockState state) {
         if (pos.equals(anchor) || !level.isInWorldBounds(pos) || !level.hasChunkAt(pos)
             || !SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
                 pos.getX(), pos.getZ(), settlement.tier().radius)) return false;
         BlockState existing = level.getBlockState(pos);
-        if (existing.equals(state)) return true;
-        if (!existing.canBeReplaced()) return false;
-        placements.putIfAbsent(pos.asLong(), Placement.from(pos, state));
+        if (!existing.equals(state) && !existing.canBeReplaced()) return false;
+        Placement planned = Placement.from(pos, state);
+        ownedBlocks.putIfAbsent(pos.asLong(), planned);
+        if (!existing.equals(state)) placements.putIfAbsent(pos.asLong(), planned);
         return placements.size() <= MAX_PLACEMENTS;
     }
 
@@ -311,23 +287,128 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             && !project.structureType.isEmpty() && project.structureAnchor == anchor.asLong());
     }
 
-    public boolean cancelStructure(SettlementData.Settlement settlement, BlockPos anchor, MinecraftServer server) {
-        if (settlement == null || anchor == null) return false;
-        Iterator<Project> iterator = projects.values().iterator();
-        while (iterator.hasNext()) {
-            Project project = iterator.next();
-            if (!project.settlement.equals(settlement.id) || project.structureType.isEmpty()
-                || project.structureAnchor != anchor.asLong()) continue;
-            if (!refund(project, server)) return false;
-            iterator.remove();
-            setDirty();
-            notifyOwner(server, project.owner, "Tower construction cancelled because its registration block was removed. Reserved materials were returned.");
-            return true;
-        }
-        return false;
+    private static String towerKey(ResourceLocation dimension, long anchor) {
+        return dimension.toString() + "|" + anchor;
     }
 
-    private record TowerPlan(List<Placement> placements, int platformY) {}
+    /**
+     * Removes the tower owned by its permanent registration block. Only blocks
+     * matching the tower's original planned block types are removed; additions
+     * made outside the 3x3 footprint are untouched.
+     */
+    public boolean removeStructure(SettlementData.Settlement settlement, BlockPos anchor, MinecraftServer server) {
+        if (settlement == null || anchor == null || server == null) return false;
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
+        if (level == null) return false;
+
+        Project pending = null;
+        for (Project project : projects.values()) {
+            if (project.settlement.equals(settlement.id) && !project.structureType.isEmpty()
+                && project.structureAnchor == anchor.asLong()) {
+                pending = project;
+                break;
+            }
+        }
+
+        String key = towerKey(settlement.dimension, anchor.asLong());
+        List<Placement> owned = pending != null ? pending.structureBlocks : completedTowerBlocks.get(key);
+        int platformY = pending != null && pending.platformY > 0
+            ? pending.platformY : settlement.towerPlatformY(anchor);
+        String type = pending != null ? pending.structureType : settlement.buildingTypeAt(anchor);
+        if (owned == null || owned.isEmpty()) {
+            owned = platformY >= anchor.getY() + 8
+                ? legacyTowerBlocks(level, anchor, platformY, "ballista".equals(type)) : List.of();
+        }
+
+        if (!allTowerChunksLoaded(level, owned)) return false;
+        if (pending != null && !refund(pending, server)) return false;
+        removeTowerBlocks(level, owned);
+        if (pending != null) {
+            projects.remove(pending.id);
+            notifyOwner(server, pending.owner, "Tower removed with its registration block. Unplaced construction materials were returned to the Town Center vault.");
+        }
+        completedTowerBlocks.remove(key);
+        setDirty();
+        return true;
+    }
+
+    private static boolean allTowerChunksLoaded(ServerLevel level, List<Placement> blocks) {
+        for (Placement placement : blocks) {
+            if (!level.hasChunkAt(BlockPos.of(placement.pos()))) return false;
+        }
+        return true;
+    }
+
+    private static void removeTowerBlocks(ServerLevel level, List<Placement> blocks) {
+        for (Placement placement : blocks) {
+            BlockPos pos = BlockPos.of(placement.pos());
+            BlockState expected = placement.resolve();
+            if (!level.hasChunkAt(pos) || expected.isAir()) continue;
+            if (level.getBlockState(pos).getBlock() == expected.getBlock()) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+    }
+
+    /** Compatibility cleanup for towers made by 0.6.4 before tower block ownership was saved. */
+    private static List<Placement> legacyTowerBlocks(ServerLevel level, BlockPos anchor,
+                                                      int platformY, boolean ballista) {
+        LinkedHashMap<Long, Placement> blocks = new LinkedHashMap<>();
+        int[][] corners = {{-2,-2},{-2,2},{2,-2},{2,2}};
+        for (int[] corner : corners) {
+            int x = anchor.getX() + corner[0], z = anchor.getZ() + corner[1];
+            int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            for (int y = groundY; y < platformY; y++) {
+                addLegacyBlock(blocks, new BlockPos(x, y, z), Blocks.OAK_FENCE.defaultBlockState());
+            }
+        }
+        for (int y = anchor.getY() + 1; y < platformY; y++) {
+            addLegacyBlock(blocks, new BlockPos(anchor.getX(), y, anchor.getZ() - 1), Blocks.OAK_PLANKS.defaultBlockState());
+            addLegacyBlock(blocks, new BlockPos(anchor.getX(), y, anchor.getZ() - 2),
+                Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH));
+        }
+        int braceY = Math.min(platformY - 2, anchor.getY() + 4);
+        for (int i = -1; i <= 1; i++) {
+            addLegacyBlock(blocks, anchor.offset(i, braceY - anchor.getY(), -2), Blocks.OAK_FENCE.defaultBlockState());
+            addLegacyBlock(blocks, anchor.offset(i, braceY - anchor.getY(), 2), Blocks.OAK_FENCE.defaultBlockState());
+            addLegacyBlock(blocks, anchor.offset(-2, braceY - anchor.getY(), i), Blocks.OAK_FENCE.defaultBlockState());
+            addLegacyBlock(blocks, anchor.offset(2, braceY - anchor.getY(), i), Blocks.OAK_FENCE.defaultBlockState());
+        }
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                if (x == 0 && z == -2) continue;
+                addLegacyBlock(blocks, new BlockPos(anchor.getX() + x, platformY, anchor.getZ() + z),
+                    Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                if (Math.abs(x) != 2 && Math.abs(z) != 2) continue;
+                if (x == 0 && z == -2) continue;
+                addLegacyBlock(blocks, new BlockPos(anchor.getX() + x, platformY + 1, anchor.getZ() + z),
+                    Blocks.OAK_FENCE.defaultBlockState());
+            }
+        }
+        if (ballista) {
+            addLegacyBlock(blocks, new BlockPos(anchor.getX(), platformY + 1, anchor.getZ()), Blocks.IRON_BLOCK.defaultBlockState());
+            addLegacyBlock(blocks, new BlockPos(anchor.getX(), platformY + 2, anchor.getZ()), Blocks.TARGET.defaultBlockState());
+            for (int x : new int[]{-1, 1}) {
+                addLegacyBlock(blocks, new BlockPos(anchor.getX() + x, platformY + 1, anchor.getZ()), Blocks.IRON_BARS.defaultBlockState());
+            }
+        }
+        return List.copyOf(blocks.values());
+    }
+
+    private static void addLegacyBlock(Map<Long, Placement> blocks, BlockPos pos, BlockState state) {
+        blocks.putIfAbsent(pos.asLong(), Placement.from(pos, state));
+    }
+
+    /** Retained for callers from older builds. */
+    public boolean cancelStructure(SettlementData.Settlement settlement, BlockPos anchor, MinecraftServer server) {
+        return removeStructure(settlement, anchor, server);
+    }
+
+    private record TowerPlan(List<Placement> placements, List<Placement> structureBlocks, int platformY) {}
 
 
     public boolean resume(SettlementData.Settlement settlement) {
@@ -402,6 +483,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             if (project.pauseReason.startsWith("waiting for")) project.pauseReason = "Building";
             if (project.index >= project.placements.size()) {
                 if (!project.structureType.isEmpty()) {
+                    completedTowerBlocks.put(towerKey(project.dimension, project.structureAnchor),
+                        List.copyOf(project.structureBlocks));
                     BuildingRequirements.refreshNearby(level, BlockPos.of(project.structureAnchor), settlements);
                     notifyOwner(server, project.owner, (project.structureType.equals("ballista") ? "Ballista tower" : "Watchtower")
                         + " scaffold completed for " + settlement.name + ". You can now build around and above it.");
@@ -455,6 +538,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
 
             if (project.index >= project.placements.size()) {
                 if (!project.structureType.isEmpty()) {
+                    completedTowerBlocks.put(towerKey(project.dimension, project.structureAnchor),
+                        List.copyOf(project.structureBlocks));
                     BlockPos anchor = BlockPos.of(project.structureAnchor);
                     BuildingRequirements.refreshNearby(level, anchor, settlements);
                     notifyOwner(server, project.owner, (project.structureType.equals("ballista") ? "Ballista tower" : "Watchtower")
@@ -534,6 +619,9 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             t.putString("structureType", project.structureType);
             t.putLong("structureAnchor", project.structureAnchor);
             t.putInt("platformY", project.platformY);
+            ListTag structureBlocks = new ListTag();
+            for (Placement placement : project.structureBlocks) structureBlocks.add(placement.save());
+            t.put("structureBlocks", structureBlocks);
             ListTag placements = new ListTag();
             for (Placement placement : project.placements) placements.add(placement.save());
             t.put("placements", placements);
@@ -548,6 +636,16 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             list.add(t);
         }
         tag.put("projects", list);
+        ListTag towers = new ListTag();
+        for (Map.Entry<String, List<Placement>> entry : completedTowerBlocks.entrySet()) {
+            CompoundTag tower = new CompoundTag();
+            tower.putString("key", entry.getKey());
+            ListTag blocks = new ListTag();
+            for (Placement placement : entry.getValue()) blocks.add(placement.save());
+            tower.put("blocks", blocks);
+            towers.add(tower);
+        }
+        tag.put("completedTowers", towers);
         return tag;
     }
 
@@ -569,10 +667,23 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                 ResourceLocation.parse(t.getString("dimension")), List.copyOf(placements), reserved,
                 Math.max(0, Math.min(placements.size(), t.getInt("index"))), t.getBoolean("paused"),
                 t.getString("pauseReason"), t.getString("structureType"),
-                t.getLong("structureAnchor"), t.contains("platformY") ? t.getInt("platformY") : -1);
+                t.getLong("structureAnchor"), t.contains("platformY") ? t.getInt("platformY") : -1,
+                loadPlacements(t.getList("structureBlocks", Tag.TAG_COMPOUND)));
             data.projects.put(project.id, project);
         }
+        ListTag towers = tag.getList("completedTowers", Tag.TAG_COMPOUND);
+        for (int i = 0; i < towers.size(); i++) {
+            CompoundTag tower = towers.getCompound(i);
+            data.completedTowerBlocks.put(tower.getString("key"),
+                loadPlacements(tower.getList("blocks", Tag.TAG_COMPOUND)));
+        }
         return data;
+    }
+
+    private static List<Placement> loadPlacements(ListTag tags) {
+        List<Placement> placements = new ArrayList<>();
+        for (int i = 0; i < tags.size(); i++) placements.add(Placement.load(tags.getCompound(i)));
+        return List.copyOf(placements);
     }
 
     public record Placement(long pos, String blockId, Map<String, String> properties) {
@@ -631,10 +742,11 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         final String structureType;
         final long structureAnchor;
         final int platformY;
+        final List<Placement> structureBlocks;
 
         Project(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, List<Placement> placements,
                 Map<String, Integer> reservedMaterials, int index, boolean paused, String pauseReason,
-                String structureType, long structureAnchor, int platformY) {
+                String structureType, long structureAnchor, int platformY, List<Placement> structureBlocks) {
             this.id = id;
             this.settlement = settlement;
             this.owner = owner;
@@ -647,6 +759,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             this.structureType = structureType == null ? "" : structureType;
             this.structureAnchor = structureAnchor;
             this.platformY = platformY;
+            this.structureBlocks = structureBlocks == null ? List.of() : List.copyOf(structureBlocks);
         }
     }
 }

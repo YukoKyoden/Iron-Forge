@@ -120,10 +120,9 @@ public final class SettlementEvents {
             }
             if (state.is(SettlementBlocks.WATCHTOWER.get()) || state.is(SettlementBlocks.BALLISTA.get())) {
                 SettlementBlueprintConstructionData construction = SettlementBlueprintConstructionData.get(player.server);
-                if (construction.hasStructureProject(settlement, event.getPos())
-                    && !construction.cancelStructure(settlement, event.getPos(), player.server)) {
+                if (!construction.removeStructure(settlement, event.getPos(), player.server)) {
                     event.setCanceled(true);
-                    player.sendSystemMessage(Component.literal("Load the Town Center chunk before removing this tower so its reserved materials can be returned."));
+                    player.sendSystemMessage(Component.literal("Load the whole tower and Town Center area before removing its base block. The tower stays intact until its pieces can be safely removed and any reserved materials returned."));
                     return;
                 }
             }

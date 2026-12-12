@@ -1,4 +1,4 @@
-# The Vigorous Handshake — Settlement System 0.6.4 development build
+# The Vigorous Handshake — Settlement System 0.6.5 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
 
@@ -12,7 +12,16 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Updated wood, moss, redstone and core-glow pixel-art textures for clearer material definition; added a soil texture for the Living planter.
 - Validated all 11 bundled block PNGs and all 8 block-model JSON files; every model texture reference resolves.
 
-## Building registration and tower construction (0.6.4)
+## Compact tower design (0.6.5)
+- Watchtower and Ballista towers now use the same deliberately simple 3x3 footprint and 5-block height.
+- Four oak-fence corner posts rise four blocks from the permanent marker, with a small center plank support, a ladder, and a plain 3x3 top deck. The Ballista uses a target block in the center of the deck.
+- The original Watchtower or Ballista registration block remains at the bottom. It is the tower's permanent identity and upgrade control; right-click the Ballista base block to open its upgrade console.
+- Removing the base block removes the tower blocks created/owned by that registration. The system checks that the tower chunks are loaded first; unfinished projects refund unplaced materials to the Town Center vault. Additions outside the generated 3x3x5 footprint are left alone.
+- Existing 0.6.4 towers are recognized and their old scaffold blocks are cleaned up when their registration block is removed.
+- The Ballista upgrade screen shows horizontal attack radius and damage. A cyan circle shows the exact attack radius in the world while the screen is open and for one minute after closing it.
+- Upgrade stats remain: Level 1 = 18 blocks / 4 damage; Level 2 = 26 / 7; Level 3 = 34 / 10; Level 4 = 42 / 14. Costs remain paid from the Town Center vault.
+
+## Building registration and tower construction (0.6.5)
 - Registration blocks no longer count immediately. They remain pending until the nearby building meets its required features; active counts are used for settlement progression and home-settlement benefits.
 - Living: at least one bed and one light source within 4 blocks.
 - Industry: at least one furnace, blast furnace or smoker; one crafting/workstation block; and one chest or barrel within 4 blocks.
@@ -21,10 +30,10 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Trap: at least one pressure plate, tripwire hook or lever, plus one dispenser, dropper, piston, observer or TNT mechanism within 4 blocks.
 - Right-click a registration block to inspect whether it is active and what is still missing. The Buildings tab in the Town Center lists pending registration requirements.
 - Breaking a required feature marks the building pending again; restoring the missing feature reactivates it. A periodic loaded-chunk reconciliation catches changes made by commands, explosions and other mods.
-- Place a Watchtower or Ballista registration block on clear ground inside your settlement. It automatically reserves materials from the Town Center vault and builds a basic open oak scaffold: four fence supports, a 5x5 platform, ladder, cross-bracing and railings. Ballista towers also receive a simple top mount.
-- The marker at the bottom is the permanent registration/upgrade point. The scaffold must be complete for the tower to count; players may freely build around it, enclose it, decorate it and extend it upward. Custom additions do not change tower stats or invalidate the base frame.
+- Place a Watchtower or Ballista registration block on clear ground inside your settlement. It automatically reserves materials from the Town Center vault and builds a very simple 3x3 tower, exactly 5 blocks high: four oak-fence corner posts, a center plank support, ladder and a 3x3 top deck. The Ballista uses a target block at the center of the deck.
+- The marker at the bottom stays in place as the tower's permanent identity. Right-click the Ballista marker to upgrade it and view its attack radius. Players can build around the simple frame or extend above it; additions outside the required 3x3x5 frame do not change its stats.
 - Watchtowers must remain at least 16 blocks apart. Completed watchtowers count toward promotion requirements and add 10 seconds of raid preparation time.
-- Breaking a tower's registration block unregisters it. If scaffold construction is still running, the project is cancelled and unplaced reserved materials are returned to the Town Center vault.
+- Breaking a tower's registration block removes the tower blocks owned by that marker. If construction is still running, the project is cancelled, placed tower pieces are removed, and unplaced reserved materials are returned to the Town Center vault. Older 0.6.4 towers are also cleaned up when their marker is removed.
 
 ## Ballista upgrades
 - Right-click the Ballista registration block at the bottom of the tower to open its upgrade console. Upgrades are paid from the Town Center vault.

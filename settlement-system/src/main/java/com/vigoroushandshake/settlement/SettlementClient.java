@@ -172,8 +172,9 @@ public final class SettlementClient {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
         if (noticeTicks > 0) noticeTicks--;
-        if (ballistaRangeTicks > 0) ballistaRangeTicks--;
-        else activeBallista = null;
+        if (ballistaRangeTicks > 0) {
+            if (minecraft.screen == null) ballistaRangeTicks--;
+        } else activeBallista = null;
 
         while (OPEN_WORKSHOP.consumeClick()) {
             if (minecraft.screen == null || minecraft.screen instanceof TownCenterScreen) openWorkshop();
@@ -426,7 +427,7 @@ public final class SettlementClient {
             int x = 8, y = activeBlueprint == null ? 8 : 122;
             graphics.fill(x - 4, y - 4, x + 224, y + 30, 0xD9161D25);
             graphics.fill(x - 4, y - 4, x + 224, y - 2, 0xFF63B8D8);
-            graphics.drawString(minecraft.font, "BALLISTA RANGE PREVIEW", x, y, 0xFF80C9E0, true);
+            graphics.drawString(minecraft.font, "BALLISTA RANGE  /  CYAN CIRCLE", x, y, 0xFF80C9E0, true);
             graphics.drawString(minecraft.font, "Level " + activeBallista.level() + "  •  " + activeBallista.range()
                 + " blocks  •  " + activeBallista.damage() + " damage", x, y + 14, 0xFFFFFFFF, true);
         }

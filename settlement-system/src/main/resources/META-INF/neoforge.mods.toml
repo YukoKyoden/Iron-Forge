@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="settlement_system"
-version="0.6.4"
+version="0.6.5"
 displayName="The Vigorous Handshake: Settlement System"
-description='''Server-authoritative settlements with an inventory-style Town Center console, locked 3D blueprint placement, gradual construction, custom block models and textures, validated building registration, automatically constructed tower scaffolds, upgradeable ballista towers, and promotion raids.'''
+description='''Server-authoritative settlements with an inventory-style Town Center console, locked 3D blueprint placement, gradual construction, custom block models and textures, validated building registration, automatically constructed 3x3x5 towers with permanent removable anchors and upgradeable ballista range, and promotion raids.'''
 [[dependencies.settlement_system]]
 modId="neoforge"
 type="required"

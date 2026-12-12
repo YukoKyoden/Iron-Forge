@@ -47,7 +47,7 @@ public final class BallistaUpgradeScreen extends Screen {
         graphics.drawString(font, "BALLISTA TOWER", x + 18, y + 30, 0xFFFFFFFF, true);
         graphics.drawString(font, "CURRENT LEVEL", x + 22, y + 62, 0xFF9CB0BE, true);
         graphics.drawString(font, data.level() + " / " + data.maxLevel(), x + 22, y + 77, 0xFFFFD28A, true);
-        graphics.drawString(font, "Attack range", x + 22, y + 99, 0xFFB9C7D0);
+        graphics.drawString(font, "Horizontal attack radius", x + 22, y + 99, 0xFFB9C7D0);
         graphics.drawString(font, data.range() + " blocks", x + 130, y + 99, 0xFF65D6E8, true);
         graphics.drawString(font, "Damage per hit", x + 22, y + 116, 0xFFB9C7D0);
         graphics.drawString(font, data.damage() + " HP", x + 130, y + 116, 0xFFFFD28A, true);
@@ -60,7 +60,7 @@ public final class BallistaUpgradeScreen extends Screen {
             graphics.drawString(font, "MAXIMUM BALLISTA LEVEL REACHED", x + 22, y + 136, 0xFF65D6A7, true);
         }
         graphics.drawString(font, data.canManage()
-            ? "Upgrade materials are withdrawn from the Town Center vault."
+            ? "Cyan ring = attack radius. Vault pays upgrades."
             : "Only settlement owners and stewards can upgrade this tower.",
             x + 18, y + 160, 0xFF9CB0BE);
     }

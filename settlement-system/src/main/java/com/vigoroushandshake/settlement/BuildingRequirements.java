@@ -31,12 +31,12 @@ public final class BuildingRequirements {
         if (type.equals("watchtower")) {
             return towerFrame(level, settlement, anchor, false)
                 ? new Result(true, "Watchtower frame complete.")
-                : new Result(false, "Needs four oak-fence supports, a 5x5 oak platform, and a ladder.");
+                : new Result(false, "Needs a 3x3 tower, 5 blocks tall, with four oak-fence posts, a plank support, top deck and ladder.");
         }
         if (type.equals("ballista")) {
             return towerFrame(level, settlement, anchor, true)
                 ? new Result(true, "Ballista tower frame and mount complete.")
-                : new Result(false, "Needs a completed tower frame and target-block ballista mount.");
+                : new Result(false, "Needs the same 3x3 x 5 tower frame with a target block in the center of the top deck.");
         }
 
         int beds = 0, lights = 0, storage = 0, furnaces = 0, workstations = 0;
@@ -106,31 +106,39 @@ public final class BuildingRequirements {
     private static boolean towerFrame(ServerLevel level, SettlementData.Settlement settlement,
                                       BlockPos anchor, boolean requireBallistaMount) {
         int platformY = settlement.towerPlatformY(anchor);
-        int[][] corners = {{-2,-2},{-2,2},{2,-2},{2,2}};
-        for (int[] corner : corners) {
-            BlockPos deck = anchor.offset(corner[0], platformY - anchor.getY(), corner[1]);
-            if (!level.hasChunkAt(deck) || !level.getBlockState(deck).is(Blocks.OAK_PLANKS)) return false;
-            // Keep a minimum three-block fence support under each corner so the registered frame remains structural.
-            for (int drop = 1; drop <= 3; drop++) {
-                BlockPos support = anchor.offset(corner[0], platformY - anchor.getY() - drop, corner[1]);
-                if (!level.hasChunkAt(support) || !level.getBlockState(support).is(Blocks.OAK_FENCE)) return false;
+        if (platformY != anchor.getY() + 5) return false;
+
+        // Four simple corner posts, each four blocks high.
+        for (int x : new int[]{-1, 1}) {
+            for (int z : new int[]{-1, 1}) {
+                for (int y = 1; y <= 4; y++) {
+                    BlockPos post = anchor.offset(x, y, z);
+                    if (!level.hasChunkAt(post) || !level.getBlockState(post).is(Blocks.OAK_FENCE)) return false;
+                }
             }
         }
-        for (int x = -2; x <= 2; x++) {
-            for (int z = -2; z <= 2; z++) {
-                if (x == 0 && z == -2) continue; // ladder exit
+
+        // Center support column behind the ladder.
+        for (int y = 1; y <= 4; y++) {
+            BlockPos support = anchor.offset(0, y, 0);
+            if (!level.hasChunkAt(support) || !level.getBlockState(support).is(Blocks.OAK_PLANKS)) return false;
+        }
+        for (int y = 1; y <= 5; y++) {
+            BlockPos ladderPos = anchor.offset(0, y, -1);
+            if (!level.hasChunkAt(ladderPos) || !level.getBlockState(ladderPos).is(Blocks.LADDER)) return false;
+        }
+
+        // 3x3 top deck: ladder exit at the front, ballista mount in the center.
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
                 BlockPos deck = new BlockPos(anchor.getX() + x, platformY, anchor.getZ() + z);
-                if (!level.hasChunkAt(deck) || !level.getBlockState(deck).is(Blocks.OAK_PLANKS)) return false;
+                if (!level.hasChunkAt(deck)) return false;
+                if (x == 0 && z == -1) {
+                    if (!level.getBlockState(deck).is(Blocks.LADDER)) return false;
+                } else if (requireBallistaMount && x == 0 && z == 0) {
+                    if (!level.getBlockState(deck).is(Blocks.TARGET)) return false;
+                } else if (!level.getBlockState(deck).is(Blocks.OAK_PLANKS)) return false;
             }
-        }
-        int[] ladderChecks = {anchor.getY() + 1, (anchor.getY() + platformY) / 2, platformY - 1};
-        for (int y : ladderChecks) {
-            BlockPos ladder = new BlockPos(anchor.getX(), y, anchor.getZ() - 2);
-            if (!level.hasChunkAt(ladder) || !level.getBlockState(ladder).is(Blocks.LADDER)) return false;
-        }
-        if (requireBallistaMount) {
-            BlockPos mount = new BlockPos(anchor.getX(), platformY + 2, anchor.getZ());
-            if (!level.hasChunkAt(mount) || !level.getBlockState(mount).is(Blocks.TARGET)) return false;
         }
         return true;
     }

@@ -179,7 +179,7 @@ public final class SettlementData extends SavedData {
     }
 
     public int towerPlatformY(Settlement s, BlockPos pos) {
-        return s == null ? pos.getY() + 8 : s.towerPlatformYs.getOrDefault(pos.asLong(), pos.getY() + 8);
+        return s == null ? pos.getY() + 5 : s.towerPlatformYs.getOrDefault(pos.asLong(), pos.getY() + 5);
     }
 
     public void setTowerPlatformY(Settlement s, BlockPos pos, int platformY) {
