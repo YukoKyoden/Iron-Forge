@@ -33,6 +33,15 @@ public final class SettlementData extends SavedData {
     }
     public Settlement homeOf(UUID player) { return get(homes.get(player)); }
 
+    public Settlement primaryForPlayer(UUID player) {
+        Settlement home = homeOf(player);
+        if (home != null && home.isMember(player)) return home;
+        Settlement owned = ownedBy(player);
+        if (owned != null) return owned;
+        for (Settlement settlement : settlements.values()) if (settlement.isMember(player)) return settlement;
+        return null;
+    }
+
     /** The player's permanent world-threat tier follows their Home Settlement wherever they travel. */
     public SettlementTier playerTier(UUID player) {
         Settlement home = homeOf(player);
