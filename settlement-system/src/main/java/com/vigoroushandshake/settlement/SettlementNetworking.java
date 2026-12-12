@@ -392,7 +392,7 @@ public final class SettlementNetworking {
         int renownScore = data.renownScore(settlement);
         List<String> progressionRequirements = SettlementProgression.checklist(data, settlement, next);
         int corePlanks = player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core
-            ? core.available("minecraft:oak_planks") : 0;
+            ? core.availablePlanks() : 0;
         int towerCount = settlement.count("watchtower") + settlement.count("ballista");
         PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
