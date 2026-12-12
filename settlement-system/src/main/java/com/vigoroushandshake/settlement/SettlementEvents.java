@@ -79,8 +79,7 @@ public final class SettlementEvents {
             : state.is(SettlementBlocks.BARRACKS.get()) ? "barracks"
             : state.is(SettlementBlocks.PALACE.get()) ? "palace" : null;
         if (type == null) {
-            BuildingRequirements.refreshNearby(level, pos, data);
-            if (settlement != null) SettlementNetworking.sendTownCenterToMembers(level.getServer(), settlement);
+            BuildingRequirements.queueNearby(level, pos, data);
             return;
         }
         if (settlement == null || !data.canManage(settlement, player.getUUID())) {
@@ -355,9 +354,7 @@ public final class SettlementEvents {
             if (level == null) continue;
             for (long packed : entry.getValue()) {
                 BlockPos changedPos = BlockPos.of(packed);
-                BuildingRequirements.refreshNearby(level, changedPos, data);
-                SettlementData.Settlement affected = data.findAt(entry.getKey(), changedPos);
-                if (affected != null) changedKingdoms.add(affected.id);
+                BuildingRequirements.queueNearby(level, changedPos, data);
             }
         }
         PENDING_BUILDING_REFRESH.clear();
@@ -365,12 +362,13 @@ public final class SettlementEvents {
             SettlementData.Settlement affected = data.get(kingdomId);
             if (affected != null) SettlementNetworking.sendTownCenterToMembers(server, affected);
         }
+        for (ServerLevel level : server.getAllLevels()) BuildingRequirements.tickValidation(level, data, serverTickCounter % 20 == 0);
         SettlementBlueprintConstructionData.get(server).tick(server);
         SettlementRaidManager.tick(server);
         if (++serverTickCounter % 20 != 0) return;
         // Periodic loaded-chunk reconciliation catches changes made by explosions, commands, or other mods.
         if (serverTickCounter % 200 == 0) {
-            for (ServerLevel level : server.getAllLevels()) BuildingRequirements.refreshAllLoaded(level, data);
+
             SettlementNetworking.sendKingdomMapToAll(server);
         }
         // Upgrade cores placed by pre-vault versions without loading their chunks.
