@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "WSW",
-    "SFS",
+    "SCS",
     "WSW"
   ],
   "key": {
@@ -12,8 +12,8 @@
     "S": {
       "item": "minecraft:wheat_seeds"
     },
-    "F": {
-      "item": "minecraft:farmland"
+    "C": {
+      "item": "minecraft:composter"
     }
   },
   "result": {
