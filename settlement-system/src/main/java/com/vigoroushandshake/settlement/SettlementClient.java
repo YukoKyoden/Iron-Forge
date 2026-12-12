@@ -172,9 +172,11 @@ public final class SettlementClient {
 
     private static int kingdomColor(String tier) {
         return switch (tier) {
-            case "Settlement" -> 0xFF55AAFF;
-            case "Town" -> 0xFFFFAA00;
-            case "Kingdom" -> 0xFFAA55FF;
+            case "Frontier" -> 0xFF55AAFF;
+            case "Ascent" -> 0xFF55DDAA;
+            case "Stronghold" -> 0xFFFFAA00;
+            case "Summit" -> 0xFFFF5555;
+            case "Pinnacle" -> 0xFFAA55FF;
             default -> 0xFF55AA55;
         };
     }
