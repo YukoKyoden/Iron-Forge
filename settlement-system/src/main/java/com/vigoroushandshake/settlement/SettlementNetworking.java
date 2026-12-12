@@ -285,7 +285,7 @@ public final class SettlementNetworking {
         }
         SettlementData data = SettlementData.get(player.server);
         SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
-        if (settlement == null || !data.isMember(player.getUUID()) || !data.canManage(settlement, player.getUUID())
+        if (settlement == null || !settlement.isMember(player.getUUID()) || !data.canManage(settlement, player.getUUID())
             || !data.isBuildingActive(settlement, pos)) {
             result(player, false, "Only settlement owners and stewards can upgrade an active ballista.");
             return;

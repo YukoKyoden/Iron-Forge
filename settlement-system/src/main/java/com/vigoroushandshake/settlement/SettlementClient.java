@@ -384,11 +384,11 @@ public final class SettlementClient {
             lines.addVertex(pose.last().pose(), (float)(centerX + Math.cos(a) * radius), (float)y,
                 (float)(centerZ + Math.sin(a) * radius))
                 .setColor(0.20F, 0.82F, 1.0F, 0.95F)
-                .setNormal(pose.last().normal(), 0.0F, 1.0F, 0.0F);
+                .setNormal(pose.last(), 0.0F, 1.0F, 0.0F);
             lines.addVertex(pose.last().pose(), (float)(centerX + Math.cos(b) * radius), (float)y,
                 (float)(centerZ + Math.sin(b) * radius))
                 .setColor(0.20F, 0.82F, 1.0F, 0.95F)
-                .setNormal(pose.last().normal(), 0.0F, 1.0F, 0.0F);
+                .setNormal(pose.last(), 0.0F, 1.0F, 0.0F);
         }
         buffers.endBatch(RenderType.lines());
         pose.popPose();
