@@ -382,7 +382,7 @@ public final class SettlementNetworking {
         }
         members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
-        if (refreshBuildings) BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
+        
         String buildingStatus = BuildingRequirements.summary(player.serverLevel(), settlement) + "  •  "
             + SettlementProgression.status(data, settlement);
         if (buildingStatus.length() > 500) buildingStatus = buildingStatus.substring(0, 497) + "...";
