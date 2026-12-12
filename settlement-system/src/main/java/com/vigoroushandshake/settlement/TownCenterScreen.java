@@ -274,7 +274,8 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Elite: "+tier.eliteChanceLabel()+"   Champions: "+tier.championChanceLabel()+"   Invaders: "+tier.invaderChanceLabel(),x+18,y+218,0xFFFFD55F);
                 g.drawString(font,"Loot: ",x+18,y+240,0xFFAAAAAA);
                 g.drawWordWrap(font,Component.literal(tier.lootSummary()),x+18,y+255,470,0xFFE0E0E0);
-                g.drawWordWrap(font,Component.literal("Difficulty follows your Home Settlement while you travel. Nearby players determine local spawn difficulty."),x+18,y+290,470,0xFFAAAAAA);
+                g.drawString(font,"Kingdom unlocks: ",x+18,y+280,0xFFAAAAAA);
+                g.drawWordWrap(font,Component.literal(tier.unlockSummary()),x+18,y+295,470,0xFFE0E0E0);
             }
             case 5 -> {
                 g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFFFFD55F,true);
