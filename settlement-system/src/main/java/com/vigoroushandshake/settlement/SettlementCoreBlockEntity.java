@@ -48,7 +48,7 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     protected Component getDefaultName() {
-        return Component.literal("Town Center Vault");
+        return Component.literal("Town Center Inventory");
     }
 
     @Override
