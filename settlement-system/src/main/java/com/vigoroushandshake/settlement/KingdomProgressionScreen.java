@@ -73,7 +73,7 @@ public final class KingdomProgressionScreen extends Screen {
             }).bounds(x + 18, y + 76 + i * 38, 142, 30).build());
         }
 
-        if (data != null && selectedTier == current.next().ordinal()) {
+        if (data != null && current != SettlementTier.PINNACLE && selectedTier == current.next().ordinal()) {
             this.addRenderableWidget(Button.builder(Component.literal("‹"), b -> {
                 requirementPage = Math.max(0, requirementPage - 1);
             }).bounds(x + 180, y + 346, 26, 20).build());
