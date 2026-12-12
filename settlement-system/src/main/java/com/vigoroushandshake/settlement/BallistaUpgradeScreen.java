@@ -22,7 +22,7 @@ public final class BallistaUpgradeScreen extends Screen {
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
         if (data.canManage() && data.level() < data.maxLevel()) {
-            Button upgrade = Button.builder(Component.literal(data.canAfford() ? "Upgrade Ballista" : "Vault materials missing"),
+            Button upgrade = Button.builder(Component.literal(data.canAfford() ? "Upgrade Ballista" : "Missing materials"),
                 button -> PacketDistributor.sendToServer(new SettlementNetworking.UpgradeBallistaC2S(
                     data.x(), data.y(), data.z())))
                 .bounds(x + 18, y + 184, 180, 22).build();
@@ -54,12 +54,12 @@ public final class BallistaUpgradeScreen extends Screen {
             graphics.drawString(font, "NEXT UPGRADE", x + 22, y + 134, 0xFFFFD55F, true);
             graphics.drawString(font, data.nextRange() + " blocks  /  " + data.nextDamage() + " damage",
                 x + 130, y + 134, 0xFFFFFFFF);
-            graphics.drawString(font, "Vault cost: " + data.cost(), x + 22, y + 149, 0xFFAAAAAA);
+            graphics.drawString(font, "Upgrade cost: " + data.cost(), x + 22, y + 149, 0xFFAAAAAA);
         } else {
             graphics.drawString(font, "MAXIMUM BALLISTA LEVEL REACHED", x + 22, y + 136, 0xFF55FF55, true);
         }
         graphics.drawString(font, data.canManage()
-            ? "Cyan ring = attack radius. Vault pays upgrades."
+            ? "Cyan ring = attack radius. Uses your inventory."
             : "Only settlement owners and stewards can upgrade this tower.",
             x + 18, y + 160, 0xFFAAAAAA);
     }
