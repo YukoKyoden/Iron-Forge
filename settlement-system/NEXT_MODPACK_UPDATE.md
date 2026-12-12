@@ -6,7 +6,7 @@ This is a planning note only. Do not change the running PebbleHost server or the
 - Sophisticated Backpacks.
 - Swinging Hanging Signs.
 - Weather Glass.
-The recorded 0.1.31 client export in the Library includes Apothic Spawners and Lightman's Currency. Sophisticated Backpacks, Swinging Hanging Signs and Weather Glass are not listed in that export; check the current server's actual mods folder/export before assuming they are installed or attempting removal.
+The recorded 0.1.31 client export in the Library includes Apothic Spawners and Lightman's Currency. Newer client logs show Sophisticated Backpacks, Swinging Hanging Signs and Weather Glass in the client pack; the latest server log confirms Sophisticated Backpacks and Sophisticated Core on the server, while the two presentation mods appear client-side. Treat these as planned next-pack removals, not live-server changes. Remove Sophisticated Core only after checking whether any other installed mod depends on it.
 ## Apotheosis dependency decision
 The current 1.21.1 NeoForge Apotheosis project declares Placebo, Patchouli, Apothic Attributes, Apothic Spawners and Apothic Enchanting as required dependencies. Apothic Enchanting itself requires Placebo and Apothic Attributes. Therefore Apothic Spawners cannot simply be removed while retaining the current Apotheosis build.
 Recommended direction for this pack:
