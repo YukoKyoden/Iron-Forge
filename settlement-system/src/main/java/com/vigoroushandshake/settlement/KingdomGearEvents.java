@@ -27,6 +27,8 @@ public final class KingdomGearEvents {
     private static final Map<UUID,Vec3> LAST_POS=new HashMap<>();
     private static final Map<UUID,SettlementNetworking.GearStatusS2C> LAST_STATUS=new HashMap<>();
     private static final Map<UUID,Integer> LAST_NOTICE=new HashMap<>();
+    private static final Map<UUID,Integer> LAST_ACTION=new HashMap<>();
+    private static void active(ServerPlayer p) { LAST_ACTION.put(p.getUUID(),p.tickCount); }
 
     public static int xp(int t) { return switch(t) {
         case 2 -> SettlementConfig.XP_ASCENT.get(); case 3 -> SettlementConfig.XP_STRONGHOLD.get();
@@ -52,26 +54,26 @@ public final class KingdomGearEvents {
         return true;
     }
     public static void attack(AttackEntityEvent e) {
-        if(e.getEntity() instanceof ServerPlayer p && denied(p,p.getMainHandItem())) e.setCanceled(true);
+        if(e.getEntity() instanceof ServerPlayer p) { if(denied(p,p.getMainHandItem())) e.setCanceled(true); else active(p); }
     }
     public static void damage(LivingIncomingDamageEvent e) {
         if(e.getSource().getEntity() instanceof ServerPlayer p && e.getSource().getDirectEntity()==p
             && denied(p,p.getMainHandItem())) e.setCanceled(true);
     }
     public static void breakBlock(BlockEvent.BreakEvent e) {
-        if(e.getPlayer() instanceof ServerPlayer p && denied(p,p.getMainHandItem())) e.setCanceled(true);
+        if(e.getPlayer() instanceof ServerPlayer p) { if(denied(p,p.getMainHandItem())) e.setCanceled(true); else active(p); }
     }
     public static void speed(PlayerEvent.BreakSpeed e) {
         if(e.getEntity() instanceof ServerPlayer p && !allowed(p,p.getMainHandItem())) e.setCanceled(true);
     }
     public static void useItem(PlayerInteractEvent.RightClickItem e) {
-        if(e.getEntity() instanceof ServerPlayer p && denied(p,e.getItemStack())) e.setCanceled(true);
+        if(e.getEntity() instanceof ServerPlayer p) { if(denied(p,e.getItemStack())) e.setCanceled(true); else active(p); }
     }
     public static void useBlock(PlayerInteractEvent.RightClickBlock e) {
-        if(e.getEntity() instanceof ServerPlayer p && denied(p,e.getItemStack())) e.setCanceled(true);
+        if(e.getEntity() instanceof ServerPlayer p) { if(denied(p,e.getItemStack())) e.setCanceled(true); else active(p); }
     }
     public static void useEntity(PlayerInteractEvent.EntityInteract e) {
-        if(e.getEntity() instanceof ServerPlayer p && denied(p,e.getItemStack())) e.setCanceled(true);
+        if(e.getEntity() instanceof ServerPlayer p) { if(denied(p,e.getItemStack())) e.setCanceled(true); else active(p); }
     }
     public static void useStart(LivingEntityUseItemEvent.Start e) {
         if(e.getEntity() instanceof ServerPlayer p && denied(p,e.getItem())) e.setCanceled(true);
@@ -91,7 +93,10 @@ public final class KingdomGearEvents {
                 if(stack.isEmpty()||allowed(p,stack)) continue;
                 ItemStack returned=stack.copy();
                 p.setItemSlot(slot,ItemStack.EMPTY);
-                if(!p.getInventory().add(returned)&&!returned.isEmpty()) p.drop(returned,false);
+                if(!p.getInventory().add(returned)&&!returned.isEmpty()) {
+                    var dropped=p.drop(returned,false);
+                    if(dropped!=null) dropped.setTarget(p.getUUID());
+                }
                 denied(p,stack);
             }
         }
@@ -99,16 +104,16 @@ public final class KingdomGearEvents {
         Vec3 old=LAST_POS.put(p.getUUID(),p.position());
         SettlementData.Settlement s=data.primaryForPlayer(p.getUUID());
         if(!p.isCreative()&&!p.isSpectator()&&data.isRecruit(s,p.getUUID())
-            &&old!=null&&p.position().distanceToSqr(old)>0.04D) data.recruitActivity(p,1);
+            &&(old!=null&&p.position().distanceToSqr(old)>0.04D || p.tickCount-LAST_ACTION.getOrDefault(p.getUUID(),-10000)<100)) data.recruitActivity(p,1);
         var status=new SettlementNetworking.GearStatusS2C(data.equipmentTier(p.getUUID()).ordinal(),
             data.isRecruit(s,p.getUUID()),SettlementConfig.ENABLE_GEAR_REQUIREMENTS.get(),data.citizenshipStatus(p.getUUID()),xp(2),xp(3),xp(4),xp(5));
         if(!status.equals(LAST_STATUS.put(p.getUUID(),status))) PacketDistributor.sendToPlayer(p,status);
     }
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
-        LAST_STATUS.remove(e.getEntity().getUUID()); LAST_POS.remove(e.getEntity().getUUID());
+        LAST_STATUS.remove(e.getEntity().getUUID()); LAST_POS.remove(e.getEntity().getUUID()); LAST_ACTION.remove(e.getEntity().getUUID());
     }
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
-        UUID id=e.getEntity().getUUID(); LAST_STATUS.remove(id); LAST_POS.remove(id); LAST_NOTICE.remove(id);
+        UUID id=e.getEntity().getUUID(); LAST_STATUS.remove(id); LAST_POS.remove(id); LAST_NOTICE.remove(id); LAST_ACTION.remove(id);
     }
     public static int citizenshipSupplies(ServerPlayer p,SettlementData data,SettlementData.Settlement s) {
         if(!data.isRecruit(s,p.getUUID())||p.isCreative()||p.isSpectator()) return 0;
@@ -121,12 +126,13 @@ public final class KingdomGearEvents {
         if(!(e.getPlayer() instanceof ServerPlayer p)||e.getRight().isEmpty()||e.getLeft().isEmpty()) return;
         ItemStack left=e.getLeft(), right=e.getRight();
         boolean books=left.is(Items.ENCHANTED_BOOK);
-        if(!right.is(Items.ENCHANTED_BOOK)) return;
+        boolean repair=left.isDamageableItem() && left.is(right.getItem());
+        if(!right.is(Items.ENCHANTED_BOOK) && !repair) return;
         var existing=EnchantmentHelper.getEnchantmentsForCrafting(left);
         var additions=EnchantmentHelper.getEnchantmentsForCrafting(right);
         Map<Holder<Enchantment>,Integer> merged=new LinkedHashMap<>();
         for(var ent:existing.entrySet()) merged.put(ent.getKey(),ent.getIntValue());
-        boolean extended=false, changed=false;
+        boolean extended=KingdomGear.xpTier(left)>0, changed=false;
         for(var ent:additions.entrySet()) {
             var enchant=ent.getKey(); int incoming=ent.getIntValue();
             int vanilla=enchant.value().getMaxLevel(); String id=KingdomGear.enchantId(enchant);
@@ -140,8 +146,12 @@ public final class KingdomGearEvents {
             merged.put(enchant,result); changed=true;
         }
         if(!extended) return;
-        if(!changed) { e.setCanceled(true); return; }
         ItemStack out=left.copyWithCount(1);
+        if(repair) {
+            int repaired=Math.max(0,left.getDamageValue()-(right.getMaxDamage()-right.getDamageValue())-left.getMaxDamage()*12/100);
+            if(repaired<left.getDamageValue()) { out.setDamageValue(repaired); changed=true; }
+        }
+        if(!changed) { e.setCanceled(true); return; }
         EnchantmentHelper.updateEnchantments(out,m -> merged.forEach(m::set));
         if(e.getName()!=null) {
             if(e.getName().isBlank()) out.remove(DataComponents.CUSTOM_NAME);
