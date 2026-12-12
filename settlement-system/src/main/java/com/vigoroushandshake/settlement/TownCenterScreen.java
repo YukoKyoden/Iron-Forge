@@ -33,7 +33,7 @@ public final class TownCenterScreen extends Screen {
     @Override
     protected void init() {
         int x=left(), y=top();
-        String[] tabs={"Overview","Legacy","Buildings","Raids","Threat","Members"};
+        String[] tabs={"Overview","Project","Buildings","Raids","Threat","Members"};
         for(int i=0;i<tabs.length;i++){
             final int selected=i;
             this.addRenderableWidget(Button.builder(Component.literal(tabs[i]),b->{tab=selected;rebuildWidgets();})
@@ -47,7 +47,7 @@ public final class TownCenterScreen extends Screen {
         if(data==null) return;
         switch(tab){
             case 0 -> initOverview(x,y);
-            case 1 -> initVault(x,y);
+            case 1 -> initProject(x,y);
             case 2 -> initBuildings(x,y);
             case 3 -> initRaids(x,y);
             case 4 -> initThreat(x,y);
@@ -233,10 +233,11 @@ public final class TownCenterScreen extends Screen {
                 if(data.owner()) g.drawString(font,"Rename your settlement using the field below.",x+18,y+211,0xFFAAAAAA);
             }
             case 1 -> {
-                g.drawString(font,"LEGACY SUPPLIES  •  WITHDRAW ONLY",x+18,y+88,0xFFFFD55F,true);
-                g.drawString(font,"This container is retained only so existing worlds can recover items stored before 0.7.0.",x+18,y+112,0xFFE0E0E0);
-                g.drawString(font,"New items cannot be deposited. Blueprint, tower and ballista construction now use the builder's personal inventory.",x+18,y+140,0xFFAAAAAA);
-                g.drawString(font,"Kingdom upgrade materials are contributed directly to the active project; there is no communal progression warehouse.",x+18,y+168,0xFFAAAAAA);
+                g.drawString(font,"CURRENT KINGDOM PROJECT",x+18,y+88,0xFFFFD55F,true);
+                g.drawString(font,"Required materials: "+data.promotionCost(),x+18,y+108,0xFFE0E0E0);
+                g.drawString(font,"PROJECT CHECKLIST",x+18,y+137,0xFFFFD55F,true);
+                g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+153,470,0xFFE0E0E0);
+                g.drawWordWrap(font,Component.literal("Members contribute from personal inventories. Materials are saved to this upgrade project, not a communal warehouse, and remain committed if a promotion defense fails."),x+18,y+246,470,0xFFAAAAAA);
             }
             case 2 -> {
                 g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFFFFD55F,true);
