@@ -1,4 +1,4 @@
-# The Vigorous Handshake — Settlement System 0.6.0 development build
+# The Vigorous Handshake — Settlement System 0.6.2 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
 
@@ -76,3 +76,9 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - The existing player-vs-player challenge remains a separate legacy presence-based contest. Scheduled PvP vulnerability windows are not yet implemented; ordinary claims remain permanently protected in this build.
 - This is a development build. Test on a copied world before use on the live SMP.
 - Build with `gradle clean build`; the build runs settlement math assertions.
+
+
+## Visual resource repair (0.6.2)
+- Replaced three malformed PNG assets (`marker_wood`, `marker_green`, `marker_redstone`) that caused Minecraft's pink-and-black missing-texture checkerboard.
+- Revalidated every Settlement System PNG and all block model texture references.
+- Refined the Settlement Core silhouette with a layered pedestal, bronze frame, corner braces and raised teal crystal.
