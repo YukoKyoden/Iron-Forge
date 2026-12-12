@@ -1,6 +1,9 @@
 package com.vigoroushandshake.settlement;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -16,6 +19,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentProvider;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 
 /** Player-local, kingdom-driven hostile difficulty. It never uses distance from a settlement. */
@@ -144,6 +149,7 @@ public final class SettlementDifficulty {
         equip(mob, EquipmentSlot.CHEST, chest);
         equip(mob, EquipmentSlot.LEGS, legs);
         equip(mob, EquipmentSlot.FEET, boots);
+        if (level >= 3 && mob.level() instanceof ServerLevel serverLevel) enchantOnePiece(mob, tier, serverLevel);
 
         if (mob instanceof Zombie && mob.getRandom().nextFloat() < 0.6F) {
             ItemStack weapon = level >= 4
@@ -159,6 +165,31 @@ public final class SettlementDifficulty {
         } else if (mob instanceof Pillager && level >= 3) {
             mob.setDropChance(EquipmentSlot.MAINHAND, 0.06F);
         }
+    }
+
+    private static void enchantOnePiece(Mob mob, SettlementTier tier, ServerLevel level) {
+        float chance = switch (tier) {
+            case STRONGHOLD -> 0.05F;
+            case SUMMIT -> 0.12F;
+            case PINNACLE -> 0.18F;
+            default -> 0.0F;
+        };
+        if (level.random.nextFloat() >= chance) return;
+        java.util.List<EquipmentSlot> slots = java.util.List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND);
+        java.util.List<EquipmentSlot> eligible = new java.util.ArrayList<>();
+        for (EquipmentSlot slot : slots) {
+            ItemStack stack = mob.getItemBySlot(slot);
+            if (!stack.isEmpty() && EnchantmentHelper.canStoreEnchantments(stack)) eligible.add(slot);
+        }
+        if (eligible.isEmpty()) return;
+        EquipmentSlot chosen = eligible.get(level.random.nextInt(eligible.size()));
+        ItemStack stack = mob.getItemBySlot(chosen);
+        ResourceKey<EnchantmentProvider> provider = ResourceKey.create(Registries.ENCHANTMENT_PROVIDER,
+            ResourceLocation.parse("minecraft:mob_spawn_equipment"));
+        EnchantmentHelper.enchantItemFromProvider(stack, level.registryAccess(), provider,
+            level.getCurrentDifficultyAt(mob.blockPosition()), level.random);
+        mob.setItemSlot(chosen, stack);
     }
 
     private static void equip(Mob mob, EquipmentSlot slot, ItemStack stack) {
