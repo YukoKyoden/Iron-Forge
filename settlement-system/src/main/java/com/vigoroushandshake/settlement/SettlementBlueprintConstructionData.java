@@ -12,6 +12,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -205,15 +206,17 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             toBuild.add(placement);
         }
         if (toBuild.isEmpty()) return false;
-        // Every defense tower has a flat 64-plank construction cost, paid from the shared Town Center stock.
-        // Each additional tower therefore adds another 64 planks to the kingdom's total defense investment.
-        Map<String, Integer> required = plankCost
-            ? Map.of("minecraft:oak_planks", 64) : requirements(toBuild);
-        if (required.isEmpty()) return false;
+        // Every defense tower costs exactly 64 planks, paid from the shared Town Center stock.
+        // Any vanilla plank type is accepted; the withdrawn wood types are preserved for refunds.
+        Map<String, Integer> required;
         if (plankCost) {
-            if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)
-                || !core.withdrawMaterials(required)) return false;
-        } else if (!consumeMaterials(player.getInventory(), required)) return false;
+            if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) return false;
+            required = core.withdrawPlanks(64);
+            if (required.isEmpty()) return false;
+        } else {
+            required = requirements(toBuild);
+            if (required.isEmpty() || !consumeMaterials(player.getInventory(), required)) return false;
+        }
 
         Project project = new Project(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             List.copyOf(toBuild), new LinkedHashMap<>(required), 0, false, "Building",
@@ -520,7 +523,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             }
             BlockState existing = level.getBlockState(pos);
             String itemId = placement.itemId();
-            String reservedItemId = project.structureType.isEmpty() ? itemId : "minecraft:oak_planks";
+            String reservedItemId = project.structureType.isEmpty() ? itemId : firstReservedPlank(project.reservedMaterials);
             if (existing.equals(desired)) {
                 refundProjectOne(project, server, level, settlement.center, reservedItemId);
                 decrement(project.reservedMaterials, reservedItemId);
@@ -559,6 +562,19 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             }
             setDirty();
         }
+    }
+
+    private static String firstReservedPlank(Map<String, Integer> materials) {
+        for (Map.Entry<String, Integer> entry : materials.entrySet()) {
+            if (entry.getValue() <= 0) continue;
+            try {
+                Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey()));
+                if (item != Items.AIR && new ItemStack(item).is(ItemTags.PLANKS)) return entry.getKey();
+            } catch (RuntimeException ignored) {
+                // Skip stale or invalid item identifiers in an older saved project.
+            }
+        }
+        return "minecraft:oak_planks";
     }
 
     private static void decrement(Map<String, Integer> materials, String itemId) {
