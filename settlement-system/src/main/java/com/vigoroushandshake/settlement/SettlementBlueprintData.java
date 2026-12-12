@@ -58,7 +58,7 @@ public final class SettlementBlueprintData extends SavedData {
             for (int z = 0; z < sizeZ; z++) {
                 BlockPos column = new BlockPos(minX + x, minY, minZ + z);
                 if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                    column.getX(), column.getZ(), settlement.tier().radius)) return null;
+                    column.getX(), column.getZ(), settlement.territoryRadius())) return null;
                 for (int y = 0; y < sizeY; y++) {
                     BlockPos samplePos = new BlockPos(minX + x, minY + y, minZ + z);
                     if (!level.hasChunkAt(samplePos)) return null;

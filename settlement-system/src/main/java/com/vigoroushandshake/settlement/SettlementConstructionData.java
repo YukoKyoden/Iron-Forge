@@ -112,7 +112,7 @@ public final class SettlementConstructionData extends SavedData {
         List<BlockPos> toBuild = new ArrayList<>();
         for (BlockPos pos : positions) {
             if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                    pos.getX(), pos.getZ(), settlement.tier().radius)) return false;
+                    pos.getX(), pos.getZ(), settlement.territoryRadius())) return false;
             if (!level.hasChunkAt(pos)) {
                 toBuild.add(pos);
                 continue;
