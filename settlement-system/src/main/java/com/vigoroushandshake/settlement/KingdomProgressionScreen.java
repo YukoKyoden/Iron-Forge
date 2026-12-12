@@ -179,8 +179,12 @@ public final class KingdomProgressionScreen extends Screen {
             + tier.requiredWatchtowers + "   •   Raid waves: " + tier.raidWaves, x, y + 147, 0xFFE0E0E0);
         g.drawWordWrap(this.font, Component.literal("World threat: " + tier.threatDescription),
             x, y + 163, width, 0xFFCCCCCC);
+        g.drawString(this.font, "Enemy health: " + String.format(java.util.Locale.ROOT, "%.2fx", tier.healthMultiplier())
+            + "   •   Elite: " + tier.eliteChanceLabel(), x, y + 184, 0xFFE0E0E0);
+        g.drawString(this.font, "Champions: " + tier.championChanceLabel() + "   •   Invaders: " + tier.invaderChanceLabel(),
+            x, y + 198, 0xFFE0E0E0);
         g.drawWordWrap(this.font, Component.literal("Unlocks: " + tier.unlockSummary()),
-            x, y + 184, width, 0xFFCCCCCC);
+            x, y + 213, width, 0xFFCCCCCC);
         g.drawString(this.font, "REQUIREMENTS TO ADVANCE", x, y + 211, 0xFFFFD55F, true);
     }
 
@@ -194,14 +198,16 @@ public final class KingdomProgressionScreen extends Screen {
             x, y + 171, 0xFFE0E0E0);
         g.drawString(this.font, "Raid waves: " + tier.raidWaves + "   •   Enemy health: "
             + String.format(java.util.Locale.ROOT, "%.2fx", tier.healthMultiplier()), x, y + 187, 0xFFE0E0E0);
+        g.drawString(this.font, "Elite: " + tier.eliteChanceLabel() + "   •   Champions: "
+            + tier.championChanceLabel() + "   •   Invaders: " + tier.invaderChanceLabel(), x, y + 203, 0xFFE0E0E0);
         g.drawWordWrap(this.font, Component.literal("World threat: " + tier.threatDescription),
-            x, y + 207, width, 0xFFCCCCCC);
+            x, y + 222, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Equipment: " + tier.equipmentSummary()),
-            x, y + 239, width, 0xFFCCCCCC);
+            x, y + 254, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Loot: " + tier.lootSummary()),
-            x, y + 271, width, 0xFFCCCCCC);
+            x, y + 286, width, 0xFFCCCCCC);
         g.drawWordWrap(this.font, Component.literal("Unlocks: " + tier.unlockSummary()),
-            x, y + 303, width, 0xFFCCCCCC);
+            x, y + 318, width, 0xFFCCCCCC);
     }
 
     @Override
