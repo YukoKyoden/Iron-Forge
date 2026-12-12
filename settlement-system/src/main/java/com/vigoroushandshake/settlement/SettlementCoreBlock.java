@@ -67,7 +67,6 @@ public final class SettlementCoreBlock extends BaseEntityBlock {
             return InteractionResult.FAIL;
         }
         SettlementNetworking.sendTownCenter(serverPlayer, settlement);
-        serverPlayer.openMenu(core);
         return InteractionResult.CONSUME;
     }
 }
