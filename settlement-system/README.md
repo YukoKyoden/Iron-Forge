@@ -8,8 +8,9 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Rebuilt the Living marker as a raised timber planter with visible soil and several smaller foliage clusters instead of a single bright green block.
 - Added consistent plinths, metal bands, corner reinforcement and small face plaques to the crate-style markers.
 - Refined the Industry marker into a reinforced workshop/forge marker, the Defense marker into a shield-faced stone plinth, the Watchtower marker into a stone-and-timber lookout, the Gatehouse marker into a framed stone entrance, the Ballista marker into a clearer siege-engine silhouette, and the Trap marker into a low pressure-plate assembly.
-- Kept the Settlement Core model and its slate/bronze/teal look unchanged.
-- Updated wood and redstone textures for clearer material definition; added a soil texture for the Living planter.
+- Kept the Settlement Core model and its slate/bronze/teal look unchanged; regenerated its teal crystal glow PNG with valid PNG checksums while preserving the same visual direction.
+- Updated wood, moss, redstone and core-glow pixel-art textures for clearer material definition; added a soil texture for the Living planter.
+- Validated all 12 bundled block PNGs and all 8 block-model JSON files; every model texture reference resolves.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
