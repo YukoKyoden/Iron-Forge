@@ -496,6 +496,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                     completedTowerBlocks.put(towerKey(project.dimension, project.structureAnchor),
                         List.copyOf(project.structureBlocks));
                     BuildingRequirements.refreshNearby(level, BlockPos.of(project.structureAnchor), settlements);
+                    SettlementNetworking.sendTownCenterToMembers(server, settlement);
                     notifyOwner(server, project.owner, (project.structureType.equals("ballista") ? "Ballista tower" : "Watchtower")
                         + " scaffold completed for " + settlement.name + ". You can now build around and above it.");
                 } else {
@@ -553,6 +554,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                         List.copyOf(project.structureBlocks));
                     BlockPos anchor = BlockPos.of(project.structureAnchor);
                     BuildingRequirements.refreshNearby(level, anchor, settlements);
+                    SettlementNetworking.sendTownCenterToMembers(server, settlement);
                     notifyOwner(server, project.owner, (project.structureType.equals("ballista") ? "Ballista tower" : "Watchtower")
                         + " scaffold completed for " + settlement.name + ". You can now build around and above it.");
                 } else {
