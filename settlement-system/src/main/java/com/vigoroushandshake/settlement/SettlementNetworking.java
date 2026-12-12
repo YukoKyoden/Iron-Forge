@@ -348,9 +348,7 @@ public final class SettlementNetworking {
     }
 
     private static String projectStatus(ServerPlayer player, SettlementData.Settlement settlement) {
-        String blueprint = SettlementBlueprintConstructionData.get(player.server).status(settlement);
-        String legacy = SettlementConstructionData.get(player.server).status(settlement);
-        String status = blueprint.startsWith("No active") ? legacy : blueprint;
+        String status = SettlementBlueprintConstructionData.get(player.server).status(settlement);
         return status.length() > 240 ? status.substring(0, 240) : status;
     }
 
@@ -589,8 +587,7 @@ public final class SettlementNetworking {
             case 11 -> {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only managers can manage construction.";
                 else {
-                    boolean resumed = SettlementBlueprintConstructionData.get(player.server).resume(settlement)
-                        || SettlementConstructionData.get(player.server).resume(settlement);
+                    boolean resumed = SettlementBlueprintConstructionData.get(player.server).resume(settlement);
                     ok = resumed; message = resumed ? "Construction resumed." : "No paused project was found.";
                 }
             }
@@ -598,14 +595,11 @@ public final class SettlementNetworking {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only managers can manage construction.";
                 else {
                     SettlementBlueprintConstructionData projects = SettlementBlueprintConstructionData.get(player.server);
-                    boolean hasBlueprint = projects.hasProject(settlement);
-                    boolean cancelledBlueprint = hasBlueprint && projects.cancel(settlement, player.server);
-                    if (hasBlueprint && !cancelledBlueprint) message = "Load the Town Center chunk before cancelling so reserved materials can be returned.";
-                    else {
-                        boolean legacy = SettlementConstructionData.get(player.server).cancel(settlement);
-                        ok = cancelledBlueprint || legacy;
-                        message = ok ? "Construction cancelled. Unplaced reserved materials were returned." : "No active construction project.";
-                    }
+                    boolean hasProject = projects.hasProject(settlement);
+                    ok = hasProject && projects.cancel(settlement, player.server);
+                    message = ok ? "Construction cancelled. Unplaced reserved materials were returned."
+                        : hasProject ? "Load the Town Center chunk before cancelling so reserved materials can be returned."
+                        : "No active construction project.";
                 }
             }
             case 13 -> {
