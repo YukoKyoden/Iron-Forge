@@ -68,14 +68,9 @@ public final class TownCenterScreen extends Screen {
         }
         this.addRenderableWidget(Button.builder(Component.literal(data.home()?"Home Settlement":"Set as Home"),b->action(5,"",false))
             .bounds(x+18,y+252,132,22).build());
-        if(data.canManage()){
-            this.addRenderableWidget(Button.builder(Component.literal("Blueprint Workshop"),b->SettlementClient.openWorkshop())
-                .bounds(x+160,y+252,190,22).build());
-        }
-        Button legacy = Button.builder(Component.literal("Legacy Supplies"),b->action(0,"",false))
-            .bounds(x+360,y+252,142,22).build();
-        legacy.active = data.canManage();
-        this.addRenderableWidget(legacy);
+        Button inventory = Button.builder(Component.literal("Core Inventory"),b->action(0,"",false))
+            .bounds(x+160,y+252,190,22).build();
+        this.addRenderableWidget(inventory);
         this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
             .bounds(x+360,y+282,142,22).build());
         if(data.canManage()){
