@@ -274,6 +274,7 @@ public final class SettlementData extends SavedData {
             return false;
         }
         s.buildings.put(pos.asLong(), type);
+        s.activeIndex = null;
         s.inactiveBuildings.add(pos.asLong());
         if (type.equals("ballista")) s.ballistaLevels.put(pos.asLong(), 1);
         setDirty();
@@ -284,7 +285,7 @@ public final class SettlementData extends SavedData {
         if (s == null || !s.buildings.containsKey(pos.asLong())) return false;
         boolean changed = active ? s.inactiveBuildings.remove(pos.asLong())
                                  : s.inactiveBuildings.add(pos.asLong());
-        if (changed) setDirty();
+        if (changed) { s.activeIndex = null; setDirty(); }
         return changed;
     }
 
@@ -399,6 +400,7 @@ public final class SettlementData extends SavedData {
             if (!s.dimension.equals(dimension)) continue;
             long key = pos.asLong();
             boolean changed = s.buildings.remove(key) != null;
+            s.activeIndex = null;
             changed |= s.inactiveBuildings.remove(key);
             changed |= s.ballistaLevels.remove(key) != null;
             changed |= s.towerPlatformYs.remove(key) != null;
@@ -777,12 +779,21 @@ public final class SettlementData extends SavedData {
             for (String value : buildings.values()) if (BuildingType.isDefensiveStructure(value)) n++;
             return n;
         }
-        public List<BlockPos> positions(String type) {
-            List<BlockPos> result = new ArrayList<>();
-            for (var entry : buildings.entrySet()) {
-                if (entry.getValue().equals(type) && !inactiveBuildings.contains(entry.getKey())) result.add(BlockPos.of(entry.getKey()));
+        private Map<String, List<BlockPos>> activeIndex;
+        private Map<String, List<BlockPos>> activeIndex() {
+            if (activeIndex == null) {
+                Map<String, List<BlockPos>> index = new HashMap<>();
+                for (var entry : buildings.entrySet()) {
+                    if (!inactiveBuildings.contains(entry.getKey()))
+                        index.computeIfAbsent(entry.getValue(), k -> new ArrayList<>()).add(BlockPos.of(entry.getKey()));
+                }
+                index.replaceAll((k,v) -> List.copyOf(v));
+                activeIndex = index;
             }
-            return result;
+            return activeIndex;
+        }
+        public List<BlockPos> positions(String type) {
+            return activeIndex().getOrDefault(type, List.of());
         }
         public List<BlockPos> registeredPositions(String type) {
             List<BlockPos> result = new ArrayList<>();
@@ -796,13 +807,7 @@ public final class SettlementData extends SavedData {
         public int pendingBuildingCount() { return inactiveBuildings.size(); }
         public float coreIntegrity() { return coreIntegrity; }
         public float maxCoreIntegrity() { return 100.0F + tier * 50.0F; }
-        public int count(String type) {
-            int n = 0;
-            for (var entry : buildings.entrySet()) {
-                if (entry.getValue().equals(type) && !inactiveBuildings.contains(entry.getKey())) n++;
-            }
-            return n;
-        }
+        public int count(String type) { return positions(type).size(); }
         public int pendingCount(String type) {
             int n = 0;
             for (var entry : buildings.entrySet()) {
