@@ -72,8 +72,10 @@ public final class TownCenterScreen extends Screen {
             this.addRenderableWidget(Button.builder(Component.literal("Blueprint Workshop"),b->SettlementClient.openWorkshop())
                 .bounds(x+160,y+252,190,22).build());
         }
-        this.addRenderableWidget(Button.builder(Component.literal("Legacy Supplies"),b->action(0,"",false))
-            .bounds(x+360,y+252,142,22).build());
+        Button legacy = Button.builder(Component.literal("Legacy Supplies"),b->action(0,"",false))
+            .bounds(x+360,y+252,142,22).build();
+        legacy.active = data.canManage();
+        this.addRenderableWidget(legacy);
         this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
             .bounds(x+360,y+282,142,22).build());
         if(data.canManage()){
@@ -90,9 +92,9 @@ public final class TownCenterScreen extends Screen {
         }
     }
 
-    private void initVault(int x,int y) {
-        this.addRenderableWidget(Button.builder(Component.literal("Withdraw Old Items"),b->action(0,"",false))
-            .bounds(x+18,y+224,180,24).build());
+    private void initProject(int x,int y) {
+        this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
+            .bounds(x+344,y+282,158,22).build());
     }
 
     private void initBuildings(int x,int y) {
@@ -194,7 +196,7 @@ public final class TownCenterScreen extends Screen {
         if(data!=null && tab==5) renderMemberRowBackgrounds(g,x,y);
         super.render(g,mouseX,mouseY,partialTick);
         // Draw custom copy after widgets so it stays in the crisp foreground GUI layer.
-        g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.CORE.get()),x+17,y+11);
+        g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.SILVER_COIN.get()),x+17,y+11);
         g.drawString(this.font,"Town Center",x+39,y+12,0xFFFFD55F,true);
         g.drawString(this.font,data==null?"Settlement management":data.name()+"  •  "+data.tier(),x+39,y+25,0xFFE0E0E0,true);
         if(data!=null) renderTab(g,x,y);
