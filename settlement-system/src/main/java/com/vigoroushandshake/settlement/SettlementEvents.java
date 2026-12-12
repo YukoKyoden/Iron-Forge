@@ -10,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -248,6 +250,21 @@ public final class SettlementEvents {
         if (candidates.isEmpty() && rare) candidates = fallback;
         if (candidates.isEmpty()) return ItemStack.EMPTY;
         return new ItemStack(candidates.get(level.random.nextInt(candidates.size())));
+    }
+
+    /** A registered Farm gently improves crop growth nearby without tracking harvests or food stores. */
+    public static void onCropGrow(BlockEvent.CropGrowEvent.Pre event) {
+        if (!(event.getLevel() instanceof ServerLevel level)
+                || !(event.getState().getBlock() instanceof CropBlock)
+                || level.random.nextFloat() >= 0.15F) return;
+        BlockPos cropPos = event.getPos();
+        SettlementData.Settlement settlement = SettlementData.get(level.getServer())
+            .findAt(level.dimension().location(), cropPos);
+        if (settlement == null || settlement.count("farm") == 0) return;
+        boolean nearFarm = settlement.positions("farm").stream().anyMatch(farm ->
+            (farm.getX() - cropPos.getX()) * (farm.getX() - cropPos.getX())
+            + (farm.getZ() - cropPos.getZ()) * (farm.getZ() - cropPos.getZ()) <= 24 * 24);
+        if (nearFarm) event.setResult(net.neoforged.bus.api.Event.Result.ALLOW);
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
