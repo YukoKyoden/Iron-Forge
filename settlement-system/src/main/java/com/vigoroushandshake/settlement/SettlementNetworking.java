@@ -394,7 +394,7 @@ public final class SettlementNetworking {
             settlement.treasuryValue(), data.prosperityLabel(settlement), data.renownLabel(settlement),
             prosperityScore, renownScore,
             settlement.center.getX(), settlement.center.getY(), settlement.center.getZ(),
-            owner, canManage, owner && data.canUpgrade(settlement) && !activeRaid && settlement.coreIntegrity() > 0,
+            owner, canManage, data.canUpgrade(settlement) && !activeRaid && settlement.coreIntegrity() > 0,
             activeRaid, data.isHome(player.getUUID(), settlement),
             settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, members));
         sendKingdomMapToPlayer(player);
@@ -625,6 +625,7 @@ public final class SettlementNetworking {
             case 15 -> {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can start a raid.";
                 else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before starting another raid.";
+                else if (data.canUpgrade(settlement)) message = "The promotion challenge is ready. Start it from the Raids tab.";
                 else {
                     ok = SettlementRaidManager.startStandard(player, settlement);
                     message = ok ? "Raid started. Defend your Town Center!" : "A raid is already active or could not be started.";

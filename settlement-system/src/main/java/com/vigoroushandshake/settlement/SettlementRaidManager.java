@@ -50,6 +50,7 @@ public final class SettlementRaidManager {
         RaidStore.get(server);
         SettlementData data = SettlementData.get(server);
         if (!data.canManage(settlement, player.getUUID()) || settlement.coreIntegrity() <= 0.0F
+            || data.canUpgrade(settlement)
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         int waves = settlement.tier().raidWaves;
         if (waves <= 0) return false;

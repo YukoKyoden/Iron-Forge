@@ -109,7 +109,7 @@ public final class TownCenterScreen extends Screen {
         if(data.canManage()){
             Button start=Button.builder(Component.literal("Start raid"),b->action(15,"",false))
                 .bounds(x+18,y+246,150,22).build();
-            start.active=!data.raidActive()&&data.coreHealth()>0;
+            start.active=!data.raidActive()&&data.coreHealth()>0&&!data.canUpgrade();
             this.addRenderableWidget(start);
         }
         if(data.owner()){
@@ -117,9 +117,9 @@ public final class TownCenterScreen extends Screen {
                 b->action(6,"",false)).bounds(x+176,y+246,190,22).build();
             promote.active=data.canUpgrade()&&!data.raidActive();
             this.addRenderableWidget(promote);
-            this.addRenderableWidget(Button.builder(Component.literal("Player raids: "+(data.playerRaids()?"ON":"OFF")),
+            this.addRenderableWidget(Button.builder(Component.literal("Player PvP: "+(data.playerRaids()?"ON":"OFF")),
                 b->action(9,"",!data.playerRaids())).bounds(x+18,y+278,180,22).build());
-            this.addRenderableWidget(Button.builder(Component.literal("Scheduled raids: "+(data.scheduledRaids()?"ON":"OFF")),
+            this.addRenderableWidget(Button.builder(Component.literal("Scheduled PvP: "+(data.scheduledRaids()?"ON":"OFF")),
                 b->action(10,"",!data.scheduledRaids())).bounds(x+208,y+278,190,22).build());
         }
     }
