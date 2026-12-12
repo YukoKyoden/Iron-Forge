@@ -62,7 +62,10 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
         if (level instanceof ServerLevel serverLevel) {
             SettlementData data = SettlementData.get(serverLevel.getServer());
             SettlementData.Settlement settlement = data.findAt(level.dimension().location(), getBlockPos());
-            if (settlement != null) data.setTreasuryValue(settlement, wealthScore());
+            if (settlement != null) {
+                data.setTreasuryValue(settlement, wealthScore());
+                SettlementNetworking.sendTownCenterToMembers(serverLevel.getServer(), settlement);
+            }
         }
     }
 
