@@ -50,7 +50,7 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Town: 128-block radius, 16 members, 12 building slots, 8 defensive-structure slots, 3 required watchtowers and 4 raid waves.
 - Kingdom: 256-block radius, 32 members, 24 building slots, 12 defensive-structure slots, 5 required watchtowers and 5 raid waves.
 - Required watchtower spacing increases with the next tier: 16 blocks for Settlement, 32 for Town and 48 for Kingdom.
-- Existing saved settlements keep their legacy claim radii (24/40/56/72) when first loaded on 0.6.6. A successful promotion expands the claim to the new tier radius only after checking that it will not overlap another settlement. New Outposts start at 32 blocks.
+- Existing Outpost, Settlement and Town claims keep their legacy radii (24/40/56) when first loaded on 0.6.6; a successful promotion expands them to the new tier radius only after overlap validation. Legacy Kingdoms safely expand from 72 to 256 blocks only when the larger claim does not overlap any other settlement; otherwise their original radius is preserved. New Outposts start at 32 blocks.
 - One owned settlement per player; players may join multiple settlements but designate only one Home Settlement.
 
 ### Raid progression and renown

@@ -432,15 +432,17 @@ public final class SettlementData extends SavedData {
 
     public static SettlementData load(CompoundTag tag, HolderLookup.Provider registries) {
         SettlementData data = new SettlementData();
+        Set<UUID> legacyKingdoms = new HashSet<>();
         ListTag list = tag.getList("settlements", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag st = list.getCompound(i);
             Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
             s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
-            // Existing worlds keep their original claim size until their next successful promotion.
+            // Existing worlds keep their original claim size. Legacy Kingdoms are safely expanded below only when no claim overlaps.
             s.territoryRadius = st.contains("territoryRadius") ? Math.max(1, Math.min(256, st.getInt("territoryRadius")))
                 : legacyTerritoryRadius(s.tier);
+            if (!st.contains("territoryRadius") && s.tier == SettlementTier.KINGDOM.ordinal()) legacyKingdoms.add(s.id);
             s.tierRaidVictories = Math.max(0, Math.min(9, st.getInt("tierRaidVictories")));
             s.treasuryValue = Math.max(0, Math.min(2_000_000, st.getInt("treasuryValue")));
             s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F + s.tier * 50.0F;
@@ -471,6 +473,23 @@ public final class SettlementData extends SavedData {
                 s.towerPlatformYs.put(p.getLong("pos"), p.getInt("y"));
             }
             data.settlementInsert(s);
+        }
+        for (Settlement candidate : data.settlements.values()) {
+            if (!legacyKingdoms.contains(candidate.id)) continue;
+            boolean overlaps = false;
+            for (Settlement other : data.settlements.values()) {
+                if (other.id.equals(candidate.id) || !other.dimension.equals(candidate.dimension)) continue;
+                int otherRadius = legacyKingdoms.contains(other.id) ? SettlementTier.KINGDOM.radius : other.territoryRadius();
+                if (SettlementMath.overlaps(candidate.center.getX(), candidate.center.getZ(), SettlementTier.KINGDOM.radius,
+                        other.center.getX(), other.center.getZ(), otherRadius)) {
+                    overlaps = true;
+                    break;
+                }
+            }
+            if (!overlaps) {
+                candidate.territoryRadius = SettlementTier.KINGDOM.radius;
+                data.setDirty();
+            }
         }
         ListTag homeList = tag.getList("homes", Tag.TAG_COMPOUND);
         for (int i = 0; i < homeList.size(); i++) {

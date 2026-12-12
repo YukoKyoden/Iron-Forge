@@ -6,7 +6,7 @@ This branch is an isolated development line containing three independent Minecra
 
 ## Settlement System 0.6.6
 - New territory radii are 32/64/128/256 blocks for Outpost/Settlement/Town/Kingdom. Building limits are 3/6/12/24, defense capacity is 2/4/8/12, and required watchtowers are 0/1/3/5.
-- Existing worlds preserve legacy claim radii (24/40/56/72) on first load. Claims expand only during a successful promotion after overlap validation.
+- Existing Outpost/Settlement/Town claims preserve legacy radii (24/40/56) until successful promotion. Legacy Kingdoms expand from 72 to 256 only when overlap checks prove the larger claim is safe.
 - Owners and stewards can start ordinary settlement-defense raids. Current-tier raid difficulty scales from two to five waves.
 - Nine successful raids unlock the promotion challenge. The next successful raid is the tenth and advances the settlement if building, tower, territory and vault requirements are satisfied.
 - Promotion materials are withdrawn from the Town Center vault; the owner pays the existing XP-level cost. A failed promotion raid leaves the payment committed for a retry.
