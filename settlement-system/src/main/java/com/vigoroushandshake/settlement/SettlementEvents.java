@@ -25,11 +25,14 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.EntityType;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -169,18 +172,50 @@ public final class SettlementEvents {
 
     public static void onAdvancementEarned(AdvancementEarnEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        String path = event.getAdvancement().id().getPath();
         SettlementData data = SettlementData.get(player.server);
         SettlementData.Settlement settlement = data.primaryForPlayer(player.getUUID());
         if (settlement == null) return;
-        if (path.endsWith("find_fortress") || path.contains("nether_fortress")) data.recordAchievement(settlement, "nether_fortress");
-        if (path.endsWith("loot_bastion") || path.contains("bastion")) data.recordAchievement(settlement, "bastion");
-        if (path.endsWith("kill_mob_near_sculk_catalyst") || path.contains("ancient_city")) data.recordAchievement(settlement, "ancient_city");
-        if (path.endsWith("elytra") || path.contains("end_city")) data.recordAchievement(settlement, "end_city");
-        if (path.endsWith("kill_wither")) data.recordAchievement(settlement, "wither_defeated");
-        if (path.endsWith("kill_dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
-        if (path.contains("end/") && path.contains("dragon")) data.recordAchievement(settlement, "ender_dragon_defeated");
+        recordAdvancementMilestone(data, settlement, event.getAdvancement().id().getPath());
         SettlementNetworking.sendTownCenterToMembers(player.server, settlement);
+    }
+
+    /** Import already-earned vanilla milestones when a player joins a kingdom after making progress. */
+    public static void onPlayerLoggedIn(PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        SettlementData data = SettlementData.get(player.server);
+        SettlementData.Settlement settlement = data.primaryForPlayer(player.getUUID());
+        if (settlement == null) return;
+        boolean changed = false;
+        var progress = player.server.getPlayerList().getPlayerAdvancements(player);
+        for (var advancement : player.server.getAdvancements().getAllAdvancements()) {
+            if (progress.getOrStartProgress(advancement).isDone()) {
+                changed |= recordAdvancementMilestone(data, settlement, advancement.id().getPath());
+            }
+        }
+        if (!settlement.hasAchievement("wither_defeated")
+                && player.getStats().getValue(Stats.ENTITY_KILLED.get(EntityType.WITHER)) > 0) {
+            data.recordAchievement(settlement, "wither_defeated");
+            changed = true;
+        }
+        if (!settlement.hasAchievement("ender_dragon_defeated")
+                && player.getStats().getValue(Stats.ENTITY_KILLED.get(EntityType.ENDER_DRAGON)) > 0) {
+            data.recordAchievement(settlement, "ender_dragon_defeated");
+            changed = true;
+        }
+        if (changed) SettlementNetworking.sendTownCenterToMembers(player.server, settlement);
+    }
+
+    private static boolean recordAdvancementMilestone(SettlementData data, SettlementData.Settlement settlement, String path) {
+        String milestone = null;
+        if (path.endsWith("find_fortress") || path.contains("nether_fortress")) milestone = "nether_fortress";
+        else if (path.endsWith("loot_bastion") || path.contains("bastion")) milestone = "bastion";
+        else if (path.endsWith("kill_mob_near_sculk_catalyst") || path.contains("ancient_city")) milestone = "ancient_city";
+        else if (path.endsWith("elytra") || path.contains("end_city")) milestone = "end_city";
+        else if (path.endsWith("kill_wither")) milestone = "wither_defeated";
+        else if (path.endsWith("kill_dragon") || (path.contains("end/") && path.contains("dragon"))) milestone = "ender_dragon_defeated";
+        if (milestone == null || settlement.hasAchievement(milestone)) return false;
+        data.recordAchievement(settlement, milestone);
+        return true;
     }
 
     public static void onLivingDeath(LivingDeathEvent event) {

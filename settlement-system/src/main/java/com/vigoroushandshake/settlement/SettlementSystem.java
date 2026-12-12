@@ -22,6 +22,7 @@ public final class SettlementSystem {
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onBreakSpeed);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onFinalizeSpawn);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onAdvancementEarned);
+        NeoForge.EVENT_BUS.addListener(SettlementEvents::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onLivingDrops);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onServerTick);
