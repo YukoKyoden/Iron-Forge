@@ -5,6 +5,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /** Server-side knobs for world difficulty, defenses and kingdom project costs. */
 public final class SettlementConfig {
     public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.IntValue CITIZEN_MINUTES, CITIZEN_MATERIALS;
+    public static final ModConfigSpec.IntValue XP_ASCENT, XP_STRONGHOLD, XP_SUMMIT, XP_PINNACLE;
+    public static final ModConfigSpec.IntValue COST_ASCENT, COST_STRONGHOLD, COST_SUMMIT, COST_PINNACLE;
+    public static final ModConfigSpec.BooleanValue ENABLE_GEAR_REQUIREMENTS;
     public static final ModConfigSpec.IntValue PLAYER_DIFFICULTY_RADIUS;
     public static final ModConfigSpec.IntValue DEFENSE_AURA_RADIUS;
     public static final ModConfigSpec.DoubleValue MAX_DEFENSE_SPAWN_SUPPRESSION;
@@ -20,6 +24,21 @@ public final class SettlementConfig {
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        builder.push("citizenship");
+        CITIZEN_MINUTES = builder.defineInRange("active_minutes", 120, 1, 1440);
+        CITIZEN_MATERIALS = builder.defineInRange("contributed_items", 16, 1, 64);
+        builder.pop();
+        builder.push("equipment");
+        ENABLE_GEAR_REQUIREMENTS = builder.define("enforce_kingdom_gear", true);
+        XP_ASCENT = builder.defineInRange("ascent_enchant_xp", 40, 31, 200);
+        XP_STRONGHOLD = builder.defineInRange("stronghold_enchant_xp", 50, 31, 200);
+        XP_SUMMIT = builder.defineInRange("summit_enchant_xp", 65, 31, 200);
+        XP_PINNACLE = builder.defineInRange("pinnacle_enchant_xp", 80, 31, 200);
+        COST_ASCENT = builder.defineInRange("ascent_anvil_cost", 8, 1, 100);
+        COST_STRONGHOLD = builder.defineInRange("stronghold_anvil_cost", 12, 1, 100);
+        COST_SUMMIT = builder.defineInRange("summit_anvil_cost", 16, 1, 100);
+        COST_PINNACLE = builder.defineInRange("pinnacle_anvil_cost", 20, 1, 100);
+        builder.pop();
         builder.push("world_difficulty");
         ENABLE_WORLD_DIFFICULTY = builder.comment("Scale natural hostile mobs using the nearest nearby player's Home Settlement tier.")
             .define("enable_world_difficulty", true);

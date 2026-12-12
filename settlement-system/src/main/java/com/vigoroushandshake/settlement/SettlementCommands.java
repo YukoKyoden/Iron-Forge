@@ -195,10 +195,6 @@ public final class SettlementCommands {
             player.sendSystemMessage(Component.literal("Repair the Town Center before starting another raid."));
             return 0;
         }
-        if (settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()) {
-            player.sendSystemMessage(Component.literal("Preparation raids are complete. Finish the requirements, then use /settlement upgrade for the promotion defense."));
-            return 0;
-        }
         if (!SettlementRaidManager.startStandard(player, settlement)) {
             player.sendSystemMessage(Component.literal("A raid is already active or could not be started."));
             return 0;

@@ -90,6 +90,7 @@ public final class SettlementCosts {
             if (entry.getKey() == Items.NETHER_STAR) data.recordAchievement(settlement, "nether_star_supplied");
             deposited += amount;
         }
+        data.recruitContribution(player, settlement, deposited);
         return deposited;
     }
 

@@ -50,7 +50,6 @@ public final class SettlementRaidManager {
         RaidStore.get(server);
         SettlementData data = SettlementData.get(server);
         if (!data.canManage(settlement, player.getUUID()) || settlement.coreIntegrity() <= 0.0F
-            || settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         int waves = settlement.tier().raidWaves;
         if (waves <= 0) return false;
@@ -655,6 +654,16 @@ public final class SettlementRaidManager {
         return closest;
     }
 
+    public static void recordRecruitKill(ServerPlayer player, net.minecraft.world.entity.Entity entity) {
+        SettlementData data = SettlementData.get(player.server);
+        for (Raid raid : RAIDS.values()) {
+            if (!entity.getTags().contains(raid.tag())) continue;
+            SettlementData.Settlement s = data.get(raid.settlement);
+            if (s != null && s.isMember(player.getUUID())) data.recruitRaidKill(player, s, raid.id);
+            break;
+        }
+    }
+
     private static void win(MinecraftServer server, SettlementData data,
                             SettlementData.Settlement settlement, Raid raid) {
         removeBossBar(raid);
@@ -666,7 +675,9 @@ public final class SettlementRaidManager {
             if (member != null && member.level().dimension().location().equals(settlement.dimension)
                     && member.distanceToSqr(settlement.center.getX() + 0.5D, settlement.center.getY() + 0.5D,
                         settlement.center.getZ() + 0.5D) <= 128.0D * 128.0D) {
+                data.recruitRaidWin(member, settlement, raid.id);
                 SettlementEconomy.giveCoins(member, coinReward);
+                KingdomGearEvents.raidReward(member, raid.targetTier);
             }
         }
         if (raid.promotion && data.upgrade(settlement)) {

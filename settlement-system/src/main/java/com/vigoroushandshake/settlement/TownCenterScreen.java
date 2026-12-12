@@ -115,7 +115,7 @@ public final class TownCenterScreen extends Screen {
         if(data.canManage()){
             Button start=Button.builder(Component.literal("Start raid"),b->action(15,"",false))
                 .bounds(x+18,y+246,150,22).build();
-            start.active=!data.raidActive()&&data.coreHealth()>0&&data.raidProgress()<data.raidGoal();
+            start.active=!data.raidActive()&&data.coreHealth()>0;
             this.addRenderableWidget(start);
         }
         if(data.owner()){

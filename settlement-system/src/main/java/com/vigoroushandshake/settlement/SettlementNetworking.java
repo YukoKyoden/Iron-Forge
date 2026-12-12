@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "5";
+    private static final String NETWORK_VERSION = "6";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
@@ -62,6 +62,8 @@ public final class SettlementNetworking {
         registrar.playToServer(UpgradeBallistaC2S.TYPE, UpgradeBallistaC2S.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> upgradeBallista(payload, context)));
 
+        registrar.playToClient(GearStatusS2C.TYPE, GearStatusS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(BlueprintListS2C.TYPE, BlueprintListS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(BlueprintDataS2C.TYPE, BlueprintDataS2C.STREAM_CODEC,
@@ -628,7 +630,6 @@ public final class SettlementNetworking {
             case 15 -> {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can start a raid.";
                 else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before starting another raid.";
-                else if (settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()) message = "Preparation raids are complete. Finish the remaining requirements and start the promotion defense.";
                 else {
                     ok = SettlementRaidManager.startStandard(player, settlement);
                     message = ok ? "Raid started. Defend your Town Center!" : "A raid is already active or could not be started.";
@@ -636,6 +637,9 @@ public final class SettlementNetworking {
             }
             case 16 -> {
                 int contributed = SettlementCosts.contribute(player, data, settlement);
+                if (contributed == 0 && data.isRecruit(settlement, player.getUUID())) {
+                    contributed = KingdomGearEvents.citizenshipSupplies(player, data, settlement);
+                }
                 ok = contributed > 0;
                 message = ok ? "Added " + contributed + " items to the " + settlement.tier().next().label
                     + " upgrade project. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next())
@@ -647,6 +651,17 @@ public final class SettlementNetworking {
         if ((action != 0 && action != 14) || !ok) sendTownCenterToMembers(player.server, settlement);
     }
 
+
+    public record GearStatusS2C(int tier, boolean recruit, boolean enabled, String status, int x2, int x3, int x4, int x5) implements CustomPacketPayload {
+        public static final Type<GearStatusS2C> TYPE = new Type<>(id("gear_status"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GearStatusS2C> STREAM_CODEC = StreamCodec.of(
+            (b,v) -> { b.writeVarInt(v.tier); b.writeBoolean(v.recruit); b.writeBoolean(v.enabled); b.writeUtf(v.status,256);
+                b.writeVarInt(v.x2); b.writeVarInt(v.x3); b.writeVarInt(v.x4); b.writeVarInt(v.x5); },
+            b -> new GearStatusS2C(b.readVarInt(),b.readBoolean(),b.readBoolean(),b.readUtf(256),
+                b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+        public int xp(int t) { return switch(t) { case 2 -> x2; case 3 -> x3; case 4 -> x4; case 5 -> x5; default -> 0; }; }
+    }
 
     public record RequestBlueprintListC2S() implements CustomPacketPayload {
         public static final Type<RequestBlueprintListC2S> TYPE = new Type<>(id("request_blueprint_list"));

@@ -48,7 +48,7 @@ public final class SettlementEvents {
         SettlementData data = SettlementData.get(level.getServer());
 
         if (state.is(SettlementBlocks.CORE.get())) {
-            if (data.ownedBy(player.getUUID()) != null || data.overlaps(level.dimension().location(), pos, SettlementTier.HAVEN)) {
+            if (data.primaryForPlayer(player.getUUID()) != null || data.overlaps(level.dimension().location(), pos, SettlementTier.HAVEN)) {
                 rejectPlacement(event, player, "You already own a settlement or this territory overlaps another.");
                 return;
             }
@@ -233,6 +233,7 @@ public final class SettlementEvents {
 
     public static void onLivingDeath(LivingDeathEvent event) {
         if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
+        SettlementRaidManager.recordRecruitKill(killer, event.getEntity());
         SettlementEconomy economy = SettlementEconomy.get(killer.server);
         if (event.getEntity() instanceof Pillager) economy.recordPillagerKill(killer.getUUID());
         if (event.getEntity() instanceof ServerPlayer target) economy.claimBounty(killer, target);

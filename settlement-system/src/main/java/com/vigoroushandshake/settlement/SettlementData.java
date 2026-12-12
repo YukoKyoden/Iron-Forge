@@ -51,6 +51,75 @@ public final class SettlementData extends SavedData {
         return highest;
     }
 
+    public SettlementTier equipmentTier(UUID player) {
+        Settlement s = primaryForPlayer(player);
+        return s == null || s.recruits.containsKey(player) ? SettlementTier.HAVEN : s.tier();
+    }
+
+    public boolean isRecruit(Settlement s, UUID player) {
+        return s != null && s.recruits.containsKey(player);
+    }
+
+    public void recruitActivity(ServerPlayer player, int seconds) {
+        Settlement s = primaryForPlayer(player.getUUID());
+        if (s == null) return;
+        Recruit r = s.recruits.get(player.getUUID());
+        if (r == null) return;
+        r.seconds = Math.min(86400, r.seconds + seconds);
+        finishRecruit(player, s, r);
+        setDirty();
+    }
+
+    public void recruitContribution(ServerPlayer player, Settlement s, int amount) {
+        Recruit r = s.recruits.get(player.getUUID());
+        if (r == null || amount <= 0) return;
+        r.materials = Math.min(4096, r.materials + amount);
+        finishRecruit(player, s, r);
+        setDirty();
+    }
+
+    public void recruitRaidKill(ServerPlayer player, Settlement s, UUID raidId) {
+        Recruit r = s.recruits.get(player.getUUID());
+        if (r == null) return;
+        r.participatedRaid = raidId;
+        setDirty();
+    }
+
+    public void recruitRaidWin(ServerPlayer player, Settlement s, UUID raidId) {
+        Recruit r = s.recruits.get(player.getUUID());
+        if (r == null || !raidId.equals(r.participatedRaid)) return;
+        r.defended = true;
+        r.participatedRaid = null;
+        finishRecruit(player, s, r);
+        setDirty();
+    }
+
+    public String citizenshipStatus(UUID player) {
+        Settlement s = primaryForPlayer(player);
+        if (s == null) return "Independent";
+        Recruit r = s.recruits.get(player);
+        if (r == null) return s.owner.equals(player) ? "Leader" : "Citizen";
+        return "Recruit: " + Math.min(r.seconds / 60, SettlementConfig.CITIZEN_MINUTES.get()) + "/"
+            + SettlementConfig.CITIZEN_MINUTES.get() + " min active, "
+            + Math.min(r.materials, SettlementConfig.CITIZEN_MATERIALS.get()) + "/"
+            + SettlementConfig.CITIZEN_MATERIALS.get() + " materials, defense " + (r.defended ? "complete" : "pending");
+    }
+
+    private void finishRecruit(ServerPlayer player, Settlement s, Recruit r) {
+        if (r.seconds >= SettlementConfig.CITIZEN_MINUTES.get() * 60
+                && r.materials >= SettlementConfig.CITIZEN_MATERIALS.get() && r.defended) {
+            s.recruits.remove(player.getUUID());
+            player.sendSystemMessage(Component.literal("You are now a citizen of " + s.name
+                + ". Kingdom equipment unlocked: " + s.tier().label + "."));
+        }
+    }
+
+    static final class Recruit {
+        int seconds, materials;
+        boolean defended;
+        UUID participatedRaid;
+    }
+
     public boolean territoryCanExpand(Settlement s, SettlementTier target) {
         if (s == null || target == null) return false;
         for (Settlement other : settlements.values()) {
@@ -139,14 +208,17 @@ public final class SettlementData extends SavedData {
     }
 
     public boolean addMember(Settlement s, UUID player) {
-        if (s == null || s.members.containsKey(player) || s.members.size() >= s.tier().memberLimit) return false;
+        if (s == null || primaryForPlayer(player) != null || s.members.containsKey(player) || s.members.size() >= s.tier().memberLimit) return false;
         s.members.put(player, "MEMBER");
+        s.recruits.put(player, new Recruit());
+        homes.put(player, s.id);
         setDirty();
         return true;
     }
 
     public boolean removeMember(Settlement s, UUID player) {
         if (s == null || player.equals(s.owner) || s.members.remove(player) == null) return false;
+        s.recruits.remove(player);
         if (Objects.equals(homes.get(player), s.id)) homes.remove(player);
         setDirty();
         return true;
@@ -155,6 +227,7 @@ public final class SettlementData extends SavedData {
     public boolean setMemberRole(Settlement s, UUID player, String role) {
         if (s == null || player == null || player.equals(s.owner) || !s.members.containsKey(player)) return false;
         if (!"MEMBER".equals(role) && !"STEWARD".equals(role)) return false;
+        if ("STEWARD".equals(role) && s.recruits.containsKey(player)) return false;
         s.members.put(player, role);
         setDirty();
         return true;
@@ -347,7 +420,7 @@ public final class SettlementData extends SavedData {
     public boolean canManage(Settlement s, UUID player) {
         if (s == null) return false;
         String role = s.members.get(player);
-        return "OWNER".equals(role) || "STEWARD".equals(role);
+        return !s.recruits.containsKey(player) && ("OWNER".equals(role) || "STEWARD".equals(role));
     }
 
     public void setPlayerRaids(Settlement s, boolean enabled) {
@@ -459,6 +532,18 @@ public final class SettlementData extends SavedData {
                 CompoundTag m = new CompoundTag(); m.putUUID("player", entry.getKey()); m.putString("role", entry.getValue()); members.add(m);
             }
             st.put("members", members);
+            ListTag recruits = new ListTag();
+            for (var entry : s.recruits.entrySet()) {
+                Recruit r = entry.getValue();
+                CompoundTag m = new CompoundTag();
+                m.putUUID("player", entry.getKey());
+                m.putInt("seconds", r.seconds);
+                m.putInt("materials", r.materials);
+                m.putBoolean("defended", r.defended);
+                if (r.participatedRaid != null) m.putUUID("raid", r.participatedRaid);
+                recruits.add(m);
+            }
+            st.put("recruits", recruits);
             ListTag buildings = new ListTag();
             for (var entry : s.buildings.entrySet()) {
                 CompoundTag b = new CompoundTag(); b.putLong("pos", entry.getKey()); b.putString("type", entry.getValue()); buildings.add(b);
@@ -555,6 +640,18 @@ public final class SettlementData extends SavedData {
                 CompoundTag m = members.getCompound(j);
                 s.members.put(m.getUUID("player"), m.getString("role"));
             }
+            ListTag recruits = st.getList("recruits", Tag.TAG_COMPOUND);
+            for (int j = 0; j < recruits.size(); j++) {
+                CompoundTag m = recruits.getCompound(j);
+                UUID player = m.getUUID("player");
+                if (!s.members.containsKey(player) || s.owner.equals(player)) continue;
+                Recruit r = new Recruit();
+                r.seconds = Math.max(0, Math.min(86400, m.getInt("seconds")));
+                r.materials = Math.max(0, Math.min(4096, m.getInt("materials")));
+                r.defended = m.getBoolean("defended");
+                if (m.hasUUID("raid")) r.participatedRaid = m.getUUID("raid");
+                s.recruits.put(player, r);
+            }
             ListTag buildings = st.getList("buildings", Tag.TAG_COMPOUND);
             for (int j = 0; j < buildings.size(); j++) {
                 CompoundTag b = buildings.getCompound(j);
@@ -627,6 +724,7 @@ public final class SettlementData extends SavedData {
         int tierRaidVictories;
         int treasuryValue;
         final Map<UUID, String> members = new LinkedHashMap<>();
+        final Map<UUID, Recruit> recruits = new HashMap<>();
         final Map<Long, String> buildings = new LinkedHashMap<>();
         final Set<Long> inactiveBuildings = new HashSet<>();
         final Map<Long, Integer> ballistaLevels = new HashMap<>();
