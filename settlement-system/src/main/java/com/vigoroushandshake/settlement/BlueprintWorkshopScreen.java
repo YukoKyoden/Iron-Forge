@@ -98,41 +98,40 @@ public final class BlueprintWorkshopScreen extends Screen {
 
         // Draw surfaces first. Text is intentionally deferred until after widget rendering
         // so it is not caught in the blurred background stratum on 1.21.1.
-        g.fill(x,y,x+PANEL_W,y+PANEL_H,0xF0141C24);
-        g.fill(x,y,x+PANEL_W,y+3,0xFF63B8D8);
-        g.fill(x+10,y+8,x+PANEL_W-10,y+54,0xFF202C36);
+        SettlementGuiStyle.panel(g,x,y,PANEL_W,PANEL_H);
+        SettlementGuiStyle.section(g,x+10,y+8,PANEL_W-20,50);
         if(list.isEmpty()){
-            g.fill(x+14,y+164,x+PANEL_W-14,y+200,0x66313F4C);
+            SettlementGuiStyle.section(g,x+14,y+164,PANEL_W-28,36);
         }else{
             for(int i=start;i<end;i++){
                 int row=i-start,ry=y+146+row*28;
-                g.fill(x+14,ry-2,x+PANEL_W-14,ry+24,0x66313F4C);
-                g.fill(x+14,ry-2,x+17,ry+24,0xFF63B8D8);
+                SettlementGuiStyle.row(g,x+14,ry-2,PANEL_W-28,26);
             }
         }
 
         super.render(g,mouseX,mouseY,partialTick);
 
         // Foreground labels are drawn last for consistent, crisp text at every GUI scale.
-        g.drawString(font,"BLUEPRINT WORKSHOP",x+18,y+14,0xFF80C9E0,true);
-        g.drawString(font,"Copy a build with the Builder's Wand, then save and reuse it.",x+18,y+31,0xFFE0E8ED);
-        g.drawString(font,"SAVE A SELECTION",x+18,y+60,0xFFB9C7D0,true);
-        g.drawString(font,"Your blueprint library",x+18,y+138,0xFF80C9E0,true);
+        g.renderItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOOK),x+17,y+12);
+        g.drawString(font,"Blueprint Workshop",x+39,y+14,0xFFFFD55F,true);
+        g.drawString(font,"Copy a build with the Builder's Wand, then save and reuse it.",x+18,y+31,0xFFE0E0E0);
+        g.drawString(font,"SAVE A SELECTION",x+18,y+60,0xFFAAAAAA,true);
+        g.drawString(font,"Your blueprint library",x+18,y+138,0xFFFFD55F,true);
         if(list.isEmpty()){
             g.drawString(font,filter.isBlank()?"No blueprints saved yet. Select two corners and save your first build.":"No blueprints match that search.",
-                x+24,y+178,0xFFB9C7D0);
+                x+24,y+178,0xFFAAAAAA);
         }else{
             for(int i=start;i<end;i++){
                 SettlementNetworking.BlueprintSummary item=list.get(i);
                 int row=i-start,ry=y+146+row*28;
                 g.drawString(font,item.name(),x+25,ry+3,0xFFFFFFFF,true);
                 g.drawString(font,item.sizeX()+" × "+item.sizeY()+" × "+item.sizeZ()+"   •   "+item.blocks()+" blocks",
-                    x+25,ry+14,0xFFB9C7D0);
+                    x+25,ry+14,0xFFAAAAAA);
             }
         }
         g.drawString(font,"Select Preview to enter 3D placement. R rotates, right-click builds, X cancels.",
-            x+18,y+286,0xFF9CB0BE);
-        g.drawString(font,"Page "+(page+1)+" / "+pages,x+104,y+315,0xFFB9C7D0);
+            x+18,y+286,0xFFAAAAAA);
+        g.drawString(font,"Page "+(page+1)+" / "+pages,x+104,y+315,0xFFAAAAAA);
     }
 
     @Override public boolean isPauseScreen(){return false;}

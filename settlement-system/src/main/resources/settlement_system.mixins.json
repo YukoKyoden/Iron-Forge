@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.vigoroushandshake.settlement.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "XaeroWorldMapAccessor",
+    "XaeroWorldMapMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -38,31 +38,30 @@ public final class BallistaUpgradeScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
-        graphics.fill(x, y, x + PANEL_W, y + PANEL_H, 0xF0141C24);
-        graphics.fill(x, y, x + PANEL_W, y + 3, 0xFF63B8D8);
-        graphics.fill(x + 10, y + 10, x + PANEL_W - 10, y + 42, 0xFF202C36);
-        graphics.fill(x + 14, y + 52, x + PANEL_W - 14, y + 148, 0xCC1C2731);
+        SettlementGuiStyle.panel(graphics,x,y,PANEL_W,PANEL_H);
+        SettlementGuiStyle.section(graphics,x+10,y+10,PANEL_W-20,34);
+        SettlementGuiStyle.section(graphics,x+14,y+52,PANEL_W-28,96);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(font, "THE VIGOROUS HANDSHAKE  /  DEFENSE", x + 18, y + 17, 0xFF80C9E0, true);
-        graphics.drawString(font, "BALLISTA TOWER", x + 18, y + 30, 0xFFFFFFFF, true);
-        graphics.drawString(font, "CURRENT LEVEL", x + 22, y + 62, 0xFF9CB0BE, true);
-        graphics.drawString(font, data.level() + " / " + data.maxLevel(), x + 22, y + 77, 0xFFFFD28A, true);
-        graphics.drawString(font, "Horizontal attack radius", x + 22, y + 99, 0xFFB9C7D0);
-        graphics.drawString(font, data.range() + " blocks", x + 130, y + 99, 0xFF65D6E8, true);
-        graphics.drawString(font, "Damage per hit", x + 22, y + 116, 0xFFB9C7D0);
-        graphics.drawString(font, data.damage() + " HP", x + 130, y + 116, 0xFFFFD28A, true);
+        graphics.renderItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW),x+18,y+17);
+        graphics.drawString(font, "Ballista Tower", x + 42, y + 17, 0xFFFFD55F, true);
+        graphics.drawString(font, "Current level", x + 22, y + 62, 0xFFAAAAAA, true);
+        graphics.drawString(font, data.level() + " / " + data.maxLevel(), x + 22, y + 77, 0xFFFFAA00, true);
+        graphics.drawString(font, "Horizontal attack radius", x + 22, y + 99, 0xFFAAAAAA);
+        graphics.drawString(font, data.range() + " blocks", x + 130, y + 99, 0xFF55FFFF, true);
+        graphics.drawString(font, "Damage per hit", x + 22, y + 116, 0xFFAAAAAA);
+        graphics.drawString(font, data.damage() + " HP", x + 130, y + 116, 0xFFFFAA00, true);
         if (data.level() < data.maxLevel()) {
-            graphics.drawString(font, "NEXT UPGRADE", x + 22, y + 134, 0xFF80C9E0, true);
+            graphics.drawString(font, "NEXT UPGRADE", x + 22, y + 134, 0xFFFFD55F, true);
             graphics.drawString(font, data.nextRange() + " blocks  /  " + data.nextDamage() + " damage",
                 x + 130, y + 134, 0xFFFFFFFF);
-            graphics.drawString(font, "Vault cost: " + data.cost(), x + 22, y + 149, 0xFFB9C7D0);
+            graphics.drawString(font, "Vault cost: " + data.cost(), x + 22, y + 149, 0xFFAAAAAA);
         } else {
-            graphics.drawString(font, "MAXIMUM BALLISTA LEVEL REACHED", x + 22, y + 136, 0xFF65D6A7, true);
+            graphics.drawString(font, "MAXIMUM BALLISTA LEVEL REACHED", x + 22, y + 136, 0xFF55FF55, true);
         }
         graphics.drawString(font, data.canManage()
             ? "Cyan ring = attack radius. Vault pays upgrades."
             : "Only settlement owners and stewards can upgrade this tower.",
-            x + 18, y + 160, 0xFF9CB0BE);
+            x + 18, y + 160, 0xFFAAAAAA);
     }
 
     @Override

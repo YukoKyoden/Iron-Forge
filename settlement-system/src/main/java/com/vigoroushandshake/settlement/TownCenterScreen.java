@@ -106,17 +106,21 @@ public final class TownCenterScreen extends Screen {
     }
 
     private void initRaids(int x,int y) {
-        if(data.owner()){
-            this.addRenderableWidget(Button.builder(Component.literal("Player raids: "+(data.playerRaids()?"ON":"OFF")),
-                b->action(9,"",!data.playerRaids())).bounds(x+18,y+246,180,22).build());
-            this.addRenderableWidget(Button.builder(Component.literal("Scheduled raids: "+(data.scheduledRaids()?"ON":"OFF")),
-                b->action(10,"",!data.scheduledRaids())).bounds(x+208,y+246,190,22).build());
+        if(data.canManage()){
+            Button start=Button.builder(Component.literal("Start raid"),b->action(15,"",false))
+                .bounds(x+18,y+246,150,22).build();
+            start.active=!data.raidActive()&&data.coreHealth()>0;
+            this.addRenderableWidget(start);
         }
         if(data.owner()){
-            Button promote=Button.builder(Component.literal(data.promotionPaid()?"Resume promotion":"Start promotion raid"),
-                b->action(6,"",false)).bounds(x+18,y+278,190,22).build();
+            Button promote=Button.builder(Component.literal(data.promotionPaid()?"Resume promotion":"Promotion raid"),
+                b->action(6,"",false)).bounds(x+176,y+246,190,22).build();
             promote.active=data.canUpgrade()&&!data.raidActive();
             this.addRenderableWidget(promote);
+            this.addRenderableWidget(Button.builder(Component.literal("Player raids: "+(data.playerRaids()?"ON":"OFF")),
+                b->action(9,"",!data.playerRaids())).bounds(x+18,y+278,180,22).build());
+            this.addRenderableWidget(Button.builder(Component.literal("Scheduled raids: "+(data.scheduledRaids()?"ON":"OFF")),
+                b->action(10,"",!data.scheduledRaids())).bounds(x+208,y+278,190,22).build());
         }
     }
 
@@ -174,16 +178,15 @@ public final class TownCenterScreen extends Screen {
     public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick) {
         this.renderBackground(g,mouseX,mouseY,partialTick);
         int x=left(),y=top();
-        g.fill(x,y,x+PANEL_W,y+PANEL_H,0xF0141C24);
-        g.fill(x,y,x+PANEL_W,y+3,0xFF63B8D8);
-        g.fill(x+10,y+8,x+PANEL_W-10,y+38,0xFF202C36);
-        g.fill(x+10,y+74,x+PANEL_W-10,y+PANEL_H-12,0xCC1C2731);
-        g.fill(x+14,y+72,x+PANEL_W-14,y+73,0xFF415462);
+        SettlementGuiStyle.panel(g,x,y,PANEL_W,PANEL_H);
+        SettlementGuiStyle.section(g,x+10,y+8,PANEL_W-20,34);
+        SettlementGuiStyle.section(g,x+10,y+74,PANEL_W-20,PANEL_H-86);
         if(data!=null && tab==4) renderMemberRowBackgrounds(g,x,y);
         super.render(g,mouseX,mouseY,partialTick);
         // Draw custom copy after widgets so it stays in the crisp foreground GUI layer.
-        g.drawString(this.font,"THE VIGOROUS HANDSHAKE",x+18,y+12,0xFF80C9E0,true);
-        g.drawString(this.font,data==null?"Town Center":data.name()+"  /  "+data.tier(),x+18,y+25,0xFFFFFFFF,true);
+        g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.CORE.get()),x+17,y+11);
+        g.drawString(this.font,"Town Center",x+39,y+12,0xFFFFD55F,true);
+        g.drawString(this.font,data==null?"Settlement management":data.name()+"  •  "+data.tier(),x+39,y+25,0xFFE0E0E0,true);
         if(data!=null) renderTab(g,x,y);
     }
 
@@ -192,82 +195,90 @@ public final class TownCenterScreen extends Screen {
         int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
         for(int i=start;i<end;i++){
             int row=i-start, ry=y+130+row*26;
-            g.fill(x+16,ry-4,x+PANEL_W-16,ry+18,0x66313F4C);
+            SettlementGuiStyle.row(g,x+16,ry-4,PANEL_W-32,22);
         }
     }
 
     private void renderTab(GuiGraphics g,int x,int y) {
         switch(tab){
             case 0 -> {
-                g.drawString(font,"SETTLEMENT OVERVIEW",x+18,y+86,0xFF80C9E0,true);
-                g.drawString(font,"Territory radius",x+18,y+104,0xFFB9C7D0);
+                g.drawString(font,"Settlement overview",x+18,y+86,0xFFFFD55F,true);
+                g.drawString(font,"Territory radius",x+18,y+104,0xFFAAAAAA);
                 g.drawString(font,data.radius()+" blocks",x+150,y+104,0xFFFFFFFF);
-                g.drawString(font,"Members",x+18,y+119,0xFFB9C7D0);
+                g.drawString(font,"Members",x+18,y+119,0xFFAAAAAA);
                 g.drawString(font,data.memberCount()+" / "+data.memberLimit(),x+150,y+119,0xFFFFFFFF);
-                g.drawString(font,"Buildings",x+18,y+134,0xFFB9C7D0);
+                g.drawString(font,"Buildings",x+18,y+134,0xFFAAAAAA);
                 g.drawString(font,data.buildingCount()+" / "+data.buildingLimit(),x+150,y+134,0xFFFFFFFF);
-                g.drawString(font,"Defense structures",x+18,y+149,0xFFB9C7D0);
+                g.drawString(font,"Defense structures",x+18,y+149,0xFFAAAAAA);
                 g.drawString(font,data.defenseStructures()+" / "+data.defenseCapacity(),x+150,y+149,0xFFFFFFFF);
-                g.drawString(font,"Town Center integrity",x+18,y+172,0xFFB9C7D0);
-                drawBar(g,x+18,y+187,300,8,data.coreHealth(),data.maxCoreHealth(),0xFF59C88A);
+                g.drawString(font,"Prosperity",x+310,y+104,0xFFAAAAAA);
+                g.drawString(font,data.prosperity(),x+310,y+119,0xFFFFD55F,true);
+                g.drawString(font,"Renown",x+310,y+140,0xFFAAAAAA);
+                g.drawString(font,data.renown(),x+310,y+155,0xFFFFD55F,true);
+                g.drawString(font,"Treasury score",x+310,y+176,0xFFAAAAAA);
+                g.drawString(font,String.valueOf(data.treasuryValue()),x+310,y+191,0xFFFFFFFF,true);
+                g.drawString(font,"Town Center integrity",x+18,y+172,0xFFAAAAAA);
+                drawBar(g,x+18,y+187,300,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
                 g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+328,y+185,0xFFFFFFFF);
-                g.drawString(font,"Raid record  "+data.raidWins()+" wins  •  "+data.raidDefenses()+" defenses",x+18,y+204,0xFFB9C7D0);
-                if(data.owner()) g.drawString(font,"Rename your settlement using the field below.",x+18,y+211,0xFF91A8B6);
+                g.drawString(font,"Raid record  "+data.raidWins()+" wins  •  "+data.raidDefenses()+" defenses",x+18,y+204,0xFFAAAAAA);
+                if(data.owner()) g.drawString(font,"Rename your settlement using the field below.",x+18,y+211,0xFFAAAAAA);
             }
             case 1 -> {
-                g.drawString(font,"TOWN CENTER VAULT",x+18,y+88,0xFF80C9E0,true);
-                g.drawString(font,"A shared 54-slot resource store for your settlement.",x+18,y+112,0xFFE2E8EC);
-                g.drawString(font,"Blueprint construction withdraws materials here automatically.",x+18,y+130,0xFFB9C7D0);
-                g.drawString(font,"Your items stay stored in the Town Center between sessions.",x+18,y+148,0xFFB9C7D0);
-                g.drawString(font,"Vault access requires you to be standing near the Town Center.",x+18,y+176,0xFFFFD28A);
+                g.drawString(font,"Town Center vault",x+18,y+88,0xFFFFD55F,true);
+                g.drawString(font,"A shared 54-slot resource store for your settlement.",x+18,y+112,0xFFE0E0E0);
+                g.drawString(font,"Blueprint construction withdraws materials here automatically.",x+18,y+130,0xFFAAAAAA);
+                g.drawString(font,"Stored resources contribute to settlement prosperity.",x+18,y+148,0xFFAAAAAA);
+                g.drawString(font,"Treasury prosperity score: "+data.treasuryValue(),x+18,y+176,0xFFFFAA00);
             }
             case 2 -> {
-                g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFF80C9E0,true);
+                g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFFFFD55F,true);
                 drawCount(g,x+18,y+112,"Defense",data.defense(),0xFFE6B44C);
-                drawCount(g,x+180,y+112,"Industry",data.industry(),0xFF63B8D8);
+                drawCount(g,x+180,y+112,"Industry",data.industry(),0xFFAAAAAA);
                 drawCount(g,x+340,y+112,"Living",data.living(),0xFF78C98A);
                 drawCount(g,x+18,y+146,"Watchtowers",data.watchtowers()+"/"+data.requiredWatchtowers(),0xFFE6B44C);
-                drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFB9C7D0);
-                g.drawString(font,"REGISTRATION CHECKS",x+18,y+180,0xFF80C9E0,true);
-                g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+196,470,0xFFE0E8ED);
-                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+234,0xFF80C9E0,true);
-                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+250,470,0xFFE0E8ED);
+                drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFAAAAAA);
+                g.drawString(font,"REGISTRATION CHECKS",x+18,y+180,0xFFFFD55F,true);
+                g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+196,470,0xFFE0E0E0);
+                g.drawString(font,"ACTIVE CONSTRUCTION",x+18,y+234,0xFFFFD55F,true);
+                g.drawWordWrap(font,Component.literal(data.projectStatus()),x+18,y+250,470,0xFFE0E0E0);
             }
             case 3 -> {
-                g.drawString(font,"RAID COMMAND",x+18,y+88,0xFF80C9E0,true);
-                g.drawString(font,data.raidActive()?"A promotion raid is currently active.":"No promotion raid is active.",x+18,y+112,
-                    data.raidActive()?0xFFFFC36A:0xFFB9C7D0);
-                g.drawString(font,"NEXT PROMOTION",x+18,y+142,0xFF80C9E0,true);
-                g.drawString(font,data.nextTier()+"  •  "+data.promotionCost(),x+18,y+160,0xFFE0E8ED);
-                g.drawString(font,"Promotion requirements",x+18,y+188,0xFFB9C7D0);
-                g.drawString(font,"Defense "+data.defense()+"  •  Industry "+data.industry()+"  •  Living "+data.living(),x+18,y+204,0xFFE0E8ED);
-                g.drawString(font,"Watchtowers "+data.watchtowers()+" / "+data.requiredWatchtowers()+"  •  Expansion space required",x+18,y+220,0xFFE0E8ED);
-                g.drawString(font,"Costs are committed once and remain invested if a raid is lost.",x+18,y+234,0xFFFFD28A);
+                g.drawString(font,"Raids and renown",x+18,y+88,0xFFFFD55F,true);
+                g.drawString(font,data.raidActive()?"A raid is active.":"Your settlement is at peace.",x+18,y+105,
+                    data.raidActive()?0xFFFFAA00:0xFFAAAAAA);
+                g.drawString(font,"Successful raids this tier: "+data.raidProgress()+" / 9",x+18,y+123,0xFFFFFFFF,true);
+                drawBar(g,x+18,y+139,300,8,data.raidProgress(),9,0xFF55FF55);
+                g.drawString(font,"Lifetime victories: "+data.raidWins()+"  •  Renown: "+data.renown(),x+18,y+155,0xFFE0E0E0);
+                g.drawString(font,"Prosperity: "+data.prosperity()+"  •  Treasury score: "+data.treasuryValue(),x+18,y+172,0xFFAAAAAA);
+                g.drawString(font,"Next: "+data.nextTier()+"  •  "+data.promotionCost(),x+18,y+190,0xFFE0E0E0);
+                g.drawString(font,"Complete the buildings and watchtower requirements.",x+18,y+207,0xFFAAAAAA);
+                g.drawString(font,"Your tenth successful raid is the promotion challenge.",x+18,y+224,0xFFFFAA00);
+                g.drawString(font,"Promotion materials are taken from the Town Center vault.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
-                g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFF80C9E0,true);
+                g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFFFFD55F,true);
                 List<SettlementNetworking.MemberInfo> members=data.members();
                 int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
                 for(int i=start;i<end;i++){
                     SettlementNetworking.MemberInfo member=members.get(i);
                     int ry=y+130+(i-start)*26;
                     g.drawString(font,member.name(),x+24,ry+2,0xFFFFFFFF);
-                    g.drawString(font,member.role(),x+190,ry+2,member.role().equals("OWNER")?0xFFFFD28A:0xFFB9C7D0);
+                    g.drawString(font,member.role(),x+190,ry+2,member.role().equals("OWNER")?0xFFFFAA00:0xFFAAAAAA);
                 }
-                g.drawString(font,"Owner manages roles. Stewards can invite and manage construction.",x+18,y+286,0xFF9CB0BE);
+                g.drawString(font,"Owner manages roles. Stewards can invite and manage construction.",x+18,y+286,0xFFAAAAAA);
             }
             default -> {}
         }
     }
 
     private void drawCount(GuiGraphics g,int x,int y,String label,int value,int color) {
-        g.drawString(font,label,x,y,0xFFB9C7D0); g.drawString(font,String.valueOf(value),x,y+13,color,true);
+        g.drawString(font,label,x,y,0xFFAAAAAA); g.drawString(font,String.valueOf(value),x,y+13,color,true);
     }
     private void drawCount(GuiGraphics g,int x,int y,String label,String value,int color) {
-        g.drawString(font,label,x,y,0xFFB9C7D0); g.drawString(font,value,x,y+13,color,true);
+        g.drawString(font,label,x,y,0xFFAAAAAA); g.drawString(font,value,x,y+13,color,true);
     }
     private void drawBar(GuiGraphics g,int x,int y,int width,int height,int value,int max,int color) {
-        g.fill(x,y,x+width,y+height,0xFF39434C);
+        g.fill(x,y,x+width,y+height,0xFF555555);
         float ratio=max<=0?0:Math.max(0,Math.min(1,value/(float)max));
         g.fill(x,y,x+(int)(width*ratio),y+height,color);
     }

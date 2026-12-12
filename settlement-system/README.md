@@ -1,4 +1,4 @@
-# The Vigorous Handshake — Settlement System 0.6.5 development build
+# The Vigorous Handshake — Settlement System 0.6.6 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
 
@@ -44,13 +44,27 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Level 4: 42-block horizontal range, 14 damage. Cost: 16 gold ingots + 4 diamonds.
 - Ballista attacks retain the existing 30-tick firing interval. Upgrades improve range and damage, not fire rate.
 
-## Settlement progression
-- Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
-- Settlement: radius 40, 8 members, 6 core buildings, 4 defense-structure slots, 1 watchtower, 3 promotion-raid waves.
-- Town: radius 56, 16 members, 9 core buildings, 6 defense-structure slots, 2 spaced watchtowers, 4 promotion-raid waves.
-- Kingdom: radius 72, 32 members, 12 core buildings, 9 defense-structure slots, 3 spaced watchtowers, 5 promotion-raid waves.
-- Watchtowers must be at least 16 blocks apart. A promotion checks building categories, tower count/spacing and claim overlap.
+## Kingdom scale, raids and prosperity (0.6.6)
+- Outpost: 32-block radius, 4 members, 3 building slots, 2 defensive-structure slots, 0 required watchtowers and 2 raid waves.
+- Settlement: 64-block radius, 8 members, 6 building slots, 4 defensive-structure slots, 1 required watchtower and 3 raid waves.
+- Town: 128-block radius, 16 members, 12 building slots, 8 defensive-structure slots, 3 required watchtowers and 4 raid waves.
+- Kingdom: 256-block radius, 32 members, 24 building slots, 12 defensive-structure slots, 5 required watchtowers and 5 raid waves.
+- Required watchtower spacing increases with the next tier: 16 blocks for Settlement, 32 for Town and 48 for Kingdom.
+- Existing saved settlements keep their legacy claim radii (24/40/56/72) when first loaded on 0.6.6. A successful promotion expands the claim to the new tier radius only after checking that it will not overlap another settlement. New Outposts start at 32 blocks.
 - One owned settlement per player; players may join multiple settlements but designate only one Home Settlement.
+
+### Raid progression and renown
+- Owners and stewards can start an ordinary PvE raid from the Town Center Raids tab or with `/settlement raid start`. Ordinary raids have 2/3/4/5 waves based on the current tier.
+- Each successful ordinary raid advances the current tier's promotion record. Nine victories unlock the special promotion challenge; the tenth successful raid is the promotion raid.
+- The promotion raid uses the next tier's wave count. On victory, the settlement advances, its territory expands safely, and its per-tier raid counter resets. A failed raid does not advance the counter.
+- Promotion materials are withdrawn from the Town Center vault; the owner also pays the existing XP-level cost. Payment is committed once and remains invested if the promotion raid is lost. Repair the Town Center with `/settlement core repair` and retry.
+- Lifetime raid victories build Renown (Newcomer → Known → Respected → Renowned → Legendary). Prosperity reflects tier, active buildings, defensive structures and a weighted value of the Town Center vault. These are ratings, not a second currency.
+- Ordinary claims remain permanently protected. Player-vs-player challenge settings remain separate from the new player-triggered PvE raid system.
+
+### Xaero's World Map
+- When Xaero's World Map is installed on the client, an optional integration draws settlement borders and Town Center markers on the map. Labels include tier, Prosperity and Renown.
+- The server remains authoritative for ownership and claim radius. Xaero is not required on the dedicated server or for players who do not use the map.
+- Map borders use the same saved claim radius as territory protection; they are not a second claim system.
 
 ## Town Center and promotion raids
 - The Settlement Core is the Town Center. Its persistent integrity is 100 at Outpost and increases by 50 per tier.
@@ -61,23 +75,23 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - Spawn diagnostics report loaded terrain, safe positions and route checks. End Rod particles mark accepted spawn points, Happy Villager particles mark Town Center approaches, and smoke/angry particles mark rejected candidates. Raiders follow actual block collision and pathfinding; they never teleport through walls. Open settlements require no walls or terraforming.
 - Completed Ballista towers automatically damage raid mobs within their upgraded horizontal range; traps damage and slow nearby raid mobs. Defensive capacity is tier-limited.
 - Promotion costs:
-  - Settlement: 32 iron ingots, 32 stone bricks, 8 gold ingots and 15 XP levels.
-  - Town: 16 diamonds, 32 gold ingots, 16 emeralds and 30 XP levels.
-  - Kingdom: 32 diamonds, 32 emeralds, 4 netherite ingots and 50 XP levels.
-- Costs are committed once and remain invested after a failed raid. Repair the Town Center with `/settlement core repair` (8 iron ingots + 3 XP levels restores up to 50 integrity) and retry.
+  - Settlement: 32 iron ingots, 32 stone bricks, 8 gold ingots from the Town Center vault and 15 XP levels.
+  - Town: 16 diamonds, 32 gold ingots, 16 emeralds from the vault and 30 XP levels.
+  - Kingdom: 32 diamonds, 32 emeralds, 4 netherite ingots from the vault and 50 XP levels.
+- Costs are committed once and remain invested after a failed promotion raid. Repair the Town Center with `/settlement core repair` (8 iron ingots + 3 XP levels restores up to 50 integrity) and retry.
 - If a settlement has enclosing walls, place a Gatehouse Marker in the entrance. The marker is non-colliding and acts as a pathfinding entrance marker, not a destructible gate. The Wall Planner leaves a three-block-high opening around it; manually built walls must leave a matching opening. With no walls, raiders approach by natural paths. The system does not teleport mobs through walls or destroy ordinary player-built blocks. If no valid route exists, the wave will not spawn and the raid reports the missing approach.
-- Promotion raids are manual and start when the owner runs `/settlement upgrade`. Bad Omen and random scheduled PvE raids are not enabled in this build.
+- Ordinary PvE raids are manually triggered by owners or stewards. The owner starts the special promotion raid with `/settlement upgrade` after nine successful raids and after all infrastructure and vault requirements are met. Bad Omen and random scheduled PvE raids are not enabled in this build.
 - Successful promotions increase settlement raid-win prestige and award 15, 30 or 45 XP to online members in the settlement dimension.
 
 ## Settlement interface
 - Right-click the Town Center to open the combined inventory console: the persistent 54-slot vault stays in the center, navigation controls sit on the left, and settlement details/actions sit on the right. Press **M** to open the full management screen while inside a settlement or in the same dimension as your Home Settlement.
-- The Town Center panel includes Overview, Vault, Buildings, Raids and Members tabs. It shows tier, territory, core integrity, member capacity, building counts, defense capacity, raid record and construction status.
-- Owners can rename the settlement, invite/remove members, promote or demote stewards, set the Home Settlement, manage raid opt-ins, repair the core and start promotion raids. Stewards can invite members and manage construction. Member permissions are checked on the server.
-- The central chest inventory is the Town Center Vault. Vault access requires standing near the Town Center. The side panels use a dark slate frame, parchment information panel, muted teal accents and bronze highlights.
+- The Town Center panel includes Overview, Vault, Buildings, Raids and Members tabs. It shows tier, territory, core integrity, member capacity, building counts, defense capacity, raid progress, lifetime Renown, Prosperity and construction status.
+- Owners can rename the settlement, invite/remove members, promote or demote stewards, set the Home Settlement, manage raid opt-ins, repair the core, start ordinary raids and start promotion raids. Stewards can invite members, manage construction and start ordinary raids. Member permissions are checked on the server.
+- The central chest inventory is the Town Center Vault. Vault access requires standing near the Town Center. Management, Blueprint Workshop and Ballista screens use Minecraft-style beveled frames, native buttons, item icons, pixel fonts and familiar vanilla colors.
 - The Buildings tab displays category counts, watchtower progress and active construction controls. The Raids tab displays promotion requirements and raid settings. The Members tab provides member and role management.
 - The Blueprint Workshop is available from the Town Center or with **B**. It displays blueprint dimensions and block counts, supports name filtering, rename/delete, and opens the 3D placement hologram.
 - The placement hologram follows your crosshair until you right-click once to lock it in place. Inspect it, then right-click again or press **Enter** to confirm construction. Left-click unlocks it for repositioning; **R** rotates and **X** cancels. No blocks are committed until the second confirmation.
-- Active promotion raids display a compact HUD with wave/preparation state, remaining enemies and Town Center integrity. Settlement notifications appear in a styled overlay as well as chat.
+- Active raids display a compact HUD with wave/preparation state, remaining enemies and Town Center integrity. Settlement notifications use a restrained vanilla-style toast panel as well as chat.
 - Blueprint construction now places one block every 10 server ticks (about 2 blocks per second), including the legacy wall queue, so large builds grow gradually instead of appearing almost instantly.
 - The Settlement Core, Defense, Industry, Living, Watchtower, Gatehouse, Ballista and Trap markers use custom 3D block models and original 16×16 Minecraft-style textures. The Builder's Wand also has a custom pixel-art item texture.
 - Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **Enter** confirm locked blueprint, **X** cancel.
@@ -106,7 +120,8 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - `/settlement invite <online-player>` — add a member.
 - `/settlement leave` — leave a membership (owners must disband).
 - `/settlement home set` / `/settlement home info` — set or view your Home Settlement.
-- `/settlement upgrade` — commit the tier cost and start the promotion raid.
+- `/settlement raid start` — start an ordinary settlement-defense raid (owner or steward).
+- `/settlement upgrade` — after nine victories and infrastructure checks, pay from the Town Center vault and start the promotion raid.
 - `/settlement core repair` — repair Town Center integrity.
 - `/settlement blueprint save <name>`, `/settlement blueprint list`, `/settlement blueprint delete <name>`.
 - `/settlement wall status`, `/settlement wall resume`, `/settlement wall cancel` — inspect and manage gradual construction.
@@ -116,5 +131,6 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 
 ## Development notes
 - The existing player-vs-player challenge remains a separate legacy presence-based contest. Scheduled PvP vulnerability windows are not yet implemented; ordinary claims remain permanently protected in this build.
+- Xaero map integration is optional and client-only. Test with Xaero's World Map 1.21.1 installed and without it to confirm standalone behavior.
 - This is a development build. Test on a copied world before use on the live SMP.
 - Build with `gradle clean build`; the build runs settlement math assertions.
