@@ -99,6 +99,7 @@ public final class SettlementDifficulty {
 
         equipForTier(mob, tier);
         mob.addTag(SCALED_TAG);
+        mob.addTag("settlement_system_tier_" + level);
 
         if (!allowElite || !SettlementConfig.ENABLE_ELITE_ENCOUNTERS.get()) return;
         float eliteChance = new float[]{0.0F, 0.012F, 0.022F, 0.035F, 0.05F, 0.065F}[level];

@@ -208,6 +208,41 @@ public final class SettlementEvents {
         if (mob.getTags().contains(SettlementDifficulty.INVADER_TAG) && level.random.nextFloat() < 0.2F) {
             event.getDrops().add(new ItemEntity(level, mob.getX(), mob.getY() + 0.2D, mob.getZ(), new ItemStack(Items.DIAMOND)));
         }
+        int tier = -1;
+        for (int i = 0; i < SettlementTier.values().length; i++) {
+            if (mob.getTags().contains("settlement_system_tier_" + i)) { tier = i; break; }
+        }
+        boolean elite = mob.getTags().contains(SettlementDifficulty.ELITE_TAG);
+        boolean champion = mob.getTags().contains(SettlementDifficulty.CHAMPION_TAG);
+        boolean invader = mob.getTags().contains(SettlementDifficulty.INVADER_TAG);
+        float weaponChance = tier == 1 && elite ? 0.03F
+            : tier >= 5 && invader ? 0.30F
+            : tier >= 4 && champion ? 0.08F : 0.0F;
+        if (weaponChance > 0.0F && level.random.nextFloat() < weaponChance) {
+            ItemStack weapon = simplySwordsWeapon(tier >= 5, level);
+            if (!weapon.isEmpty()) event.getDrops().add(new ItemEntity(level, mob.getX(), mob.getY() + 0.2D, mob.getZ(), weapon));
+        }
+    }
+
+    private static ItemStack simplySwordsWeapon(boolean rare, ServerLevel level) {
+        java.util.List<net.minecraft.world.item.Item> candidates = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.world.item.Item> fallback = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals("simplyswords")) continue;
+            String path = id.getPath();
+            if (!(path.contains("sword") || path.contains("katana") || path.contains("rapier")
+                || path.contains("spear") || path.contains("dagger") || path.contains("glaive")
+                || path.contains("scythe") || path.contains("saber") || path.contains("claymore")
+                || path.contains("halberd") || path.contains("greataxe") || path.contains("cutlass"))) continue;
+            fallback.add(item);
+            boolean isRare = path.contains("runic") || path.contains("legendary") || path.contains("unique")
+                || path.contains("mythic") || path.contains("awakened");
+            if (!rare || isRare) candidates.add(item);
+        }
+        if (candidates.isEmpty() && rare) candidates = fallback;
+        if (candidates.isEmpty()) return ItemStack.EMPTY;
+        return new ItemStack(candidates.get(level.random.nextInt(candidates.size())));
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
