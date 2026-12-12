@@ -5,6 +5,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -103,6 +104,32 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
         int total = 0;
         for (ItemStack stack : items) if (stack.is(item)) total += stack.getCount();
         return total;
+    }
+
+    /** Total stock of every vanilla plank type held by the shared Town Center. */
+    public int availablePlanks() {
+        int total = 0;
+        for (ItemStack stack : items) if (!stack.isEmpty() && stack.is(ItemTags.PLANKS)) total += stack.getCount();
+        return total;
+    }
+
+    /** Withdraws an exact number of planks while preserving the original wood types for refunds. */
+    public Map<String, Integer> withdrawPlanks(int amount) {
+        if (amount <= 0 || availablePlanks() < amount) return Map.of();
+        Map<String, Integer> withdrawn = new LinkedHashMap<>();
+        int remaining = amount;
+        for (int slot = 0; slot < items.size() && remaining > 0; slot++) {
+            ItemStack stack = items.get(slot);
+            if (stack.isEmpty() || !stack.is(ItemTags.PLANKS)) continue;
+            int take = Math.min(remaining, stack.getCount());
+            String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            withdrawn.merge(id, take, Integer::sum);
+            stack.shrink(take);
+            remaining -= take;
+            if (stack.isEmpty()) items.set(slot, ItemStack.EMPTY);
+        }
+        setChanged();
+        return withdrawn;
     }
 
     public boolean hasMaterials(Map<String, Integer> required) {
