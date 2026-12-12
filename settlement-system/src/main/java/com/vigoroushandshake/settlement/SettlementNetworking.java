@@ -376,6 +376,9 @@ public final class SettlementNetworking {
         members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
         BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
+        String buildingStatus = BuildingRequirements.summary(player.serverLevel(), settlement) + "  •  "
+            + SettlementProgression.status(data, settlement);
+        if (buildingStatus.length() > 500) buildingStatus = buildingStatus.substring(0, 497) + "...";
         boolean activeRaid = SettlementRaidManager.isActive(player.server, settlement);
         boolean paid = next != settlement.tier() && SettlementCosts.contributionsComplete(settlement, next);
         int prosperityScore = data.prosperityScore(settlement);
@@ -384,7 +387,7 @@ public final class SettlementNetworking {
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
             settlement.tier().threatDescription,
             next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next, settlement),
-            projectStatus(player, settlement), SettlementProgression.status(data, settlement),
+            projectStatus(player, settlement), buildingStatus,
             settlement.territoryRadius(), settlement.memberCount(), settlement.tier().memberLimit,
             settlement.buildingCount(), settlement.tier().buildingLimit,
             settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
@@ -739,7 +742,7 @@ public final class SettlementNetworking {
         public TownCenterDataS2C { members = List.copyOf(members); }
         private static void encode(RegistryFriendlyByteBuf b, TownCenterDataS2C v) {
             b.writeUtf(v.name(), 64); b.writeUtf(v.tier(), 24); b.writeUtf(v.nextTier(), 24);
-            b.writeUtf(v.difficultyDescription(), 128); b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 256);
+            b.writeUtf(v.difficultyDescription(), 128); b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 512);
             b.writeVarInt(v.radius()); b.writeVarInt(v.memberCount()); b.writeVarInt(v.memberLimit());
             b.writeVarInt(v.buildingCount()); b.writeVarInt(v.buildingLimit());
             b.writeVarInt(v.defenseStructures()); b.writeVarInt(v.defenseCapacity());
@@ -758,7 +761,7 @@ public final class SettlementNetworking {
             for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
         }
         private static TownCenterDataS2C decode(RegistryFriendlyByteBuf b) {
-            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), difficulty=b.readUtf(128), cost=b.readUtf(160), project=b.readUtf(256), buildingStatus=b.readUtf(256);
+            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), difficulty=b.readUtf(128), cost=b.readUtf(160), project=b.readUtf(256), buildingStatus=b.readUtf(512);
             int radius=b.readVarInt(), memberCount=b.readVarInt(), memberLimit=b.readVarInt();
             int buildingCount=b.readVarInt(), buildingLimit=b.readVarInt(), defenseStructures=b.readVarInt(), defenseCapacity=b.readVarInt();
             int defense=b.readVarInt(), industry=b.readVarInt(), living=b.readVarInt(), towers=b.readVarInt(), requiredTowers=b.readVarInt();
