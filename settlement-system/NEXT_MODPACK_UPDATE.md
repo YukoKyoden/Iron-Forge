@@ -12,8 +12,9 @@ The current 1.21.1 NeoForge Apotheosis project declares Placebo, Patchouli, Apot
 Recommended direction for this pack:
 1. Remove Apotheosis, Apothic Spawners and Apothic Enchanting together if the goal is to replace their RPG equipment progression with the custom Settlement System.
 2. After exporting the exact pack dependency graph, check whether any remaining mod requires Apothic Attributes or Placebo. Remove those libraries only if no remaining mod depends on them.
-3. Keep Patchouli until its remaining dependents are checked; its role may extend beyond Apotheosis.
-4. Keep the Apotheosis-style visible threat progression as inspiration only. The custom system now supplies tier names, local threat scaling, elites, champions, invaders and loot progression; do not add affixes, gems, sockets, reforging or a second equipment-rarity economy.
+3. Patchouli is listed as a required Apotheosis dependency, but the project notes it is technically optional unless you want the Chronicle of Shadows. Keep it until the remaining pack dependencies are checked.
+4. Sophisticated Backpacks requires Sophisticated Core; remove the Core library only if the full remaining mod list has no other dependent. <https://www.curseforge.com/minecraft/mc-mods/sophisticated-backpacks/relations/dependencies>
+5. Keep the Apotheosis-style visible threat progression as inspiration only. The custom system now supplies tier names, local threat scaling, elites, champions, invaders and loot progression; do not add affixes, gems, sockets, reforging or a second equipment-rarity economy.
 ## Preserve
 - Epic Knights.
 - Simply Swords.
