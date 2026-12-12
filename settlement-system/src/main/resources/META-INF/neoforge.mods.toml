@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="settlement_system"
-version="0.6.2"
+version="0.6.3"
 displayName="The Vigorous Handshake: Settlement System"
 description='''Server-authoritative settlements with an inventory-style Town Center console, locked 3D blueprint placement, gradual construction, custom block models and textures, defensive structures and promotion raids.'''
 [[dependencies.settlement_system]]

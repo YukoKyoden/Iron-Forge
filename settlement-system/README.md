@@ -1,6 +1,15 @@
-# The Vigorous Handshake — Settlement System 0.6.2 development build
+# The Vigorous Handshake — Settlement System 0.6.3 development build
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21.
 Server-authoritative settlements with a combined Town Center inventory console, shared 54-slot vault, locked 3D blueprint placement, gradual construction, custom block models and pixel-art textures, raid HUD and in-world notifications. Install on both client and dedicated server.
+
+## Visual polish (0.6.3)
+- Reworked the marker material palette around dark oak, slate, aged copper and iron.
+- Replaced the overly vivid living-marker green with a low-saturation moss/leaf texture.
+- Rebuilt the Living marker as a raised timber planter with visible soil and several smaller foliage clusters instead of a single bright green block.
+- Added consistent plinths, metal bands, corner reinforcement and small face plaques to the crate-style markers.
+- Refined the Industry marker into a reinforced workshop/forge marker, the Defense marker into a shield-faced stone plinth, the Watchtower marker into a stone-and-timber lookout, the Gatehouse marker into a framed stone entrance, the Ballista marker into a clearer siege-engine silhouette, and the Trap marker into a low pressure-plate assembly.
+- Kept the Settlement Core model and its slate/bronze/teal look unchanged.
+- Updated wood and redstone textures for clearer material definition; added a soil texture for the Living planter.
 
 ## Settlement progression
 - Outpost: radius 24, 4 members, 3 core buildings, 2 defense-structure slots, no required watchtower.
@@ -37,7 +46,7 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - The placement hologram follows your crosshair until you right-click once to lock it in place. Inspect it, then right-click again or press **Enter** to confirm construction. Left-click unlocks it for repositioning; **R** rotates and **X** cancels. No blocks are committed until the second confirmation.
 - Active promotion raids display a compact HUD with wave/preparation state, remaining enemies and Town Center integrity. Settlement notifications appear in a styled overlay as well as chat.
 - Blueprint construction now places one block every 10 server ticks (about 2 blocks per second), including the legacy wall queue, so large builds grow gradually instead of appearing almost instantly.
-- The Settlement Core, Defense, Industry, Living, Watchtower, Gatehouse, Ballista and Trap markers now use custom 3D block models and original 16×16 Minecraft-style textures. The Builder's Wand also has a custom pixel-art item texture. The palette uses slate, iron, timber, copper, moss, bronze and a teal core glow without forcing a specific architectural style.
+- The Settlement Core, Defense, Industry, Living, Watchtower, Gatehouse, Ballista and Trap markers use custom 3D block models and original 16×16 Minecraft-style textures. The Builder's Wand also has a custom pixel-art item texture.
 - Keybinds can be changed in Options → Controls → Settlement System. Defaults: **M** management, **B** Blueprint Workshop, **R** rotate, **Enter** confirm locked blueprint, **X** cancel.
 
 ## Defensive structures
@@ -76,9 +85,3 @@ Server-authoritative settlements with a combined Town Center inventory console, 
 - The existing player-vs-player challenge remains a separate legacy presence-based contest. Scheduled PvP vulnerability windows are not yet implemented; ordinary claims remain permanently protected in this build.
 - This is a development build. Test on a copied world before use on the live SMP.
 - Build with `gradle clean build`; the build runs settlement math assertions.
-
-
-## Visual resource repair (0.6.2)
-- Replaced three malformed PNG assets (`marker_wood`, `marker_green`, `marker_redstone`) that caused Minecraft's pink-and-black missing-texture checkerboard.
-- Revalidated every Settlement System PNG and all block model texture references.
-- Refined the Settlement Core silhouette with a layered pedestal, bronze frame, corner braces and raised teal crystal.
