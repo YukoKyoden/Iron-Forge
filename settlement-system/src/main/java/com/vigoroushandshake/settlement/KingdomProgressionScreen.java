@@ -126,11 +126,11 @@ public final class KingdomProgressionScreen extends Screen {
             g.renderItem(tierIcon(tier), x + 25, iy);
             if (i == current.ordinal()) {
                 g.fill(x + 18, iy - 3, x + 21, iy + 23, 0xFF55FF55);
-                g.drawString(this.font, "CURRENT", x + 105, iy + 5, 0xFF55FF55, true);
+                g.drawString(this.font, "NOW", x + 133, iy + 5, 0xFF55FF55, true);
             } else if (i == current.next().ordinal()) {
-                g.drawString(this.font, "NEXT", x + 112, iy + 5, 0xFFFFD55F, true);
+                g.drawString(this.font, "NEXT", x + 128, iy + 5, 0xFFFFD55F, true);
             } else if (i > current.ordinal()) {
-                g.drawString(this.font, "LOCKED", x + 104, iy + 5, 0xFF888888);
+                g.drawString(this.font, "LOCK", x + 128, iy + 5, 0xFF888888);
             }
         }
 
@@ -156,7 +156,6 @@ public final class KingdomProgressionScreen extends Screen {
             List<String> requirements = data.progressionRequirements();
             int pages = Math.max(1, (requirements.size() + REQUIREMENTS_PER_PAGE - 1) / REQUIREMENTS_PER_PAGE);
             requirementPage = Math.max(0, Math.min(requirementPage, pages - 1));
-            g.drawString(this.font, "REQUIREMENTS TO ADVANCE", rx, y + 148, 0xFFFFD55F, true);
             int start = requirementPage * REQUIREMENTS_PER_PAGE;
             int end = Math.min(requirements.size(), start + REQUIREMENTS_PER_PAGE);
             for (int i = start; i < end; i++) {
