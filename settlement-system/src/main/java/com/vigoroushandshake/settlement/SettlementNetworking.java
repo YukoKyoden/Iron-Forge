@@ -360,8 +360,6 @@ public final class SettlementNetworking {
             if (member != null && member.level().dimension().location().equals(settlement.dimension)) onlineMembers.add(member);
         }
         if (onlineMembers.isEmpty()) return;
-        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
-        if (level != null) BuildingRequirements.refreshAllLoaded(level, SettlementData.get(server));
         for (ServerPlayer member : onlineMembers) sendTownCenter(member, settlement, false);
     }
 
