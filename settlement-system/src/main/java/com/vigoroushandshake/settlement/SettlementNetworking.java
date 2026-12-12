@@ -246,10 +246,10 @@ public final class SettlementNetworking {
             return;
         }
         if (!SettlementBlueprintConstructionData.get(player.server).start(player, settlement, placements)) {
-            result(player, false, "Construction couldn't start. Check your Town Center vault, materials, and whether another project is already running.");
+            result(player, false, "Construction couldn't start. Check that your personal inventory has the required materials and no other project is running.");
             return;
         }
-        result(player, true, "Construction started: " + placements.size() + " blocks reserved from the Town Center vault.");
+        result(player, true, "Construction started: " + placements.size() + " blocks reserved from your inventory.");
     }
 
     public static void openBallista(ServerPlayer player, BlockPos pos) {
@@ -268,11 +268,8 @@ public final class SettlementNetworking {
         int nextRange = level >= 4 ? range : ballistaRange(level + 1);
         int nextDamage = level >= 4 ? damage : ballistaDamage(level + 1);
         Map<String, Integer> cost = level >= 4 ? Map.of() : ballistaUpgradeCost(level);
-        SettlementCoreBlockEntity core = player.serverLevel().hasChunkAt(settlement.center)
-            && player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity found
-                ? found : null;
         boolean canManage = data.canManage(settlement, player.getUUID());
-        boolean canAfford = level < 4 && core != null && core.hasMaterials(cost);
+        boolean canAfford = level < 4 && SettlementBlueprintConstructionData.hasMaterials(player.getInventory(), cost);
         PacketDistributor.sendToPlayer(player, new BallistaDataS2C(pos.getX(), pos.getY(), pos.getZ(),
             settlement.towerPlatformY(pos), level, 4, range, damage, nextRange, nextDamage,
             level >= 4 ? "Maximum upgrade reached" : describeBallistaCost(cost), canManage, canAfford));
@@ -300,14 +297,9 @@ public final class SettlementNetworking {
             openBallista(player, pos);
             return;
         }
-        if (!player.serverLevel().hasChunkAt(settlement.center)
-            || !(player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) {
-            result(player, false, "The Town Center vault is unavailable.");
-            return;
-        }
         Map<String, Integer> cost = ballistaUpgradeCost(level);
-        if (!core.withdrawMaterials(cost)) {
-            result(player, false, "The Town Center vault does not have the required upgrade materials.");
+        if (!SettlementBlueprintConstructionData.consumeMaterials(player.getInventory(), cost)) {
+            result(player, false, "Your personal inventory does not have the required ballista upgrade materials.");
             openBallista(player, pos);
             return;
         }

@@ -325,7 +325,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         removeTowerBlocks(level, owned);
         if (pending != null) {
             projects.remove(pending.id);
-            notifyOwner(server, pending.owner, "Tower removed with its registration block. Unplaced construction materials were returned to the Town Center vault.");
+            notifyOwner(server, pending.owner, "Tower removed with its registration block. Unplaced materials were returned to the builder or dropped at the Town Center.");
         }
         completedTowerBlocks.remove(key);
         setDirty();

@@ -414,10 +414,6 @@ public final class SettlementCommands {
             p.sendSystemMessage(Component.literal("Select two different route endpoints inside your settlement with the Builder's Wand."));
             return 0;
         }
-        if (!(p.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) {
-            p.sendSystemMessage(Component.literal("The Town Center vault is unavailable."));
-            return 0;
-        }
         Map<String, Integer> required = SettlementBlueprintConstructionData.requirements(placements);
         if (required.isEmpty()) {
             p.sendSystemMessage(Component.literal("The blueprint contains blocks that cannot be supplied as items."));
@@ -436,9 +432,9 @@ public final class SettlementCommands {
         for (Map.Entry<String, Integer> entry : required.entrySet()) {
             var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
                 net.minecraft.resources.ResourceLocation.parse(entry.getKey()));
-            int available = core.available(entry.getKey());
+            int available = SettlementBlueprintConstructionData.available(p.getInventory(), entry.getKey());
             p.sendSystemMessage(Component.literal("• " + entry.getValue() + " x " + item.getDescription().getString()
-                + " (vault: " + available + ")" + (available < entry.getValue() ? " — MISSING" : "")));
+                + " (inventory: " + available + ")" + (available < entry.getValue() ? " — MISSING" : "")));
         }
         p.sendSystemMessage(Component.literal("Previewed " + shown + " projection points. Build with /settlement wall blueprint build " + name + "."));
         return 1;
@@ -458,11 +454,11 @@ public final class SettlementCommands {
             return 0;
         }
         if (!SettlementBlueprintConstructionData.get(source.getServer()).start(p, settlement, placements)) {
-            p.sendSystemMessage(Component.literal("Construction could not start. Check the Town Center vault, available materials, route obstructions, territory boundary and active projects."));
+            p.sendSystemMessage(Component.literal("Construction could not start. Check your personal inventory, route obstructions, territory boundary and active projects."));
             return 0;
         }
         p.sendSystemMessage(Component.literal("Blueprint construction started: " + placements.size()
-            + " blocks. Required materials have been reserved from the Town Center vault."));
+            + " blocks. Required materials have been reserved from your inventory."));
         return 1;
     }
 
