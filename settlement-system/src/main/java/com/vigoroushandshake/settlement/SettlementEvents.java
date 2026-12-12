@@ -188,21 +188,30 @@ public final class SettlementEvents {
         boolean changed = false;
         var progress = player.server.getPlayerList().getPlayerAdvancements(player);
         for (var advancement : player.server.getAdvancements().getAllAdvancements()) {
+            String path = advancement.id().getPath();
+            if (!isWorldMilestonePath(path)) continue;
             if (progress.getOrStartProgress(advancement).isDone()) {
-                changed |= recordAdvancementMilestone(data, settlement, advancement.id().getPath());
+                changed |= recordAdvancementMilestone(data, settlement, path);
             }
         }
+        var stats = player.server.getPlayerList().getPlayerStats(player);
         if (!settlement.hasAchievement("wither_defeated")
-                && player.getStats().getValue(Stats.ENTITY_KILLED.get(EntityType.WITHER)) > 0) {
+                && stats.getValue(Stats.ENTITY_KILLED.get(EntityType.WITHER)) > 0) {
             data.recordAchievement(settlement, "wither_defeated");
             changed = true;
         }
         if (!settlement.hasAchievement("ender_dragon_defeated")
-                && player.getStats().getValue(Stats.ENTITY_KILLED.get(EntityType.ENDER_DRAGON)) > 0) {
+                && stats.getValue(Stats.ENTITY_KILLED.get(EntityType.ENDER_DRAGON)) > 0) {
             data.recordAchievement(settlement, "ender_dragon_defeated");
             changed = true;
         }
         if (changed) SettlementNetworking.sendTownCenterToMembers(player.server, settlement);
+    }
+
+    private static boolean isWorldMilestonePath(String path) {
+        return path.contains("fortress") || path.contains("bastion") || path.contains("ancient_city")
+            || path.contains("elytra") || path.contains("end_city") || path.contains("kill_wither")
+            || path.contains("kill_dragon");
     }
 
     private static boolean recordAdvancementMilestone(SettlementData data, SettlementData.Settlement settlement, String path) {
