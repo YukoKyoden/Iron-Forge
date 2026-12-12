@@ -354,15 +354,22 @@ public final class SettlementNetworking {
 
     public static void sendTownCenterToMembers(MinecraftServer server, SettlementData.Settlement settlement) {
         if (server == null || settlement == null) return;
+        List<ServerPlayer> onlineMembers = new ArrayList<>();
         for (UUID memberId : List.copyOf(settlement.members.keySet())) {
             ServerPlayer member = server.getPlayerList().getPlayer(memberId);
-            if (member != null && member.level().dimension().location().equals(settlement.dimension)) {
-                sendTownCenter(member, settlement);
-            }
+            if (member != null && member.level().dimension().location().equals(settlement.dimension)) onlineMembers.add(member);
         }
+        if (onlineMembers.isEmpty()) return;
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
+        if (level != null) BuildingRequirements.refreshAllLoaded(level, SettlementData.get(server));
+        for (ServerPlayer member : onlineMembers) sendTownCenter(member, settlement, false);
     }
 
     public static void sendTownCenter(ServerPlayer player, SettlementData.Settlement settlement) {
+        sendTownCenter(player, settlement, true);
+    }
+
+    private static void sendTownCenter(ServerPlayer player, SettlementData.Settlement settlement, boolean refreshBuildings) {
         if (player == null || settlement == null || !settlement.isMember(player.getUUID())
             || !settlement.dimension.equals(player.level().dimension().location())) return;
         SettlementData data = SettlementData.get(player.server);
@@ -377,7 +384,7 @@ public final class SettlementNetworking {
         }
         members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
-        BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
+        if (refreshBuildings) BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
         String buildingStatus = BuildingRequirements.summary(player.serverLevel(), settlement) + "  •  "
             + SettlementProgression.status(data, settlement);
         if (buildingStatus.length() > 500) buildingStatus = buildingStatus.substring(0, 497) + "...";
