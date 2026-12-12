@@ -7,6 +7,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
@@ -47,6 +48,35 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
     @Override
     protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
         return ChestMenu.sixRows(containerId, inventory, this);
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        if (level instanceof ServerLevel serverLevel) {
+            SettlementData data = SettlementData.get(serverLevel.getServer());
+            SettlementData.Settlement settlement = data.findAt(level.dimension().location(), getBlockPos());
+            if (settlement != null) data.setTreasuryValue(settlement, wealthScore());
+        }
+    }
+
+    /** Weighted, non-spendable value used to describe a settlement's treasury. */
+    public int wealthScore() {
+        long total = 0L;
+        for (ItemStack stack : items) {
+            if (!stack.isEmpty()) total += (long) stack.getCount() * wealthUnit(stack.getItem());
+        }
+        return (int) Math.min(2_000_000L, total);
+    }
+
+    private static int wealthUnit(Item item) {
+        if (item == Items.NETHERITE_INGOT) return 100;
+        if (item == Items.DIAMOND) return 25;
+        if (item == Items.EMERALD) return 12;
+        if (item == Items.GOLD_INGOT) return 8;
+        if (item == Items.IRON_INGOT) return 4;
+        if (item == Items.COPPER_INGOT) return 2;
+        return 1;
     }
 
     public int available(String itemId) {

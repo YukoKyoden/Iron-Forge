@@ -44,13 +44,41 @@ public final class SettlementRaidManager {
     private static final int MAX_DEBUG_PARTICLES = 32;
     private SettlementRaidManager() {}
 
+    public static boolean startStandard(ServerPlayer player, SettlementData.Settlement settlement) {
+        if (player == null || settlement == null) return false;
+        MinecraftServer server = player.server;
+        RaidStore.get(server);
+        SettlementData data = SettlementData.get(server);
+        if (!data.canManage(settlement, player.getUUID()) || settlement.coreIntegrity() <= 0.0F
+            || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
+        int waves = settlement.tier().raidWaves;
+        if (waves <= 0) return false;
+        long now = server.overworld().getGameTime();
+        int towers = settlement.count("watchtower");
+        Raid raid = new Raid(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
+            now, 600L + towers * 200L, 0, waves, settlement.tier().ordinal(), false, 0L, 0L);
+        RAIDS.put(raid.id, raid);
+        syncBossBar(server, settlement, raid);
+        syncRaidHud(server, settlement, raid);
+        notifySettlement(server, settlement, "A raid is approaching! " + waves
+            + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
+        if (level != null) level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
+        if (settlement.positions("gatehouse").isEmpty()) {
+            notifySettlement(server, settlement, "Raiders will seek natural paths to the Town Center. If your walls fully enclose it, register a Gatehouse Marker in a clear entrance.");
+        }
+        save(server);
+        return true;
+    }
+
     public static boolean startPromotion(ServerPlayer player, SettlementData.Settlement settlement) {
         MinecraftServer server = player.server;
         RaidStore.get(server);
-        if (settlement == null || settlement.tier() == SettlementTier.KINGDOM
+        SettlementData data = SettlementData.get(server);
+        if (settlement == null || !data.canUpgrade(settlement)
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         SettlementTier next = settlement.tier().next();
-        int waves = next.promotionWaves;
+        int waves = next.raidWaves;
         if (waves <= 0) return false;
         long now = server.overworld().getGameTime();
         int towers = settlement.count("watchtower");
@@ -287,8 +315,9 @@ public final class SettlementRaidManager {
             SettlementData.Settlement settlement, Raid raid, int index, int count,
             Set<BlockPos> reservedSpawns, MinecraftServer server, SpawnDiagnostics diagnostics) {
         List<BlockPos> candidates = new ArrayList<>();
-        int targetRadius = SettlementTier.values()[Math.max(0,
-            Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius;
+        int targetRadius = raid.promotion
+            ? SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius
+            : settlement.territoryRadius();
         double rotation = ((raid.id.getLeastSignificantBits() & 0xFFFFL) / 65536.0D)
             * Math.PI * 2.0D + raid.wave * 0.173D
             + Math.PI * 2.0D * index / Math.max(1, count);
@@ -522,7 +551,7 @@ public final class SettlementRaidManager {
     }
 
     private static boolean hasNearbyMember(MinecraftServer server, SettlementData.Settlement settlement) {
-        double range = settlement.tier().radius + 96.0D;
+        double range = settlement.territoryRadius() + 96.0D;
         double rangeSquared = range * range;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (settlement.isMember(player.getUUID())
@@ -534,7 +563,7 @@ public final class SettlementRaidManager {
     }
 
     private static List<Mob> activeMobs(ServerLevel level, SettlementData.Settlement settlement, Raid raid) {
-        int radius = settlement.tier().radius + 128;
+        int radius = settlement.territoryRadius() + 128;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         return level.getEntitiesOfClass(Mob.class, area, mob -> mob.getTags().contains(raid.tag()) && mob.isAlive());
     }
@@ -613,8 +642,8 @@ public final class SettlementRaidManager {
                             SettlementData.Settlement settlement, Raid raid) {
         removeBossBar(raid);
         clearRaidHud(server, settlement);
+        data.recordRaidVictory(settlement);
         if (raid.promotion && data.upgrade(settlement)) {
-            data.recordPromotionWin(settlement);
             data.clearPromotionPaid(settlement);
             int experienceReward = 15 * raid.targetTier;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -626,8 +655,11 @@ public final class SettlementRaidManager {
             notifySettlement(server, settlement, "VICTORY! " + settlement.name + " has advanced to "
                 + settlement.tier().label + ". Members earned " + experienceReward + " XP.");
         } else {
-            notifySettlement(server, settlement, "VICTORY! The settlement survived every wave.");
+            notifySettlement(server, settlement, "VICTORY! The settlement survived every wave. Raid victories: "
+                + settlement.tierRaidVictories() + "/9 toward promotion. Renown: "
+                + data.renownLabel(settlement) + ".");
         }
+        SettlementNetworking.sendKingdomMapToAll(server);
         removeRaidMobs(server, settlement, raid);
     }
 
@@ -669,8 +701,9 @@ public final class SettlementRaidManager {
     private static void removeRaidMobs(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
         if (level == null) return;
-        int targetRadius = SettlementTier.values()[Math.max(0,
-            Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius;
+        int targetRadius = raid.promotion
+            ? SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius
+            : settlement.territoryRadius();
         int radius = targetRadius + 96;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area, m -> m.getTags().contains(raid.tag()))) mob.discard();

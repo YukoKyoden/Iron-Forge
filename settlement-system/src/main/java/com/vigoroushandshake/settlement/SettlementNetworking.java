@@ -15,6 +15,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -23,10 +24,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "3";
+    private static final String NETWORK_VERSION = "4";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
@@ -67,6 +69,8 @@ public final class SettlementNetworking {
         registrar.playToClient(ActionResultS2C.TYPE, ActionResultS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(TownCenterDataS2C.TYPE, TownCenterDataS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(KingdomMapDataS2C.TYPE, KingdomMapDataS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(RaidHudS2C.TYPE, RaidHudS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
@@ -374,21 +378,57 @@ public final class SettlementNetworking {
         BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
         boolean activeRaid = SettlementRaidManager.isActive(player.server, settlement);
         boolean paid = next != settlement.tier() && data.promotionPaidFor(settlement, next);
+        int prosperityScore = data.prosperityScore(settlement);
+        int renownScore = data.renownScore(settlement);
         PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
             next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next),
             projectStatus(player, settlement), BuildingRequirements.summary(player.serverLevel(), settlement),
-            settlement.tier().radius, settlement.memberCount(), settlement.tier().memberLimit,
+            settlement.territoryRadius(), settlement.memberCount(), settlement.tier().memberLimit,
             settlement.buildingCount(), settlement.tier().buildingLimit,
             settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
             settlement.count("defense"), settlement.count("industry"), settlement.count("living"),
             settlement.count("watchtower"), settlement.tier().requiredWatchtowers,
             Math.round(settlement.coreIntegrity()), Math.round(settlement.maxCoreIntegrity()),
-            settlement.raidWins(), settlement.raidDefenses(),
+            settlement.raidWins(), settlement.raidDefenses(), settlement.tierRaidVictories(),
+            settlement.treasuryValue(), data.prosperityLabel(settlement), data.renownLabel(settlement),
+            prosperityScore, renownScore,
             settlement.center.getX(), settlement.center.getY(), settlement.center.getZ(),
             owner, canManage, owner && data.canUpgrade(settlement) && !activeRaid && settlement.coreIntegrity() > 0,
             activeRaid, data.isHome(player.getUUID(), settlement),
             settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, members));
+        sendKingdomMapToPlayer(player);
+    }
+
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) sendKingdomMapToPlayer(player);
+    }
+
+    public static void sendKingdomMapToAll(MinecraftServer server) {
+        if (server == null) return;
+        SettlementData data = SettlementData.get(server);
+        List<KingdomInfo> entries = new ArrayList<>();
+        for (SettlementData.Settlement settlement : data.all()) {
+            entries.add(new KingdomInfo(settlement.name, settlement.dimension.toString(),
+                settlement.center.getX(), settlement.center.getZ(), settlement.territoryRadius(),
+                settlement.tier().label, data.prosperityLabel(settlement), data.renownLabel(settlement),
+                data.prosperityScore(settlement), data.renownScore(settlement)));
+        }
+        KingdomMapDataS2C payload = new KingdomMapDataS2C(entries);
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) PacketDistributor.sendToPlayer(online, payload);
+    }
+
+    public static void sendKingdomMapToPlayer(ServerPlayer player) {
+        if (player == null) return;
+        SettlementData data = SettlementData.get(player.server);
+        List<KingdomInfo> entries = new ArrayList<>();
+        for (SettlementData.Settlement settlement : data.all()) {
+            entries.add(new KingdomInfo(settlement.name, settlement.dimension.toString(),
+                settlement.center.getX(), settlement.center.getZ(), settlement.territoryRadius(),
+                settlement.tier().label, data.prosperityLabel(settlement), data.renownLabel(settlement),
+                data.prosperityScore(settlement), data.renownScore(settlement)));
+        }
+        PacketDistributor.sendToPlayer(player, new KingdomMapDataS2C(entries));
     }
 
     private static SettlementData.Settlement settlementForUi(ServerPlayer player, BlockPos requested) {
@@ -493,17 +533,21 @@ public final class SettlementNetworking {
                 else {
                     SettlementTier next = settlement.tier().next();
                     if (next == settlement.tier()) message = "This settlement is already a Kingdom.";
-                    else if (!data.canUpgrade(settlement)) message = "Promotion requirements are incomplete. Check your building categories, watchtowers and territory expansion.";
+                    else if (settlement.tierRaidVictories() < 9) message = "You need 9 successful raids before the promotion raid. Progress: " + settlement.tierRaidVictories() + "/9.";
+                    else if (!data.canUpgrade(settlement)) message = "Promotion requirements are incomplete. Check building categories, watchtower spacing and clear territory for expansion.";
                     else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before attempting promotion.";
                     else if (SettlementRaidManager.isActive(player.server, settlement)) message = "A settlement raid is already active.";
                     else {
                         if (!data.promotionPaidFor(settlement, next)) {
-                            if (!SettlementCosts.canPay(player, next)) message = "Promotion requires " + SettlementCosts.describe(next) + ".";
+                            SettlementCoreBlockEntity vault = player.serverLevel().hasChunkAt(settlement.center)
+                                && player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity found ? found : null;
+                            if (vault == null) message = "The Town Center vault is unavailable. Load the core chunk and try again.";
+                            else if (!SettlementCosts.canPay(player, vault, next)) message = "Promotion requires " + SettlementCosts.describe(next) + ".";
+                            else if (!SettlementCosts.pay(player, vault, next)) message = "The promotion payment could not be completed. No materials were committed.";
                             else {
-                                SettlementCosts.pay(player, next);
                                 data.markPromotionPaid(settlement, next);
                                 ok = SettlementRaidManager.startPromotion(player, settlement);
-                                message = ok ? "Promotion raid started. Your committed materials remain invested if the raid is lost."
+                                message = ok ? "Promotion raid started. Vault materials remain invested if the raid is lost."
                                     : "Could not start the raid. Your committed materials are retained.";
                             }
                         } else {
@@ -576,6 +620,14 @@ public final class SettlementNetworking {
                 else {
                     ok = data.removeMember(settlement, player.getUUID());
                     message = ok ? "You left " + settlement.name + "." : "Could not leave this settlement.";
+                }
+            }
+            case 15 -> {
+                if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can start a raid.";
+                else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before starting another raid.";
+                else {
+                    ok = SettlementRaidManager.startStandard(player, settlement);
+                    message = ok ? "Raid started. Defend your Town Center!" : "A raid is already active or could not be started.";
                 }
             }
             default -> {}
@@ -679,6 +731,7 @@ public final class SettlementNetworking {
         String buildingStatus, int radius, int memberCount, int memberLimit, int buildingCount, int buildingLimit,
         int defenseStructures, int defenseCapacity, int defense, int industry, int living, int watchtowers,
         int requiredWatchtowers, int coreHealth, int maxCoreHealth, int raidWins, int raidDefenses,
+        int raidProgress, int treasuryValue, String prosperity, String renown, int prosperityScore, int renownScore,
         int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
         boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid,
         List<MemberInfo> members) implements CustomPacketPayload {
@@ -696,6 +749,9 @@ public final class SettlementNetworking {
             b.writeVarInt(v.watchtowers()); b.writeVarInt(v.requiredWatchtowers());
             b.writeVarInt(v.coreHealth()); b.writeVarInt(v.maxCoreHealth());
             b.writeVarInt(v.raidWins()); b.writeVarInt(v.raidDefenses());
+            b.writeVarInt(v.raidProgress()); b.writeVarInt(v.treasuryValue());
+            b.writeUtf(v.prosperity(), 32); b.writeUtf(v.renown(), 32);
+            b.writeVarInt(v.prosperityScore()); b.writeVarInt(v.renownScore());
             b.writeInt(v.coreX()); b.writeInt(v.coreY()); b.writeInt(v.coreZ());
             b.writeBoolean(v.owner()); b.writeBoolean(v.canManage()); b.writeBoolean(v.canUpgrade());
             b.writeBoolean(v.raidActive()); b.writeBoolean(v.home()); b.writeBoolean(v.playerRaids());
@@ -709,6 +765,9 @@ public final class SettlementNetworking {
             int buildingCount=b.readVarInt(), buildingLimit=b.readVarInt(), defenseStructures=b.readVarInt(), defenseCapacity=b.readVarInt();
             int defense=b.readVarInt(), industry=b.readVarInt(), living=b.readVarInt(), towers=b.readVarInt(), requiredTowers=b.readVarInt();
             int health=b.readVarInt(), maxHealth=b.readVarInt(), wins=b.readVarInt(), defenses=b.readVarInt();
+            int raidProgress=b.readVarInt(), treasuryValue=b.readVarInt();
+            String prosperity=b.readUtf(32), renown=b.readUtf(32);
+            int prosperityScore=b.readVarInt(), renownScore=b.readVarInt();
             int x=b.readInt(), y=b.readInt(), z=b.readInt();
             boolean owner=b.readBoolean(), manage=b.readBoolean(), upgrade=b.readBoolean(), raid=b.readBoolean();
             boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean();
@@ -716,7 +775,41 @@ public final class SettlementNetworking {
             for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
             return new TownCenterDataS2C(name,tier,next,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
                 defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
+                raidProgress,treasuryValue,prosperity,renown,prosperityScore,renownScore,
                 x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,members);
+        }
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record KingdomInfo(String name, String dimension, int centerX, int centerZ, int radius,
+                              String tier, String prosperity, String renown, int prosperityScore, int renownScore) {}
+
+    public record KingdomMapDataS2C(List<KingdomInfo> settlements) implements CustomPacketPayload {
+        public static final Type<KingdomMapDataS2C> TYPE = new Type<>(id("kingdom_map_data"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, KingdomMapDataS2C> STREAM_CODEC =
+            StreamCodec.of(KingdomMapDataS2C::encode, KingdomMapDataS2C::decode);
+        public KingdomMapDataS2C { settlements = List.copyOf(settlements); }
+        private static void encode(RegistryFriendlyByteBuf buf, KingdomMapDataS2C value) {
+            int count = Math.min(128, value.settlements().size());
+            buf.writeVarInt(count);
+            for (int i = 0; i < count; i++) {
+                KingdomInfo info = value.settlements().get(i);
+                buf.writeUtf(info.name(), 64); buf.writeUtf(info.dimension(), 128);
+                buf.writeInt(info.centerX()); buf.writeInt(info.centerZ());
+                buf.writeVarInt(info.radius()); buf.writeUtf(info.tier(), 24);
+                buf.writeUtf(info.prosperity(), 32); buf.writeUtf(info.renown(), 32);
+                buf.writeVarInt(info.prosperityScore()); buf.writeVarInt(info.renownScore());
+            }
+        }
+        private static KingdomMapDataS2C decode(RegistryFriendlyByteBuf buf) {
+            int count = Math.max(0, Math.min(128, buf.readVarInt()));
+            List<KingdomInfo> entries = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                entries.add(new KingdomInfo(buf.readUtf(64), buf.readUtf(128), buf.readInt(), buf.readInt(),
+                    buf.readVarInt(), buf.readUtf(24), buf.readUtf(32), buf.readUtf(32),
+                    buf.readVarInt(), buf.readVarInt()));
+            }
+            return new KingdomMapDataS2C(entries);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

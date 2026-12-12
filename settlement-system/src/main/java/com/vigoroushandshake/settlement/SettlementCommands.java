@@ -10,6 +10,9 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.particles.ParticleTypes;
@@ -49,8 +52,10 @@ public final class SettlementCommands {
                     .executes(ctx -> togglePlayerRaids(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
                 .then(Commands.literal("scheduled").then(Commands.argument("enabled", BoolArgumentType.bool())
                     .executes(ctx -> toggleScheduledRaids(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled"))))))
-            .then(Commands.literal("raid").then(Commands.argument("target", StringArgumentType.greedyString())
-                .executes(ctx -> raid(ctx.getSource(), StringArgumentType.getString(ctx, "target")))))
+            .then(Commands.literal("raid")
+                .then(Commands.literal("start").executes(ctx -> startSettlementRaid(ctx.getSource())))
+                .then(Commands.argument("target", StringArgumentType.greedyString())
+                    .executes(ctx -> raid(ctx.getSource(), StringArgumentType.getString(ctx, "target")))))
             .then(Commands.literal("disband").executes(ctx -> disband(ctx.getSource())))
         );
     }
@@ -61,7 +66,7 @@ public final class SettlementCommands {
         source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
         source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save a selection, choose Preview, then position the 3D hologram."), false);
         source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Vault, Buildings, Raids and Members tabs."), false);
-        source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement upgrade, /settlement core repair, /settlement wall status, /settlement wall resume, /settlement wall cancel."), false);
+        source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement wall status, /settlement wall resume, /settlement wall cancel."), false);
         return 1;
     }
 
@@ -82,14 +87,17 @@ public final class SettlementCommands {
         SettlementData.Settlement s = standingIn(p, data);
         if (s == null) s = data.homeOf(p.getUUID());
         if (s == null) { p.sendSystemMessage(Component.literal("You are not in a settlement and have no Home Settlement.")); return 0; }
-        p.sendSystemMessage(Component.literal(s.name + " — " + s.tier().label + " | Radius " + s.tier().radius
+        p.sendSystemMessage(Component.literal(s.name + " — " + s.tier().label + " | Radius " + s.territoryRadius()
             + " | Members " + s.memberCount() + "/" + s.tier().memberLimit
             + " | Buildings " + s.buildingCount() + "/" + s.tier().buildingLimit));
         p.sendSystemMessage(Component.literal("Defense " + s.count("defense") + " · Industry " + s.count("industry")
             + " · Living " + s.count("living") + " | Watchtowers " + s.count("watchtower") + "/"
             + s.tier().requiredWatchtowers + " | Defense structures " + s.defenseStructureCount() + "/" + s.tier().defenseCapacity));
         p.sendSystemMessage(Component.literal("Town Center integrity " + Math.round(s.coreIntegrity()) + "/"
-            + Math.round(s.maxCoreIntegrity()) + " | Raid wins " + s.raidWins() + " · Defenses " + s.raidDefenses()));
+            + Math.round(s.maxCoreIntegrity()) + " | Raid victories " + s.raidWins() + " · Progress "
+            + s.tierRaidVictories() + "/9 · Defenses " + s.raidDefenses()));
+        p.sendSystemMessage(Component.literal("Prosperity: " + data.prosperityLabel(s) + " · Renown: " + data.renownLabel(s)
+            + " · Treasury value: " + s.treasuryValue()));
         p.sendSystemMessage(Component.literal("Promotion raid: "
             + (SettlementRaidManager.isActive(source.getServer(), s) ? "Active" : "Inactive")
             + " | " + SettlementConstructionData.get(source.getServer()).status(s)));
@@ -161,6 +169,25 @@ public final class SettlementCommands {
         return s == null ? 0 : 1;
     }
 
+    private static int startSettlementRaid(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        SettlementData data = SettlementData.get(source.getServer());
+        SettlementData.Settlement settlement = managedOrCurrent(player, data);
+        if (settlement == null || !data.canManage(settlement, player.getUUID())) {
+            player.sendSystemMessage(Component.literal("Only settlement owners and stewards can start a raid."));
+            return 0;
+        }
+        if (settlement.coreIntegrity() <= 0.0F) {
+            player.sendSystemMessage(Component.literal("Repair the Town Center before starting another raid."));
+            return 0;
+        }
+        if (!SettlementRaidManager.startStandard(player, settlement)) {
+            player.sendSystemMessage(Component.literal("A raid is already active or could not be started."));
+            return 0;
+        }
+        return 1;
+    }
+
     private static int upgrade(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
@@ -168,10 +195,16 @@ public final class SettlementCommands {
         if (s == null || !s.owner.equals(p.getUUID())) { p.sendSystemMessage(Component.literal("Only the owner can upgrade a settlement.")); return 0; }
         SettlementTier next = s.tier().next();
         if (next == s.tier()) { p.sendSystemMessage(Component.literal("This settlement is already a Kingdom.")); return 0; }
+        if (s.tierRaidVictories() < 9) {
+            p.sendSystemMessage(Component.literal("You need 9 successful raids before the promotion raid. Progress: "
+                + s.tierRaidVictories() + "/9."));
+            return 0;
+        }
         if (!data.canUpgrade(s)) {
             p.sendSystemMessage(Component.literal("Promotion requirements are incomplete. You need "
                 + SettlementMath.buildingsRequiredFor(next) + " Defense, Industry and Living buildings, "
-                + next.requiredWatchtowers + " watchtowers spaced at least 16 blocks apart, and free territory for expansion."));
+                + next.requiredWatchtowers + " watchtowers spaced at least " + next.watchtowerSpacing
+                + " blocks apart, and clear territory for expansion."));
             return 0;
         }
         if (s.coreIntegrity() <= 0.0F) {
@@ -183,13 +216,23 @@ public final class SettlementCommands {
             return 0;
         }
         if (!data.promotionPaidFor(s, next)) {
-            if (!SettlementCosts.canPay(p, next)) {
+            ServerLevel coreLevel = source.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, s.dimension));
+            SettlementCoreBlockEntity vault = coreLevel != null && coreLevel.hasChunkAt(s.center)
+                && coreLevel.getBlockEntity(s.center) instanceof SettlementCoreBlockEntity found ? found : null;
+            if (vault == null) {
+                p.sendSystemMessage(Component.literal("The Town Center vault is unavailable. Load the core chunk and try again."));
+                return 0;
+            }
+            if (!SettlementCosts.canPay(p, vault, next)) {
                 p.sendSystemMessage(Component.literal("Promotion requires " + SettlementCosts.describe(next) + "."));
                 return 0;
             }
-            SettlementCosts.pay(p, next);
+            if (!SettlementCosts.pay(p, vault, next)) {
+                p.sendSystemMessage(Component.literal("The promotion payment could not be completed. No materials were committed."));
+                return 0;
+            }
             data.markPromotionPaid(s, next);
-            p.sendSystemMessage(Component.literal("Promotion materials and XP are committed. They remain invested if the raid is lost."));
+            p.sendSystemMessage(Component.literal("Promotion materials were committed from the Town Center vault. They remain invested if the raid is lost."));
         }
         if (!SettlementRaidManager.startPromotion(p, s)) {
             p.sendSystemMessage(Component.literal("Could not start the promotion raid. Your committed materials are retained; try again shortly."));

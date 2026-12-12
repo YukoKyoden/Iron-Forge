@@ -47,6 +47,30 @@ public final class SettlementMath {
         };
     }
 
+    public static int prosperityScore(int tier, int buildings, int defenseStructures, int treasuryValue) {
+        int safeTier = Math.max(0, Math.min(3, tier));
+        int safeBuildings = Math.max(0, buildings);
+        int safeDefense = Math.max(0, defenseStructures);
+        int safeTreasury = Math.max(0, treasuryValue);
+        return safeTier * 120 + safeBuildings * 16 + safeDefense * 10 + Math.min(500, safeTreasury / 4);
+    }
+
+    public static String prosperityLabel(int score) {
+        if (score >= 700) return "Flourishing";
+        if (score >= 450) return "Wealthy";
+        if (score >= 250) return "Prosperous";
+        if (score >= 100) return "Established";
+        return "Developing";
+    }
+
+    public static String renownLabel(int raidVictories) {
+        if (raidVictories >= 50) return "Legendary";
+        if (raidVictories >= 30) return "Renowned";
+        if (raidVictories >= 15) return "Respected";
+        if (raidVictories >= 5) return "Known";
+        return "Newcomer";
+    }
+
     public static int raidSpawnRadius(int targetTierRadius, int ringIndex, int ringCount) {
         if (targetTierRadius < 0 || ringCount < 1) throw new IllegalArgumentException("Invalid raid spawn ring");
         int ring = Math.max(0, Math.min(ringCount - 1, ringIndex));

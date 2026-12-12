@@ -16,6 +16,7 @@ public final class SettlementSystem {
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onBreak);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(SettlementEvents::onServerTick);
+        NeoForge.EVENT_BUS.addListener(SettlementNetworking::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(SettlementProtection::onEntityInteractSpecific);

@@ -2,6 +2,7 @@ package com.vigoroushandshake.settlement;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -38,26 +39,34 @@ public final class SettlementCosts {
         return cost;
     }
 
-    public static boolean canPay(ServerPlayer player, SettlementTier target) {
-        if (player.experienceLevel < levels(target)) return false;
-        for (var entry : materials(target).entrySet()) {
-            if (count(player.getInventory(), entry.getKey()) < entry.getValue()) return false;
+    public static Map<String, Integer> vaultMaterials(SettlementTier target) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (Map.Entry<Item, Integer> entry : materials(target).entrySet()) {
+            result.put(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }
-        return true;
+        return result;
     }
 
-    public static void pay(ServerPlayer player, SettlementTier target) {
-        for (var entry : materials(target).entrySet()) consume(player.getInventory(), entry.getKey(), entry.getValue());
+    public static boolean canPay(ServerPlayer player, SettlementCoreBlockEntity vault, SettlementTier target) {
+        return player != null && vault != null && player.experienceLevel >= levels(target)
+            && vault.hasMaterials(vaultMaterials(target));
+    }
+
+    public static boolean pay(ServerPlayer player, SettlementCoreBlockEntity vault, SettlementTier target) {
+        if (!canPay(player, vault, target)) return false;
+        if (!vault.withdrawMaterials(vaultMaterials(target))) return false;
         player.giveExperienceLevels(-levels(target));
+        return true;
     }
 
     public static String describe(SettlementTier target) {
         StringBuilder text = new StringBuilder();
-        for (var entry : materials(target).entrySet()) {
+        for (Map.Entry<Item, Integer> entry : materials(target).entrySet()) {
             if (text.length() > 0) text.append(", ");
-            text.append(entry.getValue()).append(" ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(entry.getKey()).getPath().replace('_', ' '));
+            text.append(entry.getValue()).append(" ")
+                .append(BuiltInRegistries.ITEM.getKey(entry.getKey()).getPath().replace('_', ' '));
         }
-        if (text.length() > 0) text.append(" and ");
+        if (text.length() > 0) text.append(" from the Town Center vault + ");
         text.append(levels(target)).append(" XP levels");
         return text.toString();
     }

@@ -39,6 +39,7 @@ public final class SettlementEvents {
             String name = player.getGameProfile().getName() + "'s Outpost";
             SettlementData.Settlement settlement = data.create(player.getUUID(), name, level.dimension().location(), pos);
             player.sendSystemMessage(Component.literal("Settlement founded: " + settlement.name + ". Right-click the Town Center or press M to manage it."));
+            SettlementNetworking.sendKingdomMapToAll(level.getServer());
             return;
         }
 
@@ -64,7 +65,8 @@ public final class SettlementEvents {
             return;
         }
         if (type.equals("watchtower") && !data.canPlaceWatchtower(settlement, pos)) {
-            rejectPlacement(event, player, "Watchtowers must be at least 16 blocks apart.");
+            int spacing = settlement.tier().next().watchtowerSpacing;
+            rejectPlacement(event, player, "Watchtowers must be at least " + spacing + " blocks apart.");
             return;
         }
         if (!data.addBuilding(settlement, pos, type)) {
@@ -86,6 +88,7 @@ public final class SettlementEvents {
         player.sendSystemMessage(Component.literal(needs.complete()
             ? "Building activated: " + type + ". " + needs.message()
             : "Building registered but pending: " + type + ". " + needs.message()));
+        SettlementNetworking.sendKingdomMapToAll(level.getServer());
     }
 
     private static void rejectPlacement(BlockEvent.EntityPlaceEvent event, ServerPlayer player, String message) {
@@ -127,6 +130,7 @@ public final class SettlementEvents {
                 }
             }
             data.removeBuilding(player.level().dimension().location(), event.getPos());
+            SettlementNetworking.sendKingdomMapToAll(player.server);
             return;
         }
         PENDING_BUILDING_REFRESH.computeIfAbsent(player.level().dimension().location(), ignored -> new HashSet<>())
@@ -138,7 +142,7 @@ public final class SettlementEvents {
         SettlementData data = SettlementData.get(player.server);
         SettlementData.Settlement home = data.homeOf(player.getUUID());
         if (home == null || !home.dimension.equals(player.level().dimension().location())) return;
-        if (!SettlementMath.inside(home.center.getX(), home.center.getZ(), player.blockPosition().getX(), player.blockPosition().getZ(), home.tier().radius)) return;
+        if (!SettlementMath.inside(home.center.getX(), home.center.getZ(), player.blockPosition().getX(), player.blockPosition().getZ(), home.territoryRadius())) return;
 
         // Benefits come only from the player's single Home Settlement; other memberships never stack.
         if (home.count("living") > 0) player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40, 0, true, false, false));
@@ -161,6 +165,7 @@ public final class SettlementEvents {
         // Periodic loaded-chunk reconciliation catches changes made by explosions, commands, or other mods.
         if (serverTickCounter % 200 == 0) {
             for (ServerLevel level : server.getAllLevels()) BuildingRequirements.refreshAllLoaded(level, data);
+            SettlementNetworking.sendKingdomMapToAll(server);
         }
         // Upgrade cores placed by pre-vault versions without loading their chunks.
         for (SettlementData.Settlement settlement : data.all()) {

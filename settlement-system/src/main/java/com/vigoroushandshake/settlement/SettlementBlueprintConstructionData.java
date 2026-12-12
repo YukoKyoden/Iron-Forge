@@ -67,7 +67,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             BlockPos pos = anchor.offset(rx, entry.y(), rz);
             if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return List.of();
             if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                pos.getX(), pos.getZ(), settlement.tier().radius)) return List.of();
+                pos.getX(), pos.getZ(), settlement.territoryRadius())) return List.of();
             BlockState state = SettlementBlueprintData.resolveState(entry.blockId(), entry.properties(), rotation);
             if (state.isAir() || state.hasBlockEntity()) return List.of();
             BlockState existing = level.getBlockState(pos);
@@ -110,7 +110,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                 int y = baseY + entry.y();
                 BlockPos pos = new BlockPos(x, y, z);
                 if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                    pos.getX(), pos.getZ(), settlement.tier().radius)) return List.of();
+                    pos.getX(), pos.getZ(), settlement.territoryRadius())) return List.of();
                 BlockState state = SettlementBlueprintData.resolveState(entry.blockId(), entry.properties(), rotation);
                 if (state.isAir()) continue;
                 unique.putIfAbsent(pos.asLong(), Placement.from(pos, state));
@@ -195,7 +195,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         for (Placement placement : requested) {
             BlockPos pos = BlockPos.of(placement.pos);
             if (!SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                pos.getX(), pos.getZ(), settlement.tier().radius) || !level.isInWorldBounds(pos)
+                pos.getX(), pos.getZ(), settlement.territoryRadius()) || !level.isInWorldBounds(pos)
                 || !level.hasChunkAt(pos)) return false;
             BlockState desired = placement.resolve();
             if (desired.isAir() || desired.hasBlockEntity()) return false;
@@ -272,7 +272,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
                                          Map<Long, Placement> ownedBlocks, BlockPos pos, BlockState state) {
         if (pos.equals(anchor) || !level.isInWorldBounds(pos) || !level.hasChunkAt(pos)
             || !SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                pos.getX(), pos.getZ(), settlement.tier().radius)) return false;
+                pos.getX(), pos.getZ(), settlement.territoryRadius())) return false;
         BlockState existing = level.getBlockState(pos);
         if (!existing.equals(state) && !existing.canBeReplaced()) return false;
         Placement planned = Placement.from(pos, state);

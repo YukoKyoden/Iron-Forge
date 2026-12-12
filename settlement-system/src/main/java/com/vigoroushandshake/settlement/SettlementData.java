@@ -35,7 +35,7 @@ public final class SettlementData extends SavedData {
     public Settlement findAt(ResourceLocation dimension, BlockPos pos) {
         for (Settlement s : settlements.values()) {
             if (!s.dimension.equals(dimension)) continue;
-            if (SettlementMath.inside(s.center.getX(), s.center.getZ(), pos.getX(), pos.getZ(), s.tier().radius)) return s;
+            if (SettlementMath.inside(s.center.getX(), s.center.getZ(), pos.getX(), pos.getZ(), s.territoryRadius())) return s;
         }
         return null;
     }
@@ -48,7 +48,7 @@ public final class SettlementData extends SavedData {
     public boolean overlaps(ResourceLocation dimension, BlockPos pos, SettlementTier tier) {
         for (Settlement s : settlements.values()) {
             if (s.dimension.equals(dimension) && SettlementMath.overlaps(
-                s.center.getX(), s.center.getZ(), s.tier().radius,
+                s.center.getX(), s.center.getZ(), s.territoryRadius(),
                 pos.getX(), pos.getZ(), tier.radius)) return true;
         }
         return false;
@@ -112,17 +112,17 @@ public final class SettlementData extends SavedData {
     }
 
     public boolean canUpgrade(Settlement s) {
-        if (s == null || s.tier() == SettlementTier.KINGDOM) return false;
+        if (s == null || s.tier() == SettlementTier.KINGDOM || s.tierRaidVictories < 9) return false;
         SettlementTier next = s.tier().next();
         int required = SettlementMath.buildingsRequiredFor(next);
         if (s.count("defense") < required || s.count("industry") < required || s.count("living") < required) return false;
         List<BlockPos> towers = s.registeredPositions("watchtower");
         int[] towerX = towers.stream().mapToInt(BlockPos::getX).toArray();
         int[] towerZ = towers.stream().mapToInt(BlockPos::getZ).toArray();
-        if (!SettlementMath.watchtowersSpaced(towerX, towerZ, next.requiredWatchtowers, 16)) return false;
+        if (!SettlementMath.watchtowersSpaced(towerX, towerZ, next.requiredWatchtowers, next.watchtowerSpacing)) return false;
         for (Settlement other : settlements.values()) {
             if (other.id.equals(s.id) || !other.dimension.equals(s.dimension)) continue;
-            if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.tier().radius,
+            if (SettlementMath.overlaps(other.center.getX(), other.center.getZ(), other.territoryRadius(),
                     s.center.getX(), s.center.getZ(), next.radius)) return false;
         }
         return true;
@@ -130,9 +130,12 @@ public final class SettlementData extends SavedData {
 
     public boolean upgrade(Settlement s) {
         if (!canUpgrade(s)) return false;
-        s.tier = s.tier().next().ordinal();
+        SettlementTier next = s.tier().next();
+        s.tier = next.ordinal();
+        s.territoryRadius = next.radius;
         s.coreIntegrity = s.maxCoreIntegrity();
         s.promotionPaidTier = -1;
+        s.tierRaidVictories = 0;
         setDirty();
         return true;
     }
@@ -191,11 +194,13 @@ public final class SettlementData extends SavedData {
 
     public boolean canPlaceWatchtower(Settlement s, BlockPos pos) {
         if (s == null) return false;
+        int spacing = s.tier().next().watchtowerSpacing;
+        if (spacing <= 0) return true;
         List<BlockPos> towers = s.registeredPositions("watchtower");
         for (BlockPos tower : towers) {
             long dx = (long)tower.getX() - pos.getX();
             long dz = (long)tower.getZ() - pos.getZ();
-            if (dx * dx + dz * dz < 16L * 16L) return false;
+            if (dx * dx + dz * dz < (long)spacing * spacing) return false;
         }
         return true;
     }
@@ -212,8 +217,43 @@ public final class SettlementData extends SavedData {
         if (s != null) { s.promotionPaidTier = -1; setDirty(); }
     }
 
+    public void recordRaidVictory(Settlement s) {
+        if (s != null) {
+            s.raidWins++;
+            s.tierRaidVictories = Math.min(9, s.tierRaidVictories + 1);
+            setDirty();
+        }
+    }
+
+    /** Retained for older callers; promotion victories now use the shared raid record. */
     public void recordPromotionWin(Settlement s) {
-        if (s != null) { s.raidWins++; setDirty(); }
+        recordRaidVictory(s);
+    }
+
+    public void setTreasuryValue(Settlement s, int value) {
+        if (s == null) return;
+        int safe = Math.max(0, Math.min(2_000_000, value));
+        if (s.treasuryValue != safe) {
+            s.treasuryValue = safe;
+            setDirty();
+        }
+    }
+
+    public int prosperityScore(Settlement s) {
+        return s == null ? 0 : SettlementMath.prosperityScore(
+            s.tier, s.buildingCount(), s.defenseStructureCount(), s.treasuryValue);
+    }
+
+    public int renownScore(Settlement s) {
+        return s == null ? 0 : s.raidWins * 100 + s.raidDefenses * 40;
+    }
+
+    public String prosperityLabel(Settlement s) {
+        return SettlementMath.prosperityLabel(prosperityScore(s));
+    }
+
+    public String renownLabel(Settlement s) {
+        return SettlementMath.renownLabel(s == null ? 0 : s.raidWins);
     }
 
     public boolean damageCore(Settlement s, float amount) {
@@ -330,6 +370,9 @@ public final class SettlementData extends SavedData {
             st.putUUID("id", s.id); st.putUUID("owner", s.owner);
             st.putString("name", s.name); st.putString("dimension", s.dimension.toString());
             st.putLong("center", s.center.asLong()); st.putInt("tier", s.tier);
+            st.putInt("territoryRadius", s.territoryRadius);
+            st.putInt("tierRaidVictories", s.tierRaidVictories);
+            st.putInt("treasuryValue", s.treasuryValue);
             st.putFloat("coreIntegrity", s.coreIntegrity);
             st.putInt("promotionPaidTier", s.promotionPaidTier);
             st.putBoolean("playerRaidsEnabled", s.playerRaidsEnabled);
@@ -395,6 +438,11 @@ public final class SettlementData extends SavedData {
             Settlement s = new Settlement(st.getUUID("id"), st.getUUID("owner"), st.getString("name"),
                 ResourceLocation.parse(st.getString("dimension")), BlockPos.of(st.getLong("center")));
             s.tier = Math.max(0, Math.min(SettlementTier.values().length - 1, st.getInt("tier")));
+            // Existing worlds keep their original claim size until their next successful promotion.
+            s.territoryRadius = st.contains("territoryRadius") ? Math.max(1, Math.min(256, st.getInt("territoryRadius")))
+                : legacyTerritoryRadius(s.tier);
+            s.tierRaidVictories = Math.max(0, Math.min(9, st.getInt("tierRaidVictories")));
+            s.treasuryValue = Math.max(0, Math.min(2_000_000, st.getInt("treasuryValue")));
             s.coreIntegrity = st.contains("coreIntegrity") ? Math.max(0.0F, Math.min(100.0F + s.tier * 50.0F, st.getFloat("coreIntegrity"))) : 100.0F + s.tier * 50.0F;
             s.promotionPaidTier = st.contains("promotionPaidTier") ? st.getInt("promotionPaidTier") : -1;
             s.playerRaidsEnabled = st.getBoolean("playerRaidsEnabled");
@@ -438,6 +486,15 @@ public final class SettlementData extends SavedData {
         return data;
     }
 
+    private static int legacyTerritoryRadius(int tier) {
+        return switch (Math.max(0, Math.min(3, tier))) {
+            case 1 -> 40;
+            case 2 -> 56;
+            case 3 -> 72;
+            default -> 24;
+        };
+    }
+
     private void settlementInsert(Settlement s) { settlements.put(s.id, s); }
 
     public static final class Settlement {
@@ -447,6 +504,9 @@ public final class SettlementData extends SavedData {
         public final ResourceLocation dimension;
         public final BlockPos center;
         int tier;
+        int territoryRadius = SettlementTier.OUTPOST.radius;
+        int tierRaidVictories;
+        int treasuryValue;
         final Map<UUID, String> members = new LinkedHashMap<>();
         final Map<Long, String> buildings = new LinkedHashMap<>();
         final Set<Long> inactiveBuildings = new HashSet<>();
@@ -463,7 +523,10 @@ public final class SettlementData extends SavedData {
             this.id = id; this.owner = owner; this.name = name; this.dimension = dimension; this.center = center;
         }
         public SettlementTier tier() { return SettlementTier.values()[tier]; }
-        public int memberCount() { return members.size(); }
+        public int territoryRadius() { return territoryRadius; }
+        public int tierRaidVictories() { return tierRaidVictories; }
+        public int treasuryValue() { return treasuryValue; }
+        public int memberCount() { return members.size();}
         public int buildingCount() {
             int n = 0;
             for (var entry : buildings.entrySet()) {
