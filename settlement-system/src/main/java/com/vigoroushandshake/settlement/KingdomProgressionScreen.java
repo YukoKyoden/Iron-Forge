@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class KingdomProgressionScreen extends Screen {
     private static final int PANEL_W = 650;
     private static final int PANEL_H = 400;
-    private static final int REQUIREMENTS_PER_PAGE = 8;
+    private static final int REQUIREMENTS_PER_PAGE = 7;
 
     private SettlementNetworking.TownCenterDataS2C data;
     private int selectedTier = -1;
@@ -149,7 +149,7 @@ public final class KingdomProgressionScreen extends Screen {
         } else {
             renderTierEffects(g, rx, y, rw, selected, false);
             g.drawString(this.font, "LOCKED — reach " + SettlementTier.values()[selected.ordinal() - 1].label
-                + " first.", rx, y + 322, 0xFFFFAA55, true);
+                + " first.", rx, y + 350, 0xFFFFAA55, true);
         }
 
         if (data != null && selected.ordinal() == current.ordinal() + 1) {
@@ -161,8 +161,8 @@ public final class KingdomProgressionScreen extends Screen {
             for (int i = start; i < end; i++) {
                 String line = requirements.get(i);
                 boolean complete = line.startsWith("✓");
-                SettlementGuiStyle.row(g, rx - 3, y + 226 + (i - start) * 14, rw - 2, 13);
-                g.drawString(this.font, line, rx + 3, y + 228 + (i - start) * 14,
+                SettlementGuiStyle.row(g, rx - 3, y + 255 + (i - start) * 14, rw - 2, 13);
+                g.drawString(this.font, line, rx + 3, y + 257 + (i - start) * 14,
                     complete ? 0xFF77DD77 : 0xFFFF7777);
             }
             g.drawString(this.font, requirements.isEmpty() ? "No additional requirements."
@@ -185,7 +185,7 @@ public final class KingdomProgressionScreen extends Screen {
             x, y + 198, 0xFFE0E0E0);
         g.drawWordWrap(this.font, Component.literal("Unlocks: " + tier.unlockSummary()),
             x, y + 213, width, 0xFFCCCCCC);
-        g.drawString(this.font, "REQUIREMENTS TO ADVANCE", x, y + 211, 0xFFFFD55F, true);
+        g.drawString(this.font, "REQUIREMENTS TO ADVANCE", x, y + 240, 0xFFFFD55F, true);
     }
 
     private void renderTierEffects(GuiGraphics g, int x, int y, int width, SettlementTier tier, boolean reached) {
