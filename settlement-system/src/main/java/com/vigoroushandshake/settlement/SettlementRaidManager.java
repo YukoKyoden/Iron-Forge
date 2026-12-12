@@ -319,13 +319,14 @@ public final class SettlementRaidManager {
         int targetRadius = raid.promotion
             ? SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius
             : settlement.territoryRadius();
+        int spawnBoundary = Math.min(targetRadius, 96);
         double rotation = ((raid.id.getLeastSignificantBits() & 0xFFFFL) / 65536.0D)
             * Math.PI * 2.0D + raid.wave * 0.173D
             + Math.PI * 2.0D * index / Math.max(1, count);
         Set<Long> visitedColumns = new HashSet<>();
 
         for (int ring = 0; ring < SPAWN_SEARCH_RINGS; ring++) {
-            int radius = SettlementMath.raidSpawnRadius(targetRadius, ring, SPAWN_SEARCH_RINGS);
+            int radius = SettlementMath.raidSpawnRadius(spawnBoundary, ring, SPAWN_SEARCH_RINGS);
             for (int sample = 0; sample < SPAWN_SAMPLES_PER_RING; sample++) {
                 // Golden-angle spacing makes even the first few candidates cover the full valley.
                 double angle = rotation + sample * (Math.PI * (3.0D - Math.sqrt(5.0D)))
@@ -342,10 +343,13 @@ public final class SettlementRaidManager {
                     continue;
                 }
 
-                // Search beyond the territory being earned, not merely beyond the current claim.
+                // Keep the assault ring close enough to stay in loaded terrain. Larger kingdoms
+                // allow raiders to approach from their outer districts instead of requiring chunks
+                // beyond a 256-block claim to be loaded.
+                SettlementData.Settlement claimAtColumn = data.findAt(level.dimension().location(), columnProbe);
                 if (SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
-                        x, z, targetRadius + 8)
-                    || data.findAt(level.dimension().location(), columnProbe) != null) {
+                        x, z, spawnBoundary + 8)
+                    || (claimAtColumn != null && !claimAtColumn.id.equals(settlement.id))) {
                     diagnostics.claimRejectedColumns++;
                     continue;
                 }
@@ -389,8 +393,9 @@ public final class SettlementRaidManager {
                 }
 
                 for (BlockPos pos : surfaces) {
-                    if (data.findAt(level.dimension().location(), pos)
-                        != null || isNearReservedSpawn(pos, reservedSpawns)) {
+                    SettlementData.Settlement claimAtSurface = data.findAt(level.dimension().location(), pos);
+                    if ((claimAtSurface != null && !claimAtSurface.id.equals(settlement.id))
+                        || isNearReservedSpawn(pos, reservedSpawns)) {
                         diagnostics.claimRejectedColumns++;
                         continue;
                     }
@@ -563,8 +568,15 @@ public final class SettlementRaidManager {
         return false;
     }
 
+    private static int raidSpawnBoundary(SettlementData.Settlement settlement, Raid raid) {
+        int targetRadius = raid.promotion
+            ? SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius
+            : settlement.territoryRadius();
+        return Math.min(targetRadius, 96);
+    }
+
     private static List<Mob> activeMobs(ServerLevel level, SettlementData.Settlement settlement, Raid raid) {
-        int radius = settlement.territoryRadius() + 128;
+        int radius = raidSpawnBoundary(settlement, raid) + 160;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         return level.getEntitiesOfClass(Mob.class, area, mob -> mob.getTags().contains(raid.tag()) && mob.isAlive());
     }
@@ -702,10 +714,7 @@ public final class SettlementRaidManager {
     private static void removeRaidMobs(MinecraftServer server, SettlementData.Settlement settlement, Raid raid) {
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
         if (level == null) return;
-        int targetRadius = raid.promotion
-            ? SettlementTier.values()[Math.max(0, Math.min(SettlementTier.values().length - 1, raid.targetTier))].radius
-            : settlement.territoryRadius();
-        int radius = targetRadius + 96;
+        int radius = raidSpawnBoundary(settlement, raid) + 160;
         AABB area = new AABB(settlement.center).inflate(radius, 48.0D, radius);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area, m -> m.getTags().contains(raid.tag()))) mob.discard();
     }
