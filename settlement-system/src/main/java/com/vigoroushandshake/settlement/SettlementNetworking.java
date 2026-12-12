@@ -352,6 +352,16 @@ public final class SettlementNetworking {
         return status.length() > 240 ? status.substring(0, 240) : status;
     }
 
+    public static void sendTownCenterToMembers(MinecraftServer server, SettlementData.Settlement settlement) {
+        if (server == null || settlement == null) return;
+        for (UUID memberId : List.copyOf(settlement.members.keySet())) {
+            ServerPlayer member = server.getPlayerList().getPlayer(memberId);
+            if (member != null && member.level().dimension().location().equals(settlement.dimension)) {
+                sendTownCenter(member, settlement);
+            }
+        }
+    }
+
     public static void sendTownCenter(ServerPlayer player, SettlementData.Settlement settlement) {
         if (player == null || settlement == null || !settlement.isMember(player.getUUID())
             || !settlement.dimension.equals(player.level().dimension().location())) return;

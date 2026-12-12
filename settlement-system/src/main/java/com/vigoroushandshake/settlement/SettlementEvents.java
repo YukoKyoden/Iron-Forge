@@ -193,6 +193,7 @@ public final class SettlementEvents {
                     }
                 }
                 SettlementNetworking.sendKingdomMapToAll(killer.server);
+                SettlementNetworking.sendTownCenterToMembers(killer.server, kingdom);
             }
         }
     }

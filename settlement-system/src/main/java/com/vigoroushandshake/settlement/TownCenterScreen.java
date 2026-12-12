@@ -71,7 +71,7 @@ public final class TownCenterScreen extends Screen {
             this.addRenderableWidget(Button.builder(Component.literal("Blueprint Workshop"),b->SettlementClient.openWorkshop())
                 .bounds(x+160,y+252,190,22).build());
         }
-        this.addRenderableWidget(Button.builder(Component.literal("Withdraw Legacy Supplies"),b->action(0,"",false))
+        this.addRenderableWidget(Button.builder(Component.literal("Legacy Supplies"),b->action(0,"",false))
             .bounds(x+360,y+252,142,22).build());
         this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
             .bounds(x+360,y+282,142,22).build());
