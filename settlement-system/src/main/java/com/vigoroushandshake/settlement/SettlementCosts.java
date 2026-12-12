@@ -23,42 +23,46 @@ public final class SettlementCosts {
         Map<Item, Integer> cost = new LinkedHashMap<>();
         switch (target) {
             case FRONTIER -> {
-                cost.put(Items.IRON_INGOT, 16);
-                cost.put(Items.STONE_BRICKS, 32);
-                cost.put(Items.OAK_LOG, 8);
+                put(cost, Items.IRON_INGOT, SettlementConfig.FRONTIER_IRON.get());
+                put(cost, Items.STONE_BRICKS, SettlementConfig.FRONTIER_STONE_BRICKS.get());
+                put(cost, Items.OAK_LOG, SettlementConfig.FRONTIER_OAK_LOGS.get());
             }
             case ASCENT -> {
-                cost.put(Items.IRON_INGOT, 32);
-                cost.put(Items.COPPER_INGOT, 16);
-                cost.put(Items.GOLD_INGOT, 16);
-                cost.put(Items.STONE_BRICKS, 32);
+                put(cost, Items.IRON_INGOT, SettlementConfig.ASCENT_IRON.get());
+                put(cost, Items.COPPER_INGOT, SettlementConfig.ASCENT_COPPER.get());
+                put(cost, Items.GOLD_INGOT, SettlementConfig.ASCENT_GOLD.get());
+                put(cost, Items.STONE_BRICKS, SettlementConfig.ASCENT_STONE_BRICKS.get());
             }
             case STRONGHOLD -> {
-                cost.put(Items.DIAMOND, 16);
-                cost.put(Items.GOLD_INGOT, 32);
-                cost.put(Items.EMERALD, 16);
-                cost.put(Items.OBSIDIAN, 16);
+                put(cost, Items.DIAMOND, SettlementConfig.STRONGHOLD_DIAMONDS.get());
+                put(cost, Items.GOLD_INGOT, SettlementConfig.STRONGHOLD_GOLD.get());
+                put(cost, Items.EMERALD, SettlementConfig.STRONGHOLD_EMERALDS.get());
+                put(cost, Items.OBSIDIAN, SettlementConfig.STRONGHOLD_OBSIDIAN.get());
             }
             case SUMMIT -> {
-                cost.put(Items.DIAMOND, 24);
-                cost.put(Items.GOLD_INGOT, 32);
-                cost.put(Items.EMERALD, 16);
-                cost.put(Items.OBSIDIAN, 32);
-                if (settlement == null || (!settlement.hasAchievement("wither_defeated")
-                    && !settlement.hasAchievement("legacy_promotion_credit"))) {
-                    cost.put(Items.NETHER_STAR, 1);
+                put(cost, Items.DIAMOND, SettlementConfig.SUMMIT_DIAMONDS.get());
+                put(cost, Items.GOLD_INGOT, SettlementConfig.SUMMIT_GOLD.get());
+                put(cost, Items.EMERALD, SettlementConfig.SUMMIT_EMERALDS.get());
+                put(cost, Items.OBSIDIAN, SettlementConfig.SUMMIT_OBSIDIAN.get());
+                if ((settlement == null || (!settlement.hasAchievement("wither_defeated")
+                    && !settlement.hasAchievement("legacy_promotion_credit")))) {
+                    put(cost, Items.NETHER_STAR, SettlementConfig.SUMMIT_NETHER_STAR.get());
                 }
             }
             case PINNACLE -> {
-                cost.put(Items.DIAMOND, 32);
-                cost.put(Items.EMERALD, 32);
-                cost.put(Items.NETHERITE_INGOT, 4);
-                cost.put(Items.OBSIDIAN, 32);
-                cost.put(Items.END_STONE_BRICKS, 32);
+                put(cost, Items.DIAMOND, SettlementConfig.PINNACLE_DIAMONDS.get());
+                put(cost, Items.EMERALD, SettlementConfig.PINNACLE_EMERALDS.get());
+                put(cost, Items.NETHERITE_INGOT, SettlementConfig.PINNACLE_NETHERITE.get());
+                put(cost, Items.OBSIDIAN, SettlementConfig.PINNACLE_OBSIDIAN.get());
+                put(cost, Items.END_STONE_BRICKS, SettlementConfig.PINNACLE_END_STONE.get());
             }
             default -> {}
         }
         return cost;
+    }
+
+    private static void put(Map<Item, Integer> cost, Item item, int amount) {
+        if (amount > 0) cost.put(item, amount);
     }
 
     public static boolean contributionsComplete(SettlementData.Settlement settlement, SettlementTier target) {
