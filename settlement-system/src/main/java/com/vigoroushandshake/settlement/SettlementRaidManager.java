@@ -41,7 +41,7 @@ public final class SettlementRaidManager {
     private static final int SPAWN_SURFACE_SCAN_DEPTH = 48;
     private static final int MAX_SURFACES_PER_COLUMN = 3;
     private static final int MAX_CANDIDATE_ROUTE_CHECKS = 48;
-    private static final int MAX_DEBUG_PARTICLES = 24;
+    private static final int MAX_DEBUG_PARTICLES = 32;
     private SettlementRaidManager() {}
 
     public static boolean startPromotion(ServerPlayer player, SettlementData.Settlement settlement) {
@@ -205,7 +205,9 @@ public final class SettlementRaidManager {
 
                 if (!isSafeSpawnPosition(level, mob, mob.blockPosition())) {
                     diagnostics.preSpawnCollisionRejections++;
-                    sendRaidDebugParticle(server, level, settlement, candidate, ParticleTypes.SMOKE, diagnostics);
+                    if (diagnostics.preSpawnCollisionRejections <= 3) {
+                        sendRaidDebugParticle(server, level, settlement, candidate, ParticleTypes.SMOKE, diagnostics);
+                    }
                     mob.discard();
                     continue;
                 }
@@ -213,8 +215,10 @@ public final class SettlementRaidManager {
                 ApproachPath initialRoute = findApproachPath(mob, settlement, diagnostics);
                 if (initialRoute == null) {
                     diagnostics.candidatesWithoutRoute++;
-                    sendRaidDebugParticle(server, level, settlement, candidate,
-                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    if (diagnostics.candidatesWithoutRoute <= 4) {
+                        sendRaidDebugParticle(server, level, settlement, candidate,
+                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    }
                     mob.discard();
                     continue;
                 }
@@ -235,8 +239,10 @@ public final class SettlementRaidManager {
                 // bounding box and rebuild its route from its actual position before counting it.
                 if (!mob.isAlive() || !isSafeSpawnPosition(level, mob, mob.blockPosition())) {
                     diagnostics.postSpawnCollisionRejections++;
-                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
-                        ParticleTypes.SMOKE, diagnostics);
+                    if (diagnostics.postSpawnCollisionRejections <= 3) {
+                        sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                            ParticleTypes.SMOKE, diagnostics);
+                    }
                     mob.discard();
                     continue;
                 }
@@ -244,8 +250,10 @@ public final class SettlementRaidManager {
                 ApproachPath liveRoute = findApproachPath(mob, settlement, diagnostics);
                 if (liveRoute == null) {
                     diagnostics.postSpawnRouteFailures++;
-                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
-                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    if (diagnostics.postSpawnRouteFailures <= 3) {
+                        sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    }
                     mob.discard();
                     continue;
                 }
@@ -253,8 +261,10 @@ public final class SettlementRaidManager {
                 double speed = 1.0D + raid.targetTier * 0.1D;
                 if (!mob.getNavigation().moveTo(liveRoute.path(), speed)) {
                     diagnostics.navigationStartFailures++;
-                    sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
-                        ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    if (diagnostics.navigationStartFailures <= 3) {
+                        sendRaidDebugParticle(server, level, settlement, mob.blockPosition(),
+                            ParticleTypes.ANGRY_VILLAGER, diagnostics);
+                    }
                     mob.discard();
                     continue;
                 }
@@ -343,9 +353,11 @@ public final class SettlementRaidManager {
                 }
                 if (surfaces.isEmpty()) {
                     diagnostics.noWalkableSurfaceColumns++;
-                    sendRaidDebugParticle(server, level, settlement,
-                        new BlockPos(x, Math.max(level.getMinBuildHeight() + 1, scanTop), z),
-                        ParticleTypes.SMOKE, diagnostics);
+                    if (diagnostics.noWalkableSurfaceColumns <= 3) {
+                        sendRaidDebugParticle(server, level, settlement,
+                            new BlockPos(x, Math.max(level.getMinBuildHeight() + 1, scanTop), z),
+                            ParticleTypes.SMOKE, diagnostics);
+                    }
                     continue;
                 }
 
@@ -453,15 +465,18 @@ public final class SettlementRaidManager {
         String successMessage(int requested, int deployed) {
             return "Raid spawn check: deployed " + deployed + "/" + requested
                 + " raiders; checked " + columnsChecked + " terrain columns, found "
-                + safeGroundCandidates + " safe positions and tested " + pathChecks
-                + " approach routes. End Rod marks spawn points; green particles mark Town Center approaches.";
+                + safeGroundCandidates + " ground candidates and made " + pathChecks
+                + " path checks. End Rod marks spawn points; green particles mark Town Center approaches.";
         }
 
         String failureMessage() {
             String counts = " Diagnostics: " + columnsChecked + " terrain columns checked ("
-                + unloadedColumns + " unloaded), " + safeGroundCandidates + " safe ground positions, "
-                + spawnCandidatesTried + " entity placement attempts and " + pathChecks
-                + " route checks.";
+                + unloadedColumns + " unloaded, " + noWalkableSurfaceColumns + " without solid footing, "
+                + claimRejectedColumns + " protected/overlapping), " + safeGroundCandidates
+                + " ground candidates, " + preSpawnCollisionRejections + " mob-collision rejects, "
+                + candidatesWithoutRoute + " unreachable candidates, " + postSpawnCollisionRejections
+                + " post-spawn collision rejects, " + postSpawnRouteFailures + " post-spawn route failures, "
+                + entityAddFailures + " entity-add rejects and " + pathChecks + " path checks.";
             if (safeGroundCandidates == 0) {
                 return "Raid spawn failed: no safe, loaded ground was found outside the next-tier territory. "
                     + "No walls or terraforming are required. Keep the surrounding valley chunks loaded and retry."
