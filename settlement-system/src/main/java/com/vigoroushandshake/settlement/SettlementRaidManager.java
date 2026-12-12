@@ -40,7 +40,7 @@ public final class SettlementRaidManager {
     private static final int SPAWN_SAMPLES_PER_RING = 48;
     private static final int SPAWN_SURFACE_SCAN_DEPTH = 48;
     private static final int MAX_SURFACES_PER_COLUMN = 3;
-    private static final int MAX_CANDIDATE_ROUTE_CHECKS = 48;
+    private static final int MAX_CANDIDATE_ROUTE_CHECKS = 16;
     private static final int MAX_DEBUG_PARTICLES = 32;
     private SettlementRaidManager() {}
 
@@ -301,8 +301,9 @@ public final class SettlementRaidManager {
         for (int ring = 0; ring < SPAWN_SEARCH_RINGS; ring++) {
             int radius = SettlementMath.raidSpawnRadius(targetRadius, ring, SPAWN_SEARCH_RINGS);
             for (int sample = 0; sample < SPAWN_SAMPLES_PER_RING; sample++) {
-                double angle = rotation + (sample + ring * 0.5D)
-                    * (Math.PI * 2.0D / SPAWN_SAMPLES_PER_RING);
+                // Golden-angle spacing makes even the first few candidates cover the full valley.
+                double angle = rotation + sample * (Math.PI * (3.0D - Math.sqrt(5.0D)))
+                    + ring * 0.37D;
                 int x = settlement.center.getX() + (int)Math.round(Math.cos(angle) * radius);
                 int z = settlement.center.getZ() + (int)Math.round(Math.sin(angle) * radius);
                 long columnKey = ((long)x << 32) ^ (z & 0xFFFFFFFFL);
