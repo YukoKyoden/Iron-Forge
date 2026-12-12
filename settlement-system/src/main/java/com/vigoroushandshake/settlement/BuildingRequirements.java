@@ -20,6 +20,42 @@ public final class BuildingRequirements {
     private static final int ABOVE_SCAN = 5;
 
     private BuildingRequirements() {}
+    private static final Map<ServerLevel, java.util.LinkedHashSet<Long>> dirty = new java.util.WeakHashMap<>();
+    private static final Map<ServerLevel, Integer> cursors = new java.util.WeakHashMap<>();
+    public static void queueNearby(ServerLevel level, BlockPos changed, SettlementData data) {
+        SettlementData.Settlement s = data.findAt(level.dimension().location(), changed);
+        if (s == null) return;
+        for (long key : s.buildings.keySet()) {
+            BlockPos a = BlockPos.of(key);
+            if (Math.abs(a.getX()-changed.getX()) <= 5 && Math.abs(a.getY()-changed.getY()) <= 7
+                && Math.abs(a.getZ()-changed.getZ()) <= 5)
+                dirty.computeIfAbsent(level, k -> new java.util.LinkedHashSet<>()).add(key);
+        }
+    }
+    public static void tickValidation(ServerLevel level, SettlementData data, boolean reconcile) {
+        var queue = dirty.computeIfAbsent(level, k -> new java.util.LinkedHashSet<>());
+        if (reconcile) {
+            List<Long> anchors = new ArrayList<>();
+            for (var s : data.all()) if (s.dimension.equals(level.dimension().location())) anchors.addAll(s.buildings.keySet());
+            if (!anchors.isEmpty()) {
+                int i = Math.floorMod(cursors.getOrDefault(level, 0), anchors.size());
+                queue.add(anchors.get(i));
+                cursors.put(level, i+1);
+            }
+        }
+        for (int i=0; i<2 && !queue.isEmpty(); i++) {
+            long key=queue.iterator().next(); queue.remove(key);
+            BlockPos pos=BlockPos.of(key);
+            var s=data.findAt(level.dimension().location(), pos);
+            if (s==null || !level.hasChunkAt(pos)) continue;
+            String type=s.buildingTypeAt(pos);
+            if (type==null) continue;
+            if (!level.hasChunkAt(pos.offset(-4,0,-4)) || !level.hasChunkAt(pos.offset(4,0,4))
+                || !level.hasChunkAt(pos.offset(-4,0,4)) || !level.hasChunkAt(pos.offset(4,0,-4))) continue;
+            Result result=evaluate(level,s,pos,type);
+            if (data.setBuildingActive(s,pos,result.complete())) SettlementNetworking.sendTownCenterToMembers(level.getServer(),s);
+        }
+    }
 
     public record Result(boolean complete, String message) {}
 
@@ -221,8 +257,7 @@ public final class BuildingRequirements {
         for (Map.Entry<Long, String> entry : settlement.buildings.entrySet()) {
             BlockPos anchor = BlockPos.of(entry.getKey());
             if (!level.hasChunkAt(anchor)) continue;
-            Result result = evaluate(level, settlement, anchor, entry.getValue());
-            if (!result.complete()) pending.add(entry.getValue() + ": " + result.message());
+            if (!settlement.buildingActive(anchor)) pending.add(entry.getValue() + ": right-click marker for requirements");
         }
         if (pending.isEmpty()) return "All loaded registration blocks meet their requirements.";
         String text = "Pending structures — " + String.join(" | ", pending);
