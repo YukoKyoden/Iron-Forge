@@ -20,7 +20,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.EnchantmentProvider;
+import net.minecraft.world.item.enchantment.providers.EnchantmentProvider;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 
 /** Player-local, kingdom-driven hostile difficulty. It never uses distance from a settlement. */

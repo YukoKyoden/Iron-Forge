@@ -60,7 +60,7 @@ public final class BuildingRequirements {
             if (state.is(Blocks.ANVIL) || state.is(Blocks.CHIPPED_ANVIL) || state.is(Blocks.DAMAGED_ANVIL)) anvils++;
             if (state.is(Blocks.SMITHING_TABLE)) smithingTables++;
             if (state.is(Blocks.STONECUTTER) || state.is(Blocks.LOOM) || state.is(Blocks.CARTOGRAPHY_TABLE)) secondaryWorkstations++;
-            if (state.is(Blocks.ARMOR_STAND)) armorStands++;
+
             if (state.is(Blocks.BELL)) bells++;
             if (state.is(Blocks.QUARTZ_BLOCK) || state.is(Blocks.POLISHED_ANDESITE) || state.is(Blocks.STONE_BRICKS)
                 || state.is(Blocks.GOLD_BLOCK)) palaceBlocks++;
@@ -96,11 +96,11 @@ public final class BuildingRequirements {
                 : new Result(false, missing(workstations == 0 ? "a crafting table" : null,
                     secondaryWorkstations == 0 ? "a stonecutter, loom, or cartography table" : null,
                     storage == 0 ? "a chest or barrel" : null));
-            case "barracks" -> beds >= 2 && (armorStands > 0 || storage > 0) && armory > 0
+            case "barracks" -> beds >= 2 && storage > 0 && armory > 0
                 ? new Result(true, "Barracks complete.")
                 : new Result(false, missing(beds < 2 ? "two beds" : null,
-                    armorStands == 0 && storage == 0 ? "an armor stand or chest" : null,
-                    armory == 0 ? "an anvil, grindstone, smithing table, or target" : null));
+                    storage == 0 ? "a chest or barrel" : null,
+                    armory == 0 ? "an anvil, grindstone, smithing table, iron bars, chain, or target" : null));
             case "palace" -> bells > 0 && beds > 0 && palaceBlocks >= 4
                 ? new Result(true, "Palace complete.")
                 : new Result(false, missing(bells == 0 ? "a bell" : null, beds == 0 ? "a bed" : null,

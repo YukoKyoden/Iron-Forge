@@ -4,12 +4,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,12 +18,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -268,7 +269,7 @@ public final class SettlementEvents {
     }
 
     /** A registered Farm gently improves crop growth nearby without tracking harvests or food stores. */
-    public static void onCropGrow(BlockEvent.CropGrowEvent.Pre event) {
+    public static void onCropGrow(CropGrowEvent.Pre event) {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || !(event.getState().getBlock() instanceof CropBlock)
                 || level.random.nextFloat() >= 0.15F) return;
@@ -279,7 +280,7 @@ public final class SettlementEvents {
         boolean nearFarm = settlement.positions("farm").stream().anyMatch(farm ->
             (farm.getX() - cropPos.getX()) * (farm.getX() - cropPos.getX())
             + (farm.getZ() - cropPos.getZ()) * (farm.getZ() - cropPos.getZ()) <= 24 * 24);
-        if (nearFarm) event.setResult(net.neoforged.bus.api.Event.Result.ALLOW);
+        if (nearFarm) event.setResult(CropGrowEvent.Pre.Result.GROW);
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
