@@ -232,7 +232,7 @@ public final class TownCenterScreen extends Screen {
                 drawBar(g,x+18,y+191,260,8,data.coreHealth(),data.maxCoreHealth(),0xFF55FF55);
                 g.drawString(font,data.coreHealth()+" / "+data.maxCoreHealth(),x+284,y+189,0xFFFFFFFF);
                 g.drawString(font,"DEFENSE ECONOMY",x+310,y+84,0xFFFFD55F,true);
-                g.drawString(font,"Towers built  "+data.towerCount()+"  •  "+(data.towerCount()*64)+" planks",x+310,y+103,0xFFE0E0E0);
+                g.drawString(font,"Towers  "+data.towerCount()+"  •  "+(data.towerCount()*64)+" planks total",x+310,y+103,0xFFE0E0E0);
                 g.renderItem(new ItemStack(Items.OAK_PLANKS),x+310,y+113);
                 g.drawString(font,"Core stock  "+data.corePlanks()+" planks",x+330,y+117,0xFFE0E0E0);
                 g.drawString(font,"Cost  64 planks per tower",x+310,y+139,0xFFFFD55F);
