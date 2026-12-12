@@ -480,17 +480,15 @@ public final class SettlementNetworking {
         String message = "That action is not available.";
         switch (action) {
             case 0 -> {
-                if (!data.canManage(settlement, player.getUUID())) {
-                    message = "Only the owner or a steward can withdraw legacy stored items.";
-                } else if (player.distanceToSqr(corePos.getX() + 0.5D, corePos.getY() + 0.5D, corePos.getZ() + 0.5D) > 64.0D
+                if (player.distanceToSqr(corePos.getX() + 0.5D, corePos.getY() + 0.5D, corePos.getZ() + 0.5D) > 64.0D
                     || !player.serverLevel().hasChunkAt(corePos)
                     || !(player.serverLevel().getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core)
                     || !core.canOpen(player)) {
-                    message = "Stand next to the Town Center to withdraw legacy stored items.";
+                    message = "Stand next to the Town Center to open its shared inventory.";
                 } else {
                     player.openMenu((SettlementCoreBlockEntity) player.serverLevel().getBlockEntity(corePos));
                     ok = true;
-                    message = "Opening the read-only legacy supplies container.";
+                    message = "Opening the shared Town Center inventory.";
                 }
             }
             case 1 -> {
