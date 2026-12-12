@@ -82,6 +82,7 @@ public final class SettlementCosts {
             if (amount <= 0) continue;
             consume(player.getInventory(), entry.getKey(), amount);
             data.addUpgradeContribution(settlement, target, id, amount);
+            if (entry.getKey() == Items.NETHER_STAR) data.recordAchievement(settlement, "nether_star_supplied");
             deposited += amount;
         }
         return deposited;
