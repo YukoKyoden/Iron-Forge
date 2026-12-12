@@ -149,8 +149,6 @@ public final class SettlementDifficulty {
         equip(mob, EquipmentSlot.CHEST, chest);
         equip(mob, EquipmentSlot.LEGS, legs);
         equip(mob, EquipmentSlot.FEET, boots);
-        if (level >= 3 && mob.level() instanceof ServerLevel serverLevel) enchantOnePiece(mob, tier, serverLevel);
-
         if (mob instanceof Zombie && mob.getRandom().nextFloat() < 0.6F) {
             ItemStack weapon = level >= 4
                 ? new ItemStack(mob.getRandom().nextBoolean() ? Items.DIAMOND_SWORD : Items.DIAMOND_AXE)
@@ -165,6 +163,7 @@ public final class SettlementDifficulty {
         } else if (mob instanceof Pillager && level >= 3) {
             mob.setDropChance(EquipmentSlot.MAINHAND, 0.06F);
         }
+        if (level >= 3 && mob.level() instanceof ServerLevel serverLevel) enchantOnePiece(mob, tier, serverLevel);
     }
 
     private static void enchantOnePiece(Mob mob, SettlementTier tier, ServerLevel level) {
