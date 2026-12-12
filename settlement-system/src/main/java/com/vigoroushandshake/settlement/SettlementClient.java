@@ -10,7 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.ChestScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -404,7 +404,7 @@ public final class SettlementClient {
     }
 
     private static boolean isTownCenterVaultScreen(Screen screen) {
-        return screen instanceof ChestScreen chest && "Town Center Vault".equalsIgnoreCase(chest.getTitle().getString());
+        return screen instanceof AbstractContainerScreen<?> chest && "Town Center Vault".equalsIgnoreCase(chest.getTitle().getString());
     }
 
     public static void openManagementFromVault() {
