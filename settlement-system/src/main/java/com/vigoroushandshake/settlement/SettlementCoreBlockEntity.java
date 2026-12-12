@@ -30,10 +30,10 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
         return VAULT_SLOTS;
     }
 
-    /** Legacy vault contents can be withdrawn, but no new communal stockpiles can be deposited. */
+    /** The Town Center is a normal shared 54-slot Minecraft container. */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return false;
+        return slot >= 0 && slot < VAULT_SLOTS && stack != null && !stack.isEmpty();
     }
 
     @Override
