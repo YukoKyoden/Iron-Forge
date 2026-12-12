@@ -56,6 +56,17 @@ public final class SettlementCommands {
                 .then(Commands.literal("start").executes(ctx -> startSettlementRaid(ctx.getSource())))
                 .then(Commands.argument("target", StringArgumentType.greedyString())
                     .executes(ctx -> raid(ctx.getSource(), StringArgumentType.getString(ctx, "target")))))
+            .then(Commands.literal("contract")
+                .then(Commands.literal("list").executes(ctx -> contractList(ctx.getSource())))
+                .then(Commands.literal("accept").then(Commands.argument("contract", StringArgumentType.word())
+                    .executes(ctx -> contractAccept(ctx.getSource(), StringArgumentType.getString(ctx, "contract")))))
+                .then(Commands.literal("claim").executes(ctx -> contractClaim(ctx.getSource()))))
+            .then(Commands.literal("bounty")
+                .then(Commands.literal("place").then(Commands.argument("target", EntityArgument.player())
+                    .then(Commands.argument("coins", IntegerArgumentType.integer(1, 64))
+                        .executes(ctx -> bountyPlace(ctx.getSource(), EntityArgument.getPlayer(ctx, "target"),
+                            IntegerArgumentType.getInteger(ctx, "coins"))))))
+                .then(Commands.literal("list").executes(ctx -> bountyList(ctx.getSource()))))
             .then(Commands.literal("disband").executes(ctx -> disband(ctx.getSource())))
         );
     }
@@ -66,7 +77,8 @@ public final class SettlementCommands {
         source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
         source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save a selection, choose Preview, then position the 3D hologram."), false);
         source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Vault, Buildings, Raids and Members tabs."), false);
-        source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement wall status, /settlement wall resume, /settlement wall cancel."), false);
+        source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement contract list, /settlement bounty list."), false);
+        source.sendSuccess(() -> Component.literal("Contracts reward physical Silver Coins. Use coins for player-to-player trades and player-run shops; there is no bank or currency exchange."), false);
         return 1;
     }
 
@@ -181,8 +193,8 @@ public final class SettlementCommands {
             player.sendSystemMessage(Component.literal("Repair the Town Center before starting another raid."));
             return 0;
         }
-        if (settlement.tierRaidVictories() >= 9) {
-            player.sendSystemMessage(Component.literal("Nine victories are complete. Finish the promotion requirements, then use /settlement upgrade."));
+        if (settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()) {
+            player.sendSystemMessage(Component.literal("Preparation raids are complete. Finish the requirements, then use /settlement upgrade for the promotion defense."));
             return 0;
         }
         if (!SettlementRaidManager.startStandard(player, settlement)) {
@@ -199,16 +211,13 @@ public final class SettlementCommands {
         if (s == null || !s.owner.equals(p.getUUID())) { p.sendSystemMessage(Component.literal("Only the owner can upgrade a settlement.")); return 0; }
         SettlementTier next = s.tier().next();
         if (next == s.tier()) { p.sendSystemMessage(Component.literal("This settlement is already a Kingdom.")); return 0; }
-        if (s.tierRaidVictories() < 9) {
-            p.sendSystemMessage(Component.literal("You need 9 successful raids before the promotion raid. Progress: "
-                + s.tierRaidVictories() + "/9."));
+        if (!data.canUpgrade(s)) {
+            p.sendSystemMessage(Component.literal("Kingdom requirements are incomplete: " + SettlementProgression.status(data, s)));
             return 0;
         }
-        if (!data.canUpgrade(s)) {
-            p.sendSystemMessage(Component.literal("Promotion requirements are incomplete. You need "
-                + SettlementMath.buildingsRequiredFor(next) + " Defense, Industry and Living buildings, "
-                + next.requiredWatchtowers + " watchtowers spaced at least " + next.watchtowerSpacing
-                + " blocks apart, and clear territory for expansion."));
+        if (!SettlementCosts.contributionsComplete(s, next)) {
+            p.sendSystemMessage(Component.literal("Contribute the remaining materials through the Town Center: "
+                + SettlementCosts.contributionSummary(s, next)));
             return 0;
         }
         if (s.coreIntegrity() <= 0.0F) {
@@ -219,27 +228,8 @@ public final class SettlementCommands {
             p.sendSystemMessage(Component.literal("A settlement raid is already active."));
             return 0;
         }
-        if (!data.promotionPaidFor(s, next)) {
-            ServerLevel coreLevel = source.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, s.dimension));
-            SettlementCoreBlockEntity vault = coreLevel != null && coreLevel.hasChunkAt(s.center)
-                && coreLevel.getBlockEntity(s.center) instanceof SettlementCoreBlockEntity found ? found : null;
-            if (vault == null) {
-                p.sendSystemMessage(Component.literal("The Town Center vault is unavailable. Load the core chunk and try again."));
-                return 0;
-            }
-            if (!SettlementCosts.canPay(p, vault, next)) {
-                p.sendSystemMessage(Component.literal("Promotion requires " + SettlementCosts.describe(next) + "."));
-                return 0;
-            }
-            if (!SettlementCosts.pay(p, vault, next)) {
-                p.sendSystemMessage(Component.literal("The promotion payment could not be completed. No materials were committed."));
-                return 0;
-            }
-            data.markPromotionPaid(s, next);
-            p.sendSystemMessage(Component.literal("Promotion materials were committed from the Town Center vault. They remain invested if the raid is lost."));
-        }
         if (!SettlementRaidManager.startPromotion(p, s)) {
-            p.sendSystemMessage(Component.literal("Could not start the promotion raid. Your committed materials are retained; try again shortly."));
+            p.sendSystemMessage(Component.literal("Could not start the promotion defense. Your project materials remain invested; try again shortly."));
             return 0;
         }
         return 1;
@@ -548,6 +538,63 @@ public final class SettlementCommands {
         return 1;
     }
 
+    private static int contractList(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        SettlementEconomy economy = SettlementEconomy.get(source.getServer());
+        String active = economy.activeContract(player.getUUID());
+        if (active != null) {
+            player.sendSystemMessage(Component.literal("Active contract: " + active + " — "
+                + SettlementEconomy.contractDescription(active) + " — progress " + economy.contractProgress(player.getUUID())));
+        } else {
+            player.sendSystemMessage(Component.literal("Available contracts:"));
+            for (String id : List.of("iron_delivery", "pillager_hunt", "fortress_scout", "settlement_defense")) {
+                player.sendSystemMessage(Component.literal(id + " — " + SettlementEconomy.contractDescription(id)));
+            }
+            player.sendSystemMessage(Component.literal("Accept one with /settlement contract accept <id>, then claim it with /settlement contract claim."));
+        }
+        return 1;
+    }
+
+    private static int contractAccept(CommandSourceStack source, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        boolean accepted = SettlementEconomy.get(source.getServer()).acceptContract(player.getUUID(), id);
+        player.sendSystemMessage(Component.literal(accepted
+            ? "Contract accepted: " + SettlementEconomy.contractDescription(id)
+            : "Could not accept that contract. Finish your active contract first and check /settlement contract list."));
+        return accepted ? 1 : 0;
+    }
+
+    private static int contractClaim(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        boolean claimed = SettlementEconomy.get(source.getServer()).claimContract(player, SettlementData.get(source.getServer()));
+        if (!claimed) player.sendSystemMessage(Component.literal("Your contract is not complete yet, or its required items/achievement are missing."));
+        return claimed ? 1 : 0;
+    }
+
+    private static int bountyPlace(CommandSourceStack source, ServerPlayer target, int coins)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer issuer = source.getPlayerOrException();
+        boolean placed = SettlementEconomy.get(source.getServer()).placeBounty(issuer, target, coins);
+        if (!placed) issuer.sendSystemMessage(Component.literal("Could not place the bounty. You need enough Silver Coins, cannot target yourself, and only one bounty may be active per player."));
+        return placed ? 1 : 0;
+    }
+
+    private static int bountyList(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Map<java.util.UUID, SettlementEconomy.Bounty> bounties = SettlementEconomy.get(source.getServer()).bounties();
+        if (bounties.isEmpty()) {
+            player.sendSystemMessage(Component.literal("There are no active player bounties."));
+            return 1;
+        }
+        player.sendSystemMessage(Component.literal("Active player bounties:"));
+        for (var entry : bounties.entrySet()) {
+            ServerPlayer target = source.getServer().getPlayerList().getPlayer(entry.getKey());
+            String name = target == null ? entry.getKey().toString().substring(0, 8) : target.getGameProfile().getName();
+            player.sendSystemMessage(Component.literal(name + " — " + entry.getValue().amount() + " Silver Coins"));
+        }
+        return 1;
+    }
+
     private static int disband(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = source.getPlayerOrException();
         SettlementData data = SettlementData.get(source.getServer());
@@ -566,8 +613,9 @@ public final class SettlementCommands {
         SettlementBlueprintData.get(source.getServer()).remove(s.id);
         SettlementConstructionData.get(source.getServer()).cancel(s);
         if (level != null) {
-            for (String type : List.of("defense", "industry", "living", "watchtower", "gatehouse", "ballista", "trap")) {
-                for (BlockPos marker : s.positions(type)) level.removeBlock(marker, false);
+            for (String type : List.of("defense", "industry", "living", "farm", "blacksmith", "mine", "workshop",
+                    "barracks", "palace", "watchtower", "gatehouse", "ballista", "trap")) {
+                for (BlockPos marker : s.registeredPositions(type)) level.removeBlock(marker, false);
             }
             if (level.getBlockState(s.center).is(SettlementBlocks.CORE.get())) level.removeBlock(s.center, false);
         }
