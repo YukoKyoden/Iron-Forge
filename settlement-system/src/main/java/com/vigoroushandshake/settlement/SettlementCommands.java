@@ -76,7 +76,7 @@ public final class SettlementCommands {
         source.sendSuccess(() -> Component.literal("Blueprints: hold the Builder's Wand, right-click the first corner, then sneak-right-click the opposite corner."), false);
         source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
         source.sendSuccess(() -> Component.literal("Press B to open the Blueprint Workshop. Save a selection, choose Preview, then position the 3D hologram."), false);
-        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Legacy, Buildings, Raids, Threat and Members tabs."), false);
+        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Project, Buildings, Raids, Threat and Members tabs."), false);
         source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement contract list, /settlement bounty list."), false);
         source.sendSuccess(() -> Component.literal("Contracts reward physical Silver Coins. Use coins for player-to-player trades and player-run shops; there is no bank or currency exchange."), false);
         return 1;

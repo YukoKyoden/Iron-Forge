@@ -8,7 +8,7 @@
 - Per-player world difficulty based on the nearest nearby player's Home Settlement tier.
 - Vanilla hostile equipment progression, rare Elite/Champion/Invader variants, Silver Coin drops and rare Simply Swords weapon drops.
 - Configurable local defensive spawn suppression around Town Centers and server-configurable project material costs.
-- Town Center Threat tab, tier capability descriptions, contribution controls and detailed advancement checklist.
+- Town Center Project and Threat tabs, tier capability descriptions, contribution controls and detailed advancement checklist.
 - Physical Silver Coin, optional contracts, player bounties and raid-defense rewards.
 - Active PvP raid vulnerability windows while block protection remains in force.
 - Six-tier Xaero map colors.

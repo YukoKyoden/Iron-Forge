@@ -13,7 +13,7 @@ Projects retained in the integrated branch:
 - New validated Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers; Farms improve nearby crop growth and Mines improve nearby pickaxe mining speed.
 - Existing Watchtower, Gatehouse, Ballista, Trap, wall blueprint and tower construction systems retained.
 - Per-player local hostile difficulty, equipment progression, rare elites/champions/invaders, loot drops and a configurable immediate-defense spawn-suppression aura.
-- Town Center Threat tab, tier unlock summary, live requirement checklist and contribution controls.
+- Town Center Project and Threat tabs, tier unlock summary, live requirement checklist and contribution controls.
 - Six-tier Xaero boundary colors and existing settlement identity/Prosperity/Renown labels.
 - Permanent territory protection with PvP combat allowed only during the active raid window between participating kingdoms.
 - Physical Silver Coin, personal bounties and simple contracts.
