@@ -92,26 +92,39 @@ public final class BlueprintWorkshopScreen extends Screen {
     public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){
         renderBackground(g,mouseX,mouseY,partialTick);
         int x=left(),y=top();
+        List<SettlementNetworking.BlueprintSummary> list=filtered();
+        int pages=Math.max(1,(list.size()+PAGE_SIZE-1)/PAGE_SIZE);
+        int start=page*PAGE_SIZE,end=Math.min(list.size(),start+PAGE_SIZE);
+
+        // Draw surfaces first. Text is intentionally deferred until after widget rendering
+        // so it is not caught in the blurred background stratum on 1.21.1.
         g.fill(x,y,x+PANEL_W,y+PANEL_H,0xF0141C24);
         g.fill(x,y,x+PANEL_W,y+3,0xFF63B8D8);
         g.fill(x+10,y+8,x+PANEL_W-10,y+54,0xFF202C36);
+        if(list.isEmpty()){
+            g.fill(x+14,y+164,x+PANEL_W-14,y+200,0x66313F4C);
+        }else{
+            for(int i=start;i<end;i++){
+                int row=i-start,ry=y+146+row*28;
+                g.fill(x+14,ry-2,x+PANEL_W-14,ry+24,0x66313F4C);
+                g.fill(x+14,ry-2,x+17,ry+24,0xFF63B8D8);
+            }
+        }
+
+        super.render(g,mouseX,mouseY,partialTick);
+
+        // Foreground labels are drawn last for consistent, crisp text at every GUI scale.
         g.drawString(font,"BLUEPRINT WORKSHOP",x+18,y+14,0xFF80C9E0,true);
         g.drawString(font,"Copy a build with the Builder's Wand, then save and reuse it.",x+18,y+31,0xFFE0E8ED);
         g.drawString(font,"SAVE A SELECTION",x+18,y+60,0xFFB9C7D0,true);
         g.drawString(font,"Your blueprint library",x+18,y+138,0xFF80C9E0,true);
-        List<SettlementNetworking.BlueprintSummary> list=filtered();
-        int pages=Math.max(1,(list.size()+PAGE_SIZE-1)/PAGE_SIZE);
-        int start=page*PAGE_SIZE,end=Math.min(list.size(),start+PAGE_SIZE);
         if(list.isEmpty()){
-            g.fill(x+14,y+164,x+PANEL_W-14,y+200,0x66313F4C);
             g.drawString(font,filter.isBlank()?"No blueprints saved yet. Select two corners and save your first build.":"No blueprints match that search.",
                 x+24,y+178,0xFFB9C7D0);
         }else{
             for(int i=start;i<end;i++){
                 SettlementNetworking.BlueprintSummary item=list.get(i);
                 int row=i-start,ry=y+146+row*28;
-                g.fill(x+14,ry-2,x+PANEL_W-14,ry+24,0x66313F4C);
-                g.fill(x+14,ry-2,x+17,ry+24,0xFF63B8D8);
                 g.drawString(font,item.name(),x+25,ry+3,0xFFFFFFFF,true);
                 g.drawString(font,item.sizeX()+" × "+item.sizeY()+" × "+item.sizeZ()+"   •   "+item.blocks()+" blocks",
                     x+25,ry+14,0xFFB9C7D0);
@@ -120,7 +133,6 @@ public final class BlueprintWorkshopScreen extends Screen {
         g.drawString(font,"Select Preview to enter 3D placement. R rotates, right-click builds, X cancels.",
             x+18,y+286,0xFF9CB0BE);
         g.drawString(font,"Page "+(page+1)+" / "+pages,x+104,y+315,0xFFB9C7D0);
-        super.render(g,mouseX,mouseY,partialTick);
     }
 
     @Override public boolean isPauseScreen(){return false;}

@@ -177,12 +177,23 @@ public final class TownCenterScreen extends Screen {
         g.fill(x,y,x+PANEL_W,y+PANEL_H,0xF0141C24);
         g.fill(x,y,x+PANEL_W,y+3,0xFF63B8D8);
         g.fill(x+10,y+8,x+PANEL_W-10,y+38,0xFF202C36);
-        g.drawString(this.font,"THE VIGOROUS HANDSHAKE",x+18,y+12,0xFF80C9E0,true);
-        g.drawString(this.font,data==null?"Town Center":data.name()+"  /  "+data.tier(),x+18,y+25,0xFFFFFFFF,true);
         g.fill(x+10,y+74,x+PANEL_W-10,y+PANEL_H-12,0xCC1C2731);
         g.fill(x+14,y+72,x+PANEL_W-14,y+73,0xFF415462);
-        if(data!=null) renderTab(g,x,y);
+        if(data!=null && tab==4) renderMemberRowBackgrounds(g,x,y);
         super.render(g,mouseX,mouseY,partialTick);
+        // Draw custom copy after widgets so it stays in the crisp foreground GUI layer.
+        g.drawString(this.font,"THE VIGOROUS HANDSHAKE",x+18,y+12,0xFF80C9E0,true);
+        g.drawString(this.font,data==null?"Town Center":data.name()+"  /  "+data.tier(),x+18,y+25,0xFFFFFFFF,true);
+        if(data!=null) renderTab(g,x,y);
+    }
+
+    private void renderMemberRowBackgrounds(GuiGraphics g,int x,int y) {
+        List<SettlementNetworking.MemberInfo> members=data.members();
+        int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
+        for(int i=start;i<end;i++){
+            int row=i-start, ry=y+130+row*26;
+            g.fill(x+16,ry-4,x+PANEL_W-16,ry+18,0x66313F4C);
+        }
     }
 
     private void renderTab(GuiGraphics g,int x,int y) {
@@ -238,7 +249,6 @@ public final class TownCenterScreen extends Screen {
                 for(int i=start;i<end;i++){
                     SettlementNetworking.MemberInfo member=members.get(i);
                     int ry=y+130+(i-start)*26;
-                    g.fill(x+16,ry-4,x+PANEL_W-16,ry+18,0x66313F4C);
                     g.drawString(font,member.name(),x+24,ry+2,0xFFFFFFFF);
                     g.drawString(font,member.role(),x+190,ry+2,member.role().equals("OWNER")?0xFFFFD28A:0xFFB9C7D0);
                 }
