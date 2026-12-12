@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "6";
+    private static final String NETWORK_VERSION = "7";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
