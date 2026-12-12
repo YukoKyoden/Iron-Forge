@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "4";
+    private static final String NETWORK_VERSION = "5";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
@@ -377,13 +377,14 @@ public final class SettlementNetworking {
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
         BuildingRequirements.refreshAllLoaded(player.serverLevel(), data);
         boolean activeRaid = SettlementRaidManager.isActive(player.server, settlement);
-        boolean paid = next != settlement.tier() && data.promotionPaidFor(settlement, next);
+        boolean paid = next != settlement.tier() && SettlementCosts.contributionsComplete(settlement, next);
         int prosperityScore = data.prosperityScore(settlement);
         int renownScore = data.renownScore(settlement);
         PacketDistributor.sendToPlayer(player, new TownCenterDataS2C(
             settlement.name, settlement.tier().label, next == settlement.tier() ? "MAX TIER" : next.label,
-            next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next),
-            projectStatus(player, settlement), BuildingRequirements.summary(player.serverLevel(), settlement),
+            settlement.tier().threatDescription,
+            next == settlement.tier() ? "Maximum tier reached" : SettlementCosts.describe(next, settlement),
+            projectStatus(player, settlement), SettlementProgression.status(data, settlement),
             settlement.territoryRadius(), settlement.memberCount(), settlement.tier().memberLimit,
             settlement.buildingCount(), settlement.tier().buildingLimit,
             settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
@@ -391,10 +392,11 @@ public final class SettlementNetworking {
             settlement.count("watchtower"), settlement.tier().requiredWatchtowers,
             Math.round(settlement.coreIntegrity()), Math.round(settlement.maxCoreIntegrity()),
             settlement.raidWins(), settlement.raidDefenses(), settlement.tierRaidVictories(),
-            settlement.treasuryValue(), data.prosperityLabel(settlement), data.renownLabel(settlement),
+            settlement.tier().standardRaidsRequired(), settlement.treasuryValue(), data.prosperityLabel(settlement), data.renownLabel(settlement),
             prosperityScore, renownScore,
             settlement.center.getX(), settlement.center.getY(), settlement.center.getZ(),
-            owner, canManage, data.canUpgrade(settlement) && !activeRaid && settlement.coreIntegrity() > 0,
+            owner, canManage, data.canUpgrade(settlement) && SettlementCosts.contributionsComplete(settlement, next)
+                && !activeRaid && settlement.coreIntegrity() > 0,
             activeRaid, data.isHome(player.getUUID(), settlement),
             settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, members));
         sendKingdomMapToPlayer(player);
@@ -532,28 +534,15 @@ public final class SettlementNetworking {
                 if (!settlement.owner.equals(player.getUUID())) message = "Only the owner can start a promotion.";
                 else {
                     SettlementTier next = settlement.tier().next();
-                    if (next == settlement.tier()) message = "This settlement is already a Kingdom.";
-                    else if (settlement.tierRaidVictories() < 9) message = "You need 9 successful raids before the promotion raid. Progress: " + settlement.tierRaidVictories() + "/9.";
-                    else if (!data.canUpgrade(settlement)) message = "Promotion requirements are incomplete. Check building categories, watchtower spacing and clear territory for expansion.";
+                    if (next == settlement.tier()) message = "This kingdom has reached Pinnacle.";
+                    else if (!data.canUpgrade(settlement)) message = "Kingdom requirements are incomplete: " + SettlementProgression.status(data, settlement);
+                    else if (!SettlementCosts.contributionsComplete(settlement, next)) message = "Contribute the remaining project materials through the Town Center. " + SettlementCosts.contributionSummary(settlement, next);
                     else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before attempting promotion.";
                     else if (SettlementRaidManager.isActive(player.server, settlement)) message = "A settlement raid is already active.";
                     else {
-                        if (!data.promotionPaidFor(settlement, next)) {
-                            SettlementCoreBlockEntity vault = player.serverLevel().hasChunkAt(settlement.center)
-                                && player.serverLevel().getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity found ? found : null;
-                            if (vault == null) message = "The Town Center vault is unavailable. Load the core chunk and try again.";
-                            else if (!SettlementCosts.canPay(player, vault, next)) message = "Promotion requires " + SettlementCosts.describe(next) + ".";
-                            else if (!SettlementCosts.pay(player, vault, next)) message = "The promotion payment could not be completed. No materials were committed.";
-                            else {
-                                data.markPromotionPaid(settlement, next);
-                                ok = SettlementRaidManager.startPromotion(player, settlement);
-                                message = ok ? "Promotion raid started. Vault materials remain invested if the raid is lost."
-                                    : "Could not start the raid. Your committed materials are retained.";
-                            }
-                        } else {
-                            ok = SettlementRaidManager.startPromotion(player, settlement);
-                            message = ok ? "Promotion raid started." : "Could not start the raid.";
-                        }
+                        ok = SettlementRaidManager.startPromotion(player, settlement);
+                        message = ok ? "Promotion defense started. The contributed materials are committed to this project."
+                            : "Could not start the promotion defense. Your project materials remain invested.";
                     }
                 }
             }
@@ -625,11 +614,18 @@ public final class SettlementNetworking {
             case 15 -> {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can start a raid.";
                 else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before starting another raid.";
-                else if (settlement.tierRaidVictories() >= 9) message = "Nine victories are complete. Finish the promotion requirements, then start the promotion challenge.";
+                else if (settlement.tierRaidVictories() >= settlement.tier().standardRaidsRequired()) message = "Preparation raids are complete. Finish the remaining requirements and start the promotion defense.";
                 else {
                     ok = SettlementRaidManager.startStandard(player, settlement);
                     message = ok ? "Raid started. Defend your Town Center!" : "A raid is already active or could not be started.";
                 }
+            }
+            case 16 -> {
+                int contributed = SettlementCosts.contribute(player, data, settlement);
+                ok = contributed > 0;
+                message = ok ? "Added " + contributed + " items to the " + settlement.tier().next().label
+                    + " upgrade project. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next())
+                    : "You have no missing upgrade materials in your inventory. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next());
             }
             default -> {}
         }
@@ -728,11 +724,12 @@ public final class SettlementNetworking {
     public record BlueprintSummary(String name, int sizeX, int sizeY, int sizeZ, int blocks) {}
     public record MemberInfo(String uuid, String name, String role) {}
 
-    public record TownCenterDataS2C(String name, String tier, String nextTier, String promotionCost, String projectStatus,
-        String buildingStatus, int radius, int memberCount, int memberLimit, int buildingCount, int buildingLimit,
-        int defenseStructures, int defenseCapacity, int defense, int industry, int living, int watchtowers,
-        int requiredWatchtowers, int coreHealth, int maxCoreHealth, int raidWins, int raidDefenses,
-        int raidProgress, int treasuryValue, String prosperity, String renown, int prosperityScore, int renownScore,
+    public record TownCenterDataS2C(String name, String tier, String nextTier, String difficultyDescription,
+        String promotionCost, String projectStatus, String buildingStatus, int radius, int memberCount, int memberLimit,
+        int buildingCount, int buildingLimit, int defenseStructures, int defenseCapacity, int defense, int industry,
+        int living, int watchtowers, int requiredWatchtowers, int coreHealth, int maxCoreHealth, int raidWins,
+        int raidDefenses, int raidProgress, int raidGoal, int treasuryValue, String prosperity, String renown,
+        int prosperityScore, int renownScore,
         int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
         boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid,
         List<MemberInfo> members) implements CustomPacketPayload {
@@ -742,7 +739,7 @@ public final class SettlementNetworking {
         public TownCenterDataS2C { members = List.copyOf(members); }
         private static void encode(RegistryFriendlyByteBuf b, TownCenterDataS2C v) {
             b.writeUtf(v.name(), 64); b.writeUtf(v.tier(), 24); b.writeUtf(v.nextTier(), 24);
-            b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 256);
+            b.writeUtf(v.difficultyDescription(), 128); b.writeUtf(v.promotionCost(), 160); b.writeUtf(v.projectStatus(), 256); b.writeUtf(v.buildingStatus(), 256);
             b.writeVarInt(v.radius()); b.writeVarInt(v.memberCount()); b.writeVarInt(v.memberLimit());
             b.writeVarInt(v.buildingCount()); b.writeVarInt(v.buildingLimit());
             b.writeVarInt(v.defenseStructures()); b.writeVarInt(v.defenseCapacity());
@@ -750,7 +747,7 @@ public final class SettlementNetworking {
             b.writeVarInt(v.watchtowers()); b.writeVarInt(v.requiredWatchtowers());
             b.writeVarInt(v.coreHealth()); b.writeVarInt(v.maxCoreHealth());
             b.writeVarInt(v.raidWins()); b.writeVarInt(v.raidDefenses());
-            b.writeVarInt(v.raidProgress()); b.writeVarInt(v.treasuryValue());
+            b.writeVarInt(v.raidProgress()); b.writeVarInt(v.raidGoal()); b.writeVarInt(v.treasuryValue());
             b.writeUtf(v.prosperity(), 32); b.writeUtf(v.renown(), 32);
             b.writeVarInt(v.prosperityScore()); b.writeVarInt(v.renownScore());
             b.writeInt(v.coreX()); b.writeInt(v.coreY()); b.writeInt(v.coreZ());
@@ -761,12 +758,12 @@ public final class SettlementNetworking {
             for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
         }
         private static TownCenterDataS2C decode(RegistryFriendlyByteBuf b) {
-            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), cost=b.readUtf(160), project=b.readUtf(256), buildingStatus=b.readUtf(256);
+            String name=b.readUtf(64), tier=b.readUtf(24), next=b.readUtf(24), difficulty=b.readUtf(128), cost=b.readUtf(160), project=b.readUtf(256), buildingStatus=b.readUtf(256);
             int radius=b.readVarInt(), memberCount=b.readVarInt(), memberLimit=b.readVarInt();
             int buildingCount=b.readVarInt(), buildingLimit=b.readVarInt(), defenseStructures=b.readVarInt(), defenseCapacity=b.readVarInt();
             int defense=b.readVarInt(), industry=b.readVarInt(), living=b.readVarInt(), towers=b.readVarInt(), requiredTowers=b.readVarInt();
             int health=b.readVarInt(), maxHealth=b.readVarInt(), wins=b.readVarInt(), defenses=b.readVarInt();
-            int raidProgress=b.readVarInt(), treasuryValue=b.readVarInt();
+            int raidProgress=b.readVarInt(), raidGoal=b.readVarInt(), treasuryValue=b.readVarInt();
             String prosperity=b.readUtf(32), renown=b.readUtf(32);
             int prosperityScore=b.readVarInt(), renownScore=b.readVarInt();
             int x=b.readInt(), y=b.readInt(), z=b.readInt();
@@ -774,9 +771,9 @@ public final class SettlementNetworking {
             boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean();
             int count=Math.max(0,Math.min(32,b.readVarInt())); List<MemberInfo> members=new ArrayList<>(count);
             for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
-            return new TownCenterDataS2C(name,tier,next,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
+            return new TownCenterDataS2C(name,tier,next,difficulty,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
                 defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
-                raidProgress,treasuryValue,prosperity,renown,prosperityScore,renownScore,
+                raidProgress,raidGoal,treasuryValue,prosperity,renown,prosperityScore,renownScore,
                 x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,members);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
