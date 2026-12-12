@@ -69,6 +69,17 @@ public enum SettlementTier {
         return new String[]{"0%", "0%", "0%", "0%", "0.15%", "0.3%"}[ordinal()];
     }
 
+    public String unlockSummary() {
+        return switch (this) {
+            case HAVEN -> "Basic crafting, starter cooking, first protected territory";
+            case FRONTIER -> "Blacksmith, basic Epic Knights armor, common Simply Swords weapons";
+            case ASCENT -> "Diamond equipment, advanced workshop recipes and farm/cooking development";
+            case STRONGHOLD -> "Ballista defenses, specialized weapons and Nether progression";
+            case SUMMIT -> "Rare Simply Swords weapons, champion encounters and Wither progression";
+            case PINNACLE -> "Netherite equipment, legendary crafting and Endgame content";
+        };
+    }
+
     public String lootSummary() {
         return switch (this) {
             case HAVEN -> "Vanilla drops";
