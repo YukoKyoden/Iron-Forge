@@ -73,6 +73,8 @@ public final class TownCenterScreen extends Screen {
         }
         this.addRenderableWidget(Button.builder(Component.literal("Open Vault"),b->action(0,"",false))
             .bounds(x+360,y+252,142,22).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
+            .bounds(x+360,y+282,142,22).build());
         if(data.canManage()){
             Button repair=Button.builder(Component.literal("Repair  (+50)"),b->action(7,"",false))
                 .bounds(x+18,y+282,132,22).build();
@@ -122,9 +124,9 @@ public final class TownCenterScreen extends Screen {
                 b->action(9,"",!data.playerRaids())).bounds(x+18,y+278,180,22).build());
             this.addRenderableWidget(Button.builder(Component.literal("Scheduled PvP: "+(data.scheduledRaids()?"ON":"OFF")),
                 b->action(10,"",!data.scheduledRaids())).bounds(x+208,y+278,190,22).build());
-            this.addRenderableWidget(Button.builder(Component.literal("Contribute"),b->action(16,"",false))
-                .bounds(x+408,y+278,76,22).build());
         }
+        this.addRenderableWidget(Button.builder(Component.literal("Contribute"),b->action(16,"",false))
+            .bounds(x+408,y+278,76,22).build());
     }
 
     private void initThreat(int x,int y) {
