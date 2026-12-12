@@ -30,6 +30,12 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
         return VAULT_SLOTS;
     }
 
+    /** Legacy vault contents can be withdrawn, but no new communal stockpiles can be deposited. */
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return false;
+    }
+
     @Override
     protected NonNullList<ItemStack> getItems() {
         return items;

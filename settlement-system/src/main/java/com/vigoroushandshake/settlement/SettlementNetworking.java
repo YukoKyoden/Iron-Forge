@@ -467,11 +467,11 @@ public final class SettlementNetworking {
                     || !player.serverLevel().hasChunkAt(corePos)
                     || !(player.serverLevel().getBlockEntity(corePos) instanceof SettlementCoreBlockEntity core)
                     || !core.canOpen(player)) {
-                    message = "Stand next to the Town Center to open its vault.";
+                    message = "Stand next to the Town Center to withdraw legacy stored items.";
                 } else {
                     player.openMenu((SettlementCoreBlockEntity) player.serverLevel().getBlockEntity(corePos));
                     ok = true;
-                    message = "Opening the Town Center Vault.";
+                    message = "Opening the read-only legacy supplies container.";
                 }
             }
             case 1 -> {

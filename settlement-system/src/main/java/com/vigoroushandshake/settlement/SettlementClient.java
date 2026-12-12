@@ -466,7 +466,7 @@ public final class SettlementClient {
                 ?(anchorLocked?"Preview locked — ready to confirm":"Preview follows your crosshair")
                 :"Blocked / invalid location");
             graphics.drawString(minecraft.font,status,x,y+29,validPlacement?0xFF55FF55:0xFFFF5555,true);
-            graphics.drawString(minecraft.font,"Rotation: "+(rotation*90)+"°   •   "+(missing==0?"Vault materials ready":missing+" materials short"),
+            graphics.drawString(minecraft.font,"Rotation: "+(rotation*90)+"°   •   "+(missing==0?"Personal materials ready":missing+" materials short"),
                 x,y+44,missing==0?0xFF55FF55:0xFFFFC36A,true);
             graphics.drawString(minecraft.font,anchorLocked
                 ?"Enter / Right-click Confirm   •   Left-click Unlock"
@@ -615,7 +615,7 @@ public final class SettlementClient {
                 case 4 -> {
                     g.drawWordWrap(minecraft.font, Component.literal("Save a structure with the Builder's Wand, then preview and place it from your blueprint library."),
                         rightX + 8, panelY + 36, panelW - 16, 0xFFAAAAAA);
-                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW, "Builds use vault materials.", 0xFFFFAA00);
+                    drawVaultText(g, minecraft, rightX, panelY + 112, panelW, "Blueprints use your personal inventory.", 0xFFFFAA00);
                 }
                 default -> {
                     drawVaultText(g, minecraft, rightX, panelY + 34, panelW, "Radius: " + data.radius() + " blocks", 0xFFAAAAAA);
