@@ -597,7 +597,7 @@ public final class SettlementClient {
                     drawVaultText(g, minecraft, rightX, panelY + 127, panelW,
                         "Scheduled PvP: " + (data.scheduledRaids() ? "ON" : "OFF"), 0xFFAAAAAA);
                     drawVaultText(g, minecraft, rightX, panelY + 143, panelW,
-                        "Tier wins: " + data.raidProgress() + "/9", 0xFFFFAA00);
+                        "Preparation raids: " + data.raidProgress() + "/" + data.raidGoal(), 0xFFFFAA00);
                     drawVaultText(g, minecraft, rightX, panelY + 157, panelW,
                         "Renown: " + data.renown(), 0xFFE0E0E0);
                 }
@@ -637,8 +637,8 @@ public final class SettlementClient {
         String primary = switch (vaultTab) {
             case 1, 4 -> "Open Workshop";
             case 2 -> data != null && data.owner() && data.canUpgrade() && !data.raidActive() ? "Start Promotion"
-                : data != null && data.canManage() && data.raidProgress() < 9 && !data.raidActive() ? "Start Raid"
-                : data != null && data.raidProgress() >= 9 ? "Promotion Requirements" : "Raid Details";
+                : data != null && data.canManage() && data.raidProgress() < data.raidGoal() && !data.raidActive() ? "Start Raid"
+                : data != null && data.raidProgress() >= data.raidGoal() ? "Promotion Requirements" : "Raid Details";
             case 3 -> "Manage Team";
             default -> data != null && data.canManage() && data.coreHealth() < data.maxCoreHealth() ? "Repair Core" : "Full Controls";
         };
@@ -691,7 +691,7 @@ public final class SettlementClient {
                         if (townCenterData != null && townCenterData.owner() && townCenterData.canUpgrade() && !townCenterData.raidActive()) {
                             sendVaultAction(6);
                         } else if (townCenterData != null && townCenterData.canManage()
-                            && townCenterData.raidProgress() < 9 && !townCenterData.raidActive()) {
+                            && townCenterData.raidProgress() < townCenterData.raidGoal() && !townCenterData.raidActive()) {
                             sendVaultAction(15);
                         } else openManagementFromVault();
                     }
