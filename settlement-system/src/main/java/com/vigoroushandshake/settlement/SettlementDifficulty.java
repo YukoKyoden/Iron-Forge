@@ -33,6 +33,8 @@ public final class SettlementDifficulty {
         if (!(event.getEntity() instanceof Monster mob) || !(mob.level() instanceof ServerLevel level)
                 || mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss) return;
         if (mob.getTags().contains(SCALED_TAG) || mob.getTags().contains(RAID_TAG)) return;
+        if (event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.NATURAL
+                && suppressNearDefenses(event, mob, level)) return;
         ServerPlayer nearest = null;
         double nearestDistance = PLAYER_RADIUS * PLAYER_RADIUS;
         for (ServerPlayer player : level.players()) {
@@ -47,6 +49,26 @@ public final class SettlementDifficulty {
         SettlementTier tier = SettlementData.get(level.getServer()).playerTier(nearest.getUUID());
         if (tier == SettlementTier.HAVEN) return;
         apply(mob, tier, true);
+    }
+
+    /** Active defenses make only the immediate Town Center area safer; they never lower the player's world tier. */
+    private static boolean suppressNearDefenses(FinalizeSpawnEvent event, Monster mob, ServerLevel level) {
+        SettlementData.Settlement settlement = SettlementData.get(level.getServer())
+            .findAt(level.dimension().location(), mob.blockPosition());
+        if (settlement == null || !SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
+                mob.blockPosition().getX(), mob.blockPosition().getZ(), 48)) return false;
+        int nearbyTowers = (int)settlement.positions("watchtower").stream()
+            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
+        int nearbyBallistas = (int)settlement.positions("ballista").stream()
+            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
+        int nearbyTraps = (int)settlement.positions("trap").stream()
+            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 48.0D * 48.0D).count();
+        float suppression = Math.min(0.55F, nearbyTowers * 0.08F + nearbyBallistas * 0.12F + nearbyTraps * 0.05F);
+        if (suppression > 0.0F && mob.getRandom().nextFloat() < suppression) {
+            event.setSpawnCancelled(true);
+            return true;
+        }
+        return false;
     }
 
     /** Raid mobs are scaled to the raid's target tier, not whichever player happens to be nearest. */
