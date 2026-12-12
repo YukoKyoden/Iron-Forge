@@ -99,11 +99,11 @@ public final class SettlementEvents {
         if (type.equals("watchtower") || type.equals("ballista")) {
             if (!SettlementBlueprintConstructionData.get(level.getServer()).startTower(player, settlement, pos, type)) {
                 data.removeBuilding(level.dimension().location(), pos);
-                rejectPlacement(event, player, "Tower construction needs 64 oak planks in the Town Center inventory, clear space, and an empty construction queue.");
+                rejectPlacement(event, player, "Tower construction needs 64 planks in the Town Center inventory, clear space, and an empty construction queue.");
                 return;
             }
             player.sendSystemMessage(Component.literal((type.equals("ballista") ? "Ballista tower" : "Watchtower")
-                + " scaffold construction started. 64 oak planks were reserved from the Town Center inventory."));
+                + " scaffold construction started. 64 planks were reserved from the Town Center inventory."));
             SettlementNetworking.sendTownCenterToMembers(level.getServer(), settlement);
             return;
         }
