@@ -4,10 +4,10 @@
 - Permanent tier radii, member/building/defense capacities and progressive raid waves.
 - Promotion checklists spanning validated buildings, project materials, defenses, raids and permanent world achievements.
 - Direct personal-inventory contributions to the active Town Center upgrade project.
-- Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers with structural validation.
+- Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers with structural validation; Farms improve nearby crop growth and Mines grant a modest local mining-speed bonus.
 - Per-player world difficulty based on the nearest nearby player's Home Settlement tier.
 - Vanilla hostile equipment progression, rare Elite/Champion/Invader variants, Silver Coin drops and rare Simply Swords weapon drops.
-- Configurable local defensive spawn suppression around Town Centers.
+- Configurable local defensive spawn suppression around Town Centers and server-configurable project material costs.
 - Town Center Threat tab, tier capability descriptions, contribution controls and detailed advancement checklist.
 - Physical Silver Coin, optional contracts, player bounties and raid-defense rewards.
 - Active PvP raid vulnerability windows while block protection remains in force.

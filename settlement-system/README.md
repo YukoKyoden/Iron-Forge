@@ -41,9 +41,9 @@ Material costs:
 No XP-level payment is required for kingdom advancement. Repair costs for a damaged Town Center remain a separate existing repair mechanic.
 ## Building registration
 The existing registration system remains and now validates additional structures before they count:
-- Farm: farmland, a planted crop and lighting.
+- Farm: farmland, a planted crop and lighting; registered Farms give nearby crops a modest growth bonus.
 - Blacksmith: furnace/blast furnace, anvil, smithing table and storage.
-- Mine: four stone/deepslate blocks, ladder or rail, and storage.
+- Mine: four stone/deepslate blocks, ladder or rail, and storage; registered Mines give nearby pickaxe mining a modest 15% speed bonus.
 - Workshop: crafting table, stonecutter/loom/cartography table, and storage.
 - Barracks: two beds, armor stand or storage, and an armory feature.
 - Palace: bell, bed, and four qualifying stone/quartz/andesite/gold blocks.
@@ -67,6 +67,7 @@ The generated `config/settlement_system-server.toml` controls:
 - `enable_defense_aura`
 - `defense_aura_radius` (default 48)
 - `max_defense_spawn_suppression` (default 0.55)
+- `kingdom_project_costs`: each material count for Frontier through Pinnacle (set an amount to 0 to remove that material; setting the Summit Nether Star amount to 0 makes Wither defeat mandatory).
 ## Territory, multiplayer and map
 - One leader per kingdom; existing owner/steward/member permissions remain simple.
 - Kingdom progress and world milestones are shared. Boss kills are credited to the killer's kingdom and nearby online members of that kingdom.

@@ -10,14 +10,14 @@ Projects retained in the integrated branch:
 - Saved-data migration from the four legacy tiers and safe claim-radius handling.
 - Four-category advancement checks: validated buildings, direct project material contributions, military readiness and recorded world milestones.
 - Ten successful raids distributed across the five promotions; the final raid at each tier is the promotion defense.
-- New validated Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers.
+- New validated Farm, Blacksmith, Mine, Workshop, Barracks and Palace registration markers; Farms improve nearby crop growth and Mines improve nearby pickaxe mining speed.
 - Existing Watchtower, Gatehouse, Ballista, Trap, wall blueprint and tower construction systems retained.
 - Per-player local hostile difficulty, equipment progression, rare elites/champions/invaders, loot drops and a configurable immediate-defense spawn-suppression aura.
 - Town Center Threat tab, tier unlock summary, live requirement checklist and contribution controls.
 - Six-tier Xaero boundary colors and existing settlement identity/Prosperity/Renown labels.
 - Permanent territory protection with PvP combat allowed only during the active raid window between participating kingdoms.
 - Physical Silver Coin, personal bounties and simple contracts.
-- Server-side config for world difficulty, spawn radius, elite encounters and defensive aura.
+- Server-side config for world difficulty, spawn radius, elite encounters, defensive aura and kingdom material costs.
 ## Data and deployment safety
 No live SMP server files, modpack export or world data have been changed. The branch is a review build only. Migration code is included but must be tested on a copied world before any deployment.
 ## Validation status
