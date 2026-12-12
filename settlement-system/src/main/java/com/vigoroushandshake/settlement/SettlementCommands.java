@@ -181,8 +181,8 @@ public final class SettlementCommands {
             player.sendSystemMessage(Component.literal("Repair the Town Center before starting another raid."));
             return 0;
         }
-        if (data.canUpgrade(settlement)) {
-            player.sendSystemMessage(Component.literal("The promotion challenge is ready. Use /settlement upgrade."));
+        if (settlement.tierRaidVictories() >= 9) {
+            player.sendSystemMessage(Component.literal("Nine victories are complete. Finish the promotion requirements, then use /settlement upgrade."));
             return 0;
         }
         if (!SettlementRaidManager.startStandard(player, settlement)) {

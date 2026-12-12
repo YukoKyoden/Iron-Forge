@@ -625,7 +625,7 @@ public final class SettlementNetworking {
             case 15 -> {
                 if (!data.canManage(settlement, player.getUUID())) message = "Only the owner or a steward can start a raid.";
                 else if (settlement.coreIntegrity() <= 0.0F) message = "Repair the Town Center before starting another raid.";
-                else if (data.canUpgrade(settlement)) message = "The promotion challenge is ready. Start it from the Raids tab.";
+                else if (settlement.tierRaidVictories() >= 9) message = "Nine victories are complete. Finish the promotion requirements, then start the promotion challenge.";
                 else {
                     ok = SettlementRaidManager.startStandard(player, settlement);
                     message = ok ? "Raid started. Defend your Town Center!" : "A raid is already active or could not be started.";

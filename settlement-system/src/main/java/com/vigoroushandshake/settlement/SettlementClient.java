@@ -635,7 +635,8 @@ public final class SettlementClient {
         String primary = switch (vaultTab) {
             case 1, 4 -> "Open Workshop";
             case 2 -> data != null && data.owner() && data.canUpgrade() && !data.raidActive() ? "Start Promotion"
-                : data != null && data.canManage() && !data.canUpgrade() && !data.raidActive() ? "Start Raid" : "Raid Details";
+                : data != null && data.canManage() && data.raidProgress() < 9 && !data.raidActive() ? "Start Raid"
+                : data != null && data.raidProgress() >= 9 ? "Promotion Requirements" : "Raid Details";
             case 3 -> "Manage Team";
             default -> data != null && data.canManage() && data.coreHealth() < data.maxCoreHealth() ? "Repair Core" : "Full Controls";
         };
@@ -688,7 +689,7 @@ public final class SettlementClient {
                         if (townCenterData != null && townCenterData.owner() && townCenterData.canUpgrade() && !townCenterData.raidActive()) {
                             sendVaultAction(6);
                         } else if (townCenterData != null && townCenterData.canManage()
-                            && !townCenterData.canUpgrade() && !townCenterData.raidActive()) {
+                            && townCenterData.raidProgress() < 9 && !townCenterData.raidActive()) {
                             sendVaultAction(15);
                         } else openManagementFromVault();
                     }
