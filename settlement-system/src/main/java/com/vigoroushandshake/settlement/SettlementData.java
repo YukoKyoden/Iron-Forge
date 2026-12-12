@@ -98,7 +98,7 @@ public final class SettlementData extends SavedData {
         Settlement s = primaryForPlayer(player);
         if (s == null) return "Independent";
         Recruit r = s.recruits.get(player);
-        if (r == null) return s.owner.equals(player) ? "Leader" : "Citizen";
+        if (r == null) return s.owner.equals(player) ? "Leader" : "STEWARD".equals(s.members.get(player)) ? "Steward" : "Citizen";
         return "Recruit: " + Math.min(r.seconds / 60, SettlementConfig.CITIZEN_MINUTES.get()) + "/"
             + SettlementConfig.CITIZEN_MINUTES.get() + " min active, "
             + Math.min(r.materials, SettlementConfig.CITIZEN_MATERIALS.get()) + "/"
@@ -345,7 +345,7 @@ public final class SettlementData extends SavedData {
     public void recordRaidVictory(Settlement s) {
         if (s != null) {
             s.raidWins++;
-            s.tierRaidVictories = Math.min(s.tier().raidWinsRequired, s.tierRaidVictories + 1);
+            s.tierRaidVictories = Math.min(s.tier().standardRaidsRequired(), s.tierRaidVictories + 1);
             setDirty();
         }
     }

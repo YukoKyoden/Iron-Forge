@@ -137,7 +137,7 @@ public final class SettlementClient {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.screen instanceof TownCenterScreen screen) {
             screen.setData(payload);
-        } else if (!isTownCenterVaultScreen(minecraft.screen)) {
+        } else if (payload.openScreen() && !isTownCenterVaultScreen(minecraft.screen)) {
             minecraft.setScreen(new TownCenterScreen(payload));
         }
     }

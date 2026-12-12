@@ -380,7 +380,7 @@ public final class SettlementNetworking {
         for (Map.Entry<java.util.UUID, String> entry : settlement.members.entrySet()) {
             ServerPlayer online = player.server.getPlayerList().getPlayer(entry.getKey());
             String memberName = online == null ? entry.getKey().toString().substring(0, 8) : online.getGameProfile().getName();
-            members.add(new MemberInfo(entry.getKey().toString(), memberName, entry.getValue()));
+            members.add(new MemberInfo(entry.getKey().toString(), memberName, data.isRecruit(settlement, entry.getKey()) ? "RECRUIT" : "MEMBER".equals(entry.getValue()) ? "CITIZEN" : entry.getValue()));
         }
         members.sort(java.util.Comparator.comparing((MemberInfo m) -> !m.role().equals("OWNER"))
             .thenComparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
@@ -410,7 +410,7 @@ public final class SettlementNetworking {
             owner, canManage, data.canUpgrade(settlement) && SettlementCosts.contributionsComplete(settlement, next)
                 && !activeRaid && settlement.coreIntegrity() > 0,
             activeRaid, data.isHome(player.getUUID(), settlement),
-            settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, members));
+            settlement.playerRaidsEnabled(), settlement.scheduledRaidsOptIn(), paid, refreshBuildings, members));
         sendKingdomMapToPlayer(player);
     }
 
@@ -506,13 +506,8 @@ public final class SettlementNetworking {
                 else {
                     ServerPlayer target = player.server.getPlayerList().getPlayerByName(payload.target());
                     if (target == null) message = "That player is not online.";
-                    else if (!data.addMember(settlement, target.getUUID())) message = "They are already a member or the settlement is full.";
-                    else {
-                        SettlementEvents.syncPlayerMilestones(target, settlement);
-                        sendTownCenterToMembers(player.server, settlement);
-                        ok = true; message = target.getGameProfile().getName() + " joined " + settlement.name + ".";
-                        target.sendSystemMessage(Component.literal("You joined " + settlement.name + ". Open the Town Center to see your settlement."));
-                    }
+                    else if (!KingdomInvitations.invite(player, target, settlement)) message = "That player already belongs to a kingdom, has an invitation, or the settlement is full.";
+                    else { ok = true; message = "Invitation sent to " + target.getGameProfile().getName() + "."; }
                 }
             }
             case 3 -> {
@@ -637,13 +632,16 @@ public final class SettlementNetworking {
             }
             case 16 -> {
                 int contributed = SettlementCosts.contribute(player, data, settlement);
-                if (contributed == 0 && data.isRecruit(settlement, player.getUUID())) {
-                    contributed = KingdomGearEvents.citizenshipSupplies(player, data, settlement);
-                }
                 ok = contributed > 0;
                 message = ok ? "Added " + contributed + " items to the " + settlement.tier().next().label
                     + " upgrade project. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next())
                     : "You have no missing upgrade materials in your inventory. " + SettlementCosts.contributionSummary(settlement, settlement.tier().next());
+            }
+            case 17 -> {
+                int contributed = KingdomGearEvents.citizenshipSupplies(player, data, settlement);
+                ok = contributed > 0;
+                message = ok ? "Contributed " + contributed + " iron ingots as citizenship supplies." :
+                    "No citizenship supplies needed, or not enough iron ingots in your inventory.";
             }
             default -> {}
         }
@@ -760,7 +758,7 @@ public final class SettlementNetworking {
         int raidDefenses, int raidProgress, int raidGoal, int treasuryValue, String prosperity, String renown,
         int prosperityScore, int renownScore,
         int coreX, int coreY, int coreZ, boolean owner, boolean canManage, boolean canUpgrade,
-        boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid,
+        boolean raidActive, boolean home, boolean playerRaids, boolean scheduledRaids, boolean promotionPaid, boolean openScreen,
         List<MemberInfo> members) implements CustomPacketPayload {
         public static final Type<TownCenterDataS2C> TYPE = new Type<>(id("town_center_data"));
         public static final StreamCodec<RegistryFriendlyByteBuf, TownCenterDataS2C> STREAM_CODEC =
@@ -782,7 +780,7 @@ public final class SettlementNetworking {
             b.writeInt(v.coreX()); b.writeInt(v.coreY()); b.writeInt(v.coreZ());
             b.writeBoolean(v.owner()); b.writeBoolean(v.canManage()); b.writeBoolean(v.canUpgrade());
             b.writeBoolean(v.raidActive()); b.writeBoolean(v.home()); b.writeBoolean(v.playerRaids());
-            b.writeBoolean(v.scheduledRaids()); b.writeBoolean(v.promotionPaid());
+            b.writeBoolean(v.scheduledRaids()); b.writeBoolean(v.promotionPaid()); b.writeBoolean(v.openScreen());
             b.writeVarInt(v.members().size());
             for (MemberInfo m : v.members()) { b.writeUtf(m.uuid(), 36); b.writeUtf(m.name(), 32); b.writeUtf(m.role(), 16); }
         }
@@ -797,13 +795,13 @@ public final class SettlementNetworking {
             int prosperityScore=b.readVarInt(), renownScore=b.readVarInt();
             int x=b.readInt(), y=b.readInt(), z=b.readInt();
             boolean owner=b.readBoolean(), manage=b.readBoolean(), upgrade=b.readBoolean(), raid=b.readBoolean();
-            boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean();
+            boolean home=b.readBoolean(), playerRaids=b.readBoolean(), scheduled=b.readBoolean(), paid=b.readBoolean(), openScreen=b.readBoolean();
             int count=Math.max(0,Math.min(32,b.readVarInt())); List<MemberInfo> members=new ArrayList<>(count);
             for(int i=0;i<count;i++) members.add(new MemberInfo(b.readUtf(36),b.readUtf(32),b.readUtf(16)));
             return new TownCenterDataS2C(name,tier,next,difficulty,cost,project,buildingStatus,radius,memberCount,memberLimit,buildingCount,buildingLimit,
                 defenseStructures,defenseCapacity,defense,industry,living,towers,requiredTowers,health,maxHealth,wins,defenses,
                 raidProgress,raidGoal,treasuryValue,prosperity,renown,prosperityScore,renownScore,
-                x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,members);
+                x,y,z,owner,manage,upgrade,raid,home,playerRaids,scheduled,paid,openScreen,members);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

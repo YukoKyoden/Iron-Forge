@@ -31,6 +31,9 @@ public final class SettlementCommands {
                 .executes(ctx -> rename(ctx.getSource(), StringArgumentType.getString(ctx, "name")))))
             .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
                 .executes(ctx -> invite(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+            .then(Commands.literal("accept").executes(ctx -> KingdomInvitations.accept(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("decline").executes(ctx -> KingdomInvitations.decline(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("citizenship").executes(ctx -> { ServerPlayer p=ctx.getSource().getPlayerOrException(); p.sendSystemMessage(Component.literal(SettlementData.get(p.server).citizenshipStatus(p.getUUID()))); return 1; }))
             .then(Commands.literal("leave").executes(ctx -> leave(ctx.getSource())))
             .then(Commands.literal("home")
                 .then(Commands.literal("set").executes(ctx -> setHome(ctx.getSource())))
@@ -147,11 +150,8 @@ public final class SettlementCommands {
         SettlementData data = SettlementData.get(source.getServer());
         SettlementData.Settlement s = managedOrCurrent(p, data);
         if (!data.canManage(s, p.getUUID())) { p.sendSystemMessage(Component.literal("You must own or manage a settlement to invite members.")); return 0; }
-        if (!data.addMember(s, target.getUUID())) { p.sendSystemMessage(Component.literal("They are already a member or your settlement is full.")); return 0; }
-        SettlementEvents.syncPlayerMilestones(target, s);
-        SettlementNetworking.sendTownCenterToMembers(p.server, s);
-        p.sendSystemMessage(Component.literal(target.getGameProfile().getName() + " joined " + s.name + "."));
-        target.sendSystemMessage(Component.literal("You joined " + s.name + ". Use /settlement home set to make it your Home Settlement."));
+        if (!KingdomInvitations.invite(p,target,s)) { p.sendSystemMessage(Component.literal("That player already belongs to a kingdom, has an invitation, or your settlement is full.")); return 0; }
+        p.sendSystemMessage(Component.literal("Invitation sent to "+target.getGameProfile().getName()+"."));
         return 1;
     }
 

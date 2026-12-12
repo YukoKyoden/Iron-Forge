@@ -93,6 +93,8 @@ public final class TownCenterScreen extends Screen {
     }
 
     private void initProject(int x,int y) {
+        this.addRenderableWidget(Button.builder(Component.literal("Citizenship supplies"),b->action(17,"",false))
+            .bounds(x+18,y+282,150,22).build());
         this.addRenderableWidget(Button.builder(Component.literal("Contribute Materials"),b->action(16,"",false))
             .bounds(x+344,y+282,158,22).build());
     }
@@ -153,7 +155,7 @@ public final class TownCenterScreen extends Screen {
             SettlementNetworking.MemberInfo member=members.get(i);
             if(member.role().equals("OWNER")) continue;
             int row=i-start, ry=y+130+row*26;
-            if(data.owner()){
+            if(data.owner() && !member.role().equals("RECRUIT")){
                 this.addRenderableWidget(Button.builder(Component.literal(member.role().equals("STEWARD")?"Demote":"Make steward"),
                     b->action(4,member.uuid(),!member.role().equals("STEWARD")))
                     .bounds(x+310,ry,92,20).build());
@@ -237,10 +239,11 @@ public final class TownCenterScreen extends Screen {
             }
             case 1 -> {
                 g.drawString(font,"CURRENT KINGDOM PROJECT",x+18,y+88,0xFFFFD55F,true);
-                g.drawString(font,"Required materials: "+data.promotionCost(),x+18,y+108,0xFFE0E0E0);
+                g.drawWordWrap(font,Component.literal("Required materials: "+data.promotionCost()),x+18,y+108,470,0xFFE0E0E0);
                 g.drawString(font,"PROJECT CHECKLIST",x+18,y+137,0xFFFFD55F,true);
                 g.drawWordWrap(font,Component.literal(data.buildingStatus()),x+18,y+153,470,0xFFE0E0E0);
-                g.drawWordWrap(font,Component.literal("Members contribute from personal inventories. Materials are saved to this upgrade project, not a communal warehouse, and remain committed if a promotion defense fails."),x+18,y+246,470,0xFFAAAAAA);
+                g.drawWordWrap(font,Component.literal(SettlementClient.citizenshipStatus()),x+18,y+246,470,0xFFE0E0E0);
+                g.drawString(font,"Citizenship supplies use personal iron ingots, not a shared warehouse.",x+18,y+270,0xFFAAAAAA);
             }
             case 2 -> {
                 g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFFFFD55F,true);
@@ -258,14 +261,14 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Raids and renown",x+18,y+88,0xFFFFD55F,true);
                 g.drawString(font,data.raidActive()?"A raid is active.":"Your settlement is at peace.",x+18,y+105,
                     data.raidActive()?0xFFFFAA00:0xFFAAAAAA);
-                String raidRequirement=data.raidGoal()==0?"The promotion defense is the first raid.":"Preparation raids: "+data.raidProgress()+" / "+data.raidGoal();
+                String raidRequirement=data.nextTier().equals("MAX TIER")?"Repeatable kingdom defenses":data.raidGoal()==0?"Promotion defense required; ordinary raids are optional.":"Preparation raids: "+data.raidProgress()+" / "+data.raidGoal();
                 g.drawString(font,raidRequirement,x+18,y+123,0xFFFFFFFF,true);
                 drawBar(g,x+18,y+139,300,8,data.raidProgress(),Math.max(1,data.raidGoal()),0xFF55FF55);
                 g.drawString(font,"Lifetime victories: "+data.raidWins()+"  •  Renown: "+data.renown(),x+18,y+155,0xFFE0E0E0);
                 g.drawString(font,"Prosperity: "+data.prosperity()+"  •  Treasury score: "+data.treasuryValue(),x+18,y+172,0xFFAAAAAA);
                 g.drawString(font,"Next: "+data.nextTier()+"  •  "+data.promotionCost(),x+18,y+190,0xFFE0E0E0);
                 g.drawString(font,"World threat: "+data.difficultyDescription(),x+18,y+207,0xFFAAAAAA);
-                g.drawString(font,"The promotion defense is the final successful raid for this tier.",x+18,y+224,0xFFFFAA00);
+                g.drawString(font,"Ordinary raids can be repeated for renown and citizenship.",x+18,y+224,0xFFFFAA00);
                 g.drawString(font,"Contribute materials from personal inventory at the Town Center.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
