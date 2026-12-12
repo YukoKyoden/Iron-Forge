@@ -42,6 +42,44 @@ public enum SettlementTier {
         return Math.max(0, raidWinsRequired - 1);
     }
 
+    public double healthMultiplier() {
+        return new double[]{1.0D, 1.12D, 1.24D, 1.36D, 1.52D, 1.68D}[ordinal()];
+    }
+
+    public String equipmentSummary() {
+        return switch (this) {
+            case HAVEN -> "Vanilla equipment; normal hostile mobs";
+            case FRONTIER -> "Leather and chainmail armor; iron swords and axes";
+            case ASCENT -> "More chainmail and iron armor; stronger iron weapons";
+            case STRONGHOLD -> "Full iron equipment; occasional enchanted gear";
+            case SUMMIT -> "Diamond armor and weapons; champion enemies";
+            case PINNACLE -> "Best diamond gear; rare enchanted champions and invaders";
+        };
+    }
+
+    public String eliteChanceLabel() {
+        return new String[]{"0%", "1.2%", "2.2%", "3.5%", "5%", "6.5%"}[ordinal()];
+    }
+
+    public String championChanceLabel() {
+        return new String[]{"0%", "0%", "0%", "0.4%", "0.9%", "1.4%"}[ordinal()];
+    }
+
+    public String invaderChanceLabel() {
+        return new String[]{"0%", "0%", "0%", "0%", "0.15%", "0.3%"}[ordinal()];
+    }
+
+    public String lootSummary() {
+        return switch (this) {
+            case HAVEN -> "Vanilla drops";
+            case FRONTIER -> "Occasional chainmail and iron equipment";
+            case ASCENT -> "Better iron gear and uncommon materials";
+            case STRONGHOLD -> "Rare enchanted equipment and elite drops";
+            case SUMMIT -> "Diamond equipment, Silver Coins and rare materials";
+            case PINNACLE -> "Champion equipment, Silver Coins and rare diamond drops";
+        };
+    }
+
     public SettlementTier next() {
         return ordinal() >= values().length - 1 ? this : values()[ordinal() + 1];
     }
