@@ -102,7 +102,8 @@ public final class SettlementProgression {
         }
         if (target == SettlementTier.SUMMIT
                 && !settlement.hasAchievement("wither_defeated")
-                && !settlement.hasAchievement("nether_star_supplied")) {
+                && !settlement.hasAchievement("nether_star_supplied")
+                && !settlement.hasAchievement("legacy_promotion_credit")) {
             missing.add("Defeat the Wither or contribute a Nether Star");
         }
         if (target == SettlementTier.PINNACLE) {
