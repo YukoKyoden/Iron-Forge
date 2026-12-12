@@ -14,8 +14,16 @@ public final class SettlementMath {
         return dx * dx + dz * dz < reach * reach;
     }
 
+    /** Kept for old UI callers; tier-specific named requirements live in SettlementProgression. */
     public static int buildingsRequiredFor(SettlementTier target) {
-        return target.ordinal();
+        return switch (target) {
+            case HAVEN -> 0;
+            case FRONTIER -> 2;
+            case ASCENT -> 3;
+            case STRONGHOLD -> 4;
+            case SUMMIT -> 5;
+            case PINNACLE -> 6;
+        };
     }
 
     public static int raidThreshold(int defenseBuildings) {
@@ -38,21 +46,15 @@ public final class SettlementMath {
         return true;
     }
 
-    public static int promotionCostLevels(SettlementTier target) {
-        return switch (target) {
-            case SETTLEMENT -> 15;
-            case TOWN -> 30;
-            case KINGDOM -> 50;
-            default -> 0;
-        };
-    }
+    /** Experience levels are intentionally not used as a kingdom currency. */
+    public static int promotionCostLevels(SettlementTier target) { return 0; }
 
     public static int prosperityScore(int tier, int buildings, int defenseStructures, int treasuryValue) {
-        int safeTier = Math.max(0, Math.min(3, tier));
+        int safeTier = Math.max(0, Math.min(5, tier));
         int safeBuildings = Math.max(0, buildings);
         int safeDefense = Math.max(0, defenseStructures);
         int safeTreasury = Math.max(0, treasuryValue);
-        return safeTier * 120 + safeBuildings * 16 + safeDefense * 10 + Math.min(500, safeTreasury / 4);
+        return safeTier * 80 + safeBuildings * 16 + safeDefense * 10 + Math.min(250, safeTreasury / 8);
     }
 
     public static String prosperityLabel(int score) {
@@ -74,8 +76,7 @@ public final class SettlementMath {
     public static int raidSpawnRadius(int targetTierRadius, int ringIndex, int ringCount) {
         if (targetTierRadius < 0 || ringCount < 1) throw new IllegalArgumentException("Invalid raid spawn ring");
         int ring = Math.max(0, Math.min(ringCount - 1, ringIndex));
-        return targetTierRadius + 16
-            + (int)Math.round(64.0D * ring / Math.max(1, ringCount - 1));
+        return targetTierRadius + 16 + (int)Math.round(64.0D * ring / Math.max(1, ringCount - 1));
     }
 
     public static int[][] raidApproachOffsets() {

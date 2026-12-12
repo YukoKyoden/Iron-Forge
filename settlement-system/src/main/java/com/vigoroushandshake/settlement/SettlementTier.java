@@ -1,12 +1,17 @@
 package com.vigoroushandshake.settlement;
 
+/** Permanent kingdom tiers. Legacy 0.6.x tiers are migrated in SettlementData.load. */
 public enum SettlementTier {
-    OUTPOST("Outpost", 32, 4, 3, 0, 2, 2, 0),
-    SETTLEMENT("Settlement", 64, 8, 6, 1, 4, 3, 16),
-    TOWN("Town", 128, 16, 12, 3, 8, 4, 32),
-    KINGDOM("Kingdom", 256, 32, 24, 5, 12, 5, 48);
+    HAVEN("Haven", "Outpost", "A safe beginning. The world remains close to vanilla.", 32, 4, 3, 0, 2, 2, 0, 1),
+    FRONTIER("Frontier", "Village", "Better-equipped patrols and larger hostile groups.", 64, 8, 5, 1, 3, 2, 16, 2),
+    ASCENT("Ascent", "Established Town", "Iron-equipped enemies and tougher encounters.", 96, 12, 8, 2, 4, 3, 24, 2),
+    STRONGHOLD("Stronghold", "Fortified Town", "Elite enemies and occasional enchanted equipment.", 128, 16, 12, 3, 6, 3, 32, 2),
+    SUMMIT("Summit", "City", "Diamond-equipped champions and dangerous invaders.", 192, 24, 18, 4, 8, 4, 40, 3),
+    PINNACLE("Pinnacle", "Kingdom", "Rare legendary enemies and the strongest invaders.", 256, 32, 24, 5, 12, 5, 48, 0);
 
     public final String label;
+    public final String settlementType;
+    public final String threatDescription;
     public final int radius;
     public final int memberLimit;
     public final int buildingLimit;
@@ -14,10 +19,15 @@ public enum SettlementTier {
     public final int defenseCapacity;
     public final int raidWaves;
     public final int watchtowerSpacing;
+    /** Total successful raids for this promotion, including the final promotion challenge. */
+    public final int raidWinsRequired;
 
-    SettlementTier(String label, int radius, int memberLimit, int buildingLimit,
-                   int requiredWatchtowers, int defenseCapacity, int raidWaves, int watchtowerSpacing) {
+    SettlementTier(String label, String settlementType, String threatDescription, int radius,
+                   int memberLimit, int buildingLimit, int requiredWatchtowers,
+                   int defenseCapacity, int raidWaves, int watchtowerSpacing, int raidWinsRequired) {
         this.label = label;
+        this.settlementType = settlementType;
+        this.threatDescription = threatDescription;
         this.radius = radius;
         this.memberLimit = memberLimit;
         this.buildingLimit = buildingLimit;
@@ -25,9 +35,24 @@ public enum SettlementTier {
         this.defenseCapacity = defenseCapacity;
         this.raidWaves = raidWaves;
         this.watchtowerSpacing = watchtowerSpacing;
+        this.raidWinsRequired = raidWinsRequired;
+    }
+
+    public int standardRaidsRequired() {
+        return Math.max(0, raidWinsRequired - 1);
     }
 
     public SettlementTier next() {
         return ordinal() >= values().length - 1 ? this : values()[ordinal() + 1];
+    }
+
+    /** 0.6.x order: Outpost, Settlement, Town, Kingdom. Preserve attained progress. */
+    public static SettlementTier fromLegacyOrdinal(int oldTier) {
+        return switch (Math.max(0, Math.min(3, oldTier))) {
+            case 1 -> FRONTIER;
+            case 2 -> STRONGHOLD;
+            case 3 -> PINNACLE;
+            default -> HAVEN;
+        };
     }
 }
