@@ -81,8 +81,15 @@ public final class SettlementDifficulty {
 
     /** Raid mobs are scaled to the raid's target tier, not whichever player happens to be nearest. */
     public static void applyRaidMob(Mob mob, SettlementTier tier) {
-        if (mob instanceof Monster monster && tier != null && tier != SettlementTier.HAVEN) {
-            apply(monster, tier, false);
+        if (mob instanceof Monster monster && tier != null) {
+            if (tier != SettlementTier.HAVEN) apply(monster, tier, false);
+            AttributeInstance health = monster.getAttribute(Attributes.MAX_HEALTH);
+            if (health != null) {
+                health.setBaseValue(Math.min(160.0D, health.getBaseValue() * (1.25D + tier.ordinal() * 0.12D)));
+                monster.setHealth((float)health.getValue());
+            }
+            AttributeInstance damage = monster.getAttribute(Attributes.ATTACK_DAMAGE);
+            if (damage != null) damage.setBaseValue(damage.getBaseValue() * (1.15D + tier.ordinal() * 0.08D));
         }
     }
 
