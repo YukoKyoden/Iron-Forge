@@ -238,39 +238,8 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         LinkedHashMap<Long, Placement> toBuild = new LinkedHashMap<>();
         LinkedHashMap<Long, Placement> ownedBlocks = new LinkedHashMap<>();
 
-        // Four corner fence posts, four blocks high.
-        for (int x : new int[]{-1, 1}) {
-            for (int z : new int[]{-1, 1}) {
-                for (int y = 1; y <= 4; y++) {
-                    if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
-                        anchor.offset(x, y, z), Blocks.OAK_FENCE.defaultBlockState())) return null;
-                }
-            }
-        }
-
-        // One simple center support column carries the ladder.
-        for (int y = 1; y <= 4; y++) {
-            if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
-                anchor.offset(0, y, 0), Blocks.OAK_PLANKS.defaultBlockState())) return null;
-        }
-
-        // Ladder climbs one side of the center support and reaches the top deck.
-        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-        for (int y = 1; y <= 5; y++) {
-            if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
-                anchor.offset(0, y, -1), ladder)) return null;
-        }
-
-        // A plain 3x3 top deck. The ballista's target mount occupies the center tile.
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) {
-                if (x == 0 && z == -1) continue; // ladder exit
-                BlockState state = ballista && x == 0 && z == 0
-                    ? Blocks.TARGET.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState();
-                if (!addTowerBlock(level, settlement, anchor, toBuild, ownedBlocks,
-                    new BlockPos(anchor.getX() + x, platformY, anchor.getZ() + z), state)) return null;
-            }
-        }
+        for(var entry:TowerScaffold.layout(anchor,ballista).entrySet())
+            if(!addTowerBlock(level,settlement,anchor,toBuild,ownedBlocks,entry.getKey(),entry.getValue()))return null;
 
         List<Placement> ordered = new ArrayList<>(toBuild.values());
         ordered.sort(Comparator.comparingInt((Placement p) -> BlockPos.of(p.pos()).getY())
@@ -290,13 +259,22 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             || !SettlementMath.inside(settlement.center.getX(), settlement.center.getZ(),
                 pos.getX(), pos.getZ(), settlement.territoryRadius())) return false;
         BlockState existing = level.getBlockState(pos);
-        if (!existing.equals(state) && !existing.canBeReplaced()) return false;
+        if (!TowerScaffold.matches(existing,state) && !existing.canBeReplaced()) return false;
         Placement planned = Placement.from(pos, state);
-        if (!existing.equals(state)) {
+        if (!TowerScaffold.matches(existing,state)) {
             ownedBlocks.putIfAbsent(pos.asLong(), planned);
             placements.putIfAbsent(pos.asLong(), planned);
         }
         return placements.size() <= MAX_PLACEMENTS;
+    }
+
+    public void recordTowerRepairs(SettlementData.Settlement settlement,BlockPos anchor,List<Placement> repairs){
+        if(repairs.isEmpty())return;
+        String key=towerKey(settlement.dimension,anchor.asLong());
+        Map<Long,Placement> owned=new LinkedHashMap<>();
+        for(Placement p:completedTowerBlocks.getOrDefault(key,List.of()))owned.put(p.pos(),p);
+        for(Placement p:repairs)owned.put(p.pos(),p);
+        completedTowerBlocks.put(key,List.copyOf(owned.values()));setDirty();
     }
 
     public boolean hasStructureProject(SettlementData.Settlement settlement, BlockPos anchor) {
