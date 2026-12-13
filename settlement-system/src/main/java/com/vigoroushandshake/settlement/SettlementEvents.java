@@ -78,7 +78,7 @@ public final class SettlementEvents {
             : state.is(SettlementBlocks.WORKSHOP.get()) ? "workshop"
             : state.is(SettlementBlocks.BARRACKS.get()) ? "barracks"
             : state.is(SettlementBlocks.PALACE.get()) ? "palace" : null;
-        if (type == null) {
+        if (type == null || !BuildingType.supported(type)) {
             BuildingRequirements.queueNearby(level, pos, data);
             return;
         }
