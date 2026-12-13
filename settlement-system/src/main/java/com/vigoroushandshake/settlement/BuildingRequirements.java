@@ -57,22 +57,37 @@ public final class BuildingRequirements {
         }
     }
 
-    public record Result(boolean complete, String message) {}
+    public record Need(String itemId, String label, int required, int placed) {}
+    public record Result(boolean complete, String message, List<Need> needs) {
+        public Result(boolean complete, String message) { this(complete,message,List.of()); }
+    }
+    private static Need need(String item,String label,int required,int placed) {
+        return new Need("minecraft:"+item,label,required,Math.min(required,placed));
+    }
 
     public static Result evaluate(ServerLevel level, SettlementData.Settlement settlement,
                                   BlockPos anchor, String type) {
         if (level == null || settlement == null || anchor == null || type == null) {
             return new Result(false, "Waiting for the structure to load.");
         }
-        if (type.equals("watchtower")) {
-            return towerFrame(level, settlement, anchor, false)
-                ? new Result(true, "Watchtower frame complete.")
-                : new Result(false, "Needs a 3x3 tower, 5 blocks tall, with four oak-fence posts, a plank support, top deck and ladder.");
-        }
-        if (type.equals("ballista")) {
-            return towerFrame(level, settlement, anchor, true)
-                ? new Result(true, "Ballista tower frame and mount complete.")
-                : new Result(false, "Needs the same 3x3 x 5 tower frame with a target block in the center of the top deck.");
+        if (type.equals("watchtower") || type.equals("ballista")) {
+            boolean ballista=type.equals("ballista");
+            int posts=0, planks=0, ladder=0, mount=0;
+            for(int dx:new int[]{-1,1}) for(int dz:new int[]{-1,1}) for(int dy=1;dy<=4;dy++)
+                if(level.hasChunkAt(anchor.offset(dx,dy,dz))&&level.getBlockState(anchor.offset(dx,dy,dz)).is(Blocks.OAK_FENCE)) posts++;
+            for(int dy=1;dy<=4;dy++) if(level.getBlockState(anchor.above(dy)).is(Blocks.OAK_PLANKS)) planks++;
+            for(int dy=1;dy<=5;dy++) if(level.getBlockState(anchor.offset(0,dy,-1)).is(Blocks.LADDER)) ladder++;
+            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) {
+                if(dx==0&&dz==-1)continue;
+                BlockPos p=anchor.offset(dx,5,dz);if(!level.hasChunkAt(p))continue;
+                if(ballista&&dx==0&&dz==0){if(level.getBlockState(p).is(Blocks.TARGET))mount++;}
+                else if(level.getBlockState(p).is(Blocks.OAK_PLANKS))planks++;
+            }
+            List<Need> needs=new ArrayList<>(List.of(need("oak_fence","Corner posts",16,posts),
+                need("oak_planks","Support and deck",ballista?11:12,planks),need("ladder","Ladder",5,ladder)));
+            if(ballista)needs.add(need("target","Ballista mount",1,mount));
+            boolean complete=towerFrame(level,settlement,anchor,ballista);
+            return new Result(complete,complete?"Tower operational.":"Complete or repair the tower frame.",needs);
         }
 
         int beds = 0, lights = 0, storage = 0, furnaces = 0, workstations = 0;
@@ -110,7 +125,7 @@ public final class BuildingRequirements {
                 || state.is(Blocks.STICKY_PISTON) || state.is(Blocks.TNT) || state.is(Blocks.OBSERVER)) mechanisms++;
         }
 
-        return switch (type) {
+        Result status = switch (type) {
             case "living" -> beds > 0 && lights > 0
                 ? new Result(true, "Living building complete.")
                 : new Result(false, missing(beds == 0 ? "a bed" : null, lights == 0 ? "a light source" : null));
@@ -154,6 +169,21 @@ public final class BuildingRequirements {
                     mechanisms == 0 ? "a dispenser, dropper, piston, observer, or TNT" : null));
             default -> new Result(false, "Unknown building registration type.");
         };
+        List<Need> needs = switch(type) {
+            case "living" -> List.of(need("white_bed","Bed",1,beds),need("torch","Light source",1,lights));
+            case "farm" -> List.of(need("iron_hoe","Tilled farmland",4,farmland),need("wheat_seeds","Planted crops",4,crops));
+            case "blacksmith" -> List.of(need("furnace","Furnace / smoker",1,furnaces),need("anvil","Anvil",1,anvils),need("smithing_table","Smithing table",1,smithingTables));
+            case "mine" -> List.of(need("stone","Stone / deepslate",4,mineBlocks),need("ladder","Ladder / rail",1,laddersOrRails),need("chest","Chest / barrel",1,storage));
+            case "workshop" -> List.of(need("crafting_table","Workstation",1,workstations),need("stonecutter","Secondary station",1,secondaryWorkstations));
+            case "barracks" -> List.of(need("white_bed","Beds",2,beds),need("grindstone","Armory station",1,armory));
+            case "palace" -> List.of(need("bell","Bell",1,bells),need("stone_bricks","Decorative blocks",4,palaceBlocks));
+            case "industry" -> List.of(need("furnace","Furnace",1,furnaces),need("crafting_table","Workstation",1,workstations),need("chest","Storage",1,storage));
+            case "defense" -> List.of(need("chest","Storage",1,storage),need("grindstone","Armory station",1,armory));
+            case "gatehouse" -> List.of(need("oak_door","Door / gate",1,gates));
+            case "trap" -> List.of(need("lever","Trigger",1,triggers),need("dispenser","Mechanism",1,mechanisms));
+            default -> List.of();
+        };
+        return new Result(status.complete(),status.message(),needs);
     }
 
     private static String missing(String... needs) {
