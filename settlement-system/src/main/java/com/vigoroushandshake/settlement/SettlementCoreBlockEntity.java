@@ -27,6 +27,27 @@ public final class SettlementCoreBlockEntity extends BaseContainerBlockEntity {
     }
 
     @Override
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        items = NonNullList.withSize(VAULT_SLOTS, ItemStack.EMPTY);
+        net.minecraft.world.ContainerHelper.loadAllItems(tag, items, registries);
+    }
+
+    @Override
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        net.minecraft.world.ContainerHelper.saveAllItems(tag, items, registries);
+    }
+
+    @Override
+    public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+        if (!super.stillValid(player)) return false;
+        if (!(level instanceof ServerLevel serverLevel)) return true;
+        var s = SettlementData.get(serverLevel.getServer()).findAt(level.dimension().location(), getBlockPos());
+        return s != null && s.center.equals(getBlockPos()) && s.isMember(player.getUUID());
+    }
+
+    @Override
     public int getContainerSize() {
         return VAULT_SLOTS;
     }
