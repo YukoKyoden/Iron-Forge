@@ -23,6 +23,10 @@ public enum BuildingType {
         this.defensiveStructure = defensiveStructure;
     }
 
+    public static boolean supported(String id) {
+        return "living".equals(id)||"blacksmith".equals(id)||"watchtower".equals(id)||"ballista".equals(id);
+    }
+
     public static BuildingType fromId(String id) {
         for (BuildingType type : values()) if (type.id.equals(id)) return type;
         return null;
