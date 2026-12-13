@@ -164,7 +164,7 @@ public final class SettlementRaidManager {
                             if (!mob.onGround() && !mob.isInWater()) continue;
                             ApproachPath route = findApproachPath(level, mob, settlement, null);
                             if (route != null && mob.getNavigation().moveTo(route.path(),
-                                    1.0D + raid.targetTier * 0.1D)) {
+                                    1.0D)) {
                                 mob.removeTag(raid.pendingRouteTag());
                                 sendRaidDebugParticle(server, level, settlement, route.target(),
                                     ParticleTypes.HAPPY_VILLAGER, new SpawnDiagnostics());
@@ -180,7 +180,7 @@ public final class SettlementRaidManager {
                         } else if (mob.getNavigation().isDone() || mob.tickCount % 40 == 0) {
                             ApproachPath route = findApproachPath(level, mob, settlement, null);
                             if (route != null) {
-                                mob.getNavigation().moveTo(route.path(), 1.0D + raid.targetTier * 0.1D);
+                                mob.getNavigation().moveTo(route.path(), 1.0D);
                             }
                         }
                     }
