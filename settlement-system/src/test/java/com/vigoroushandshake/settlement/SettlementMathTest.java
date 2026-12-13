@@ -16,11 +16,11 @@ public final class SettlementMathTest {
         check(SettlementTier.STRONGHOLD.radius == 128, "Stronghold radius");
         check(SettlementTier.SUMMIT.radius == 192, "Summit radius");
         check(SettlementTier.PINNACLE.radius == 256, "Pinnacle radius");
-        check(SettlementTier.HAVEN.buildingLimit == 3, "Haven building capacity");
-        check(SettlementTier.FRONTIER.buildingLimit == 5, "Frontier building capacity");
-        check(SettlementTier.ASCENT.buildingLimit == 8, "Ascent building capacity");
-        check(SettlementTier.STRONGHOLD.buildingLimit == 12, "Stronghold building capacity");
-        check(SettlementTier.SUMMIT.buildingLimit == 18, "Summit building capacity");
+        check(SettlementTier.HAVEN.buildingLimit == 5, "Haven building capacity");
+        check(SettlementTier.FRONTIER.buildingLimit == 7, "Frontier building capacity");
+        check(SettlementTier.ASCENT.buildingLimit == 11, "Ascent building capacity");
+        check(SettlementTier.STRONGHOLD.buildingLimit == 16, "Stronghold building capacity");
+        check(SettlementTier.SUMMIT.buildingLimit == 21, "Summit building capacity");
         check(SettlementTier.PINNACLE.buildingLimit == 24, "Pinnacle building capacity");
         check(SettlementTier.HAVEN.raidWaves == 3, "Haven raid waves");
         check(SettlementTier.FRONTIER.raidWaves == 4, "Frontier raid waves");
@@ -84,6 +84,8 @@ public final class SettlementMathTest {
         check(!SettlementMath.watchtowersSpaced(new int[]{0, 10}, new int[]{0, 0}, 2, 16), "clustered watchtowers");
         check(SettlementMath.watchtowersSpaced(new int[]{0}, new int[]{0}, 0, 16), "no tower requirement");
         check(SettlementMath.watchtowersSpaced(new int[]{0, 1, 40}, new int[]{0,0,0},2,16),"alternate valid tower group");
+        for(SettlementTier tier:tiers) if(tier!=SettlementTier.PINNACLE)
+            check(tier.buildingLimit>=new int[]{2,4,6,10,15,20}[tier.next().ordinal()]+1,"room for next-tier houses and forge "+tier);
         System.out.println("PASS: " + checks + " settlement assertions");
     }
 }
