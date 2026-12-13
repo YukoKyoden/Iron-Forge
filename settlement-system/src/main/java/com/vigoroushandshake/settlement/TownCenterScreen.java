@@ -220,9 +220,9 @@ public final class TownCenterScreen extends Screen {
             }
             case 2 -> {
                 g.drawString(font,"BUILDING NETWORK",x+18,y+88,0xFFFFD55F,true);
-                drawCount(g,x+18,y+112,"Defense",data.defense(),0xFFE6B44C);
-                drawCount(g,x+180,y+112,"Industry",data.industry(),0xFFAAAAAA);
-                drawCount(g,x+340,y+112,"Living",data.living(),0xFF78C98A);
+                drawCount(g,x+18,y+112,"Forge level",data.defense(),0xFFE6B44C);
+                drawCount(g,x+180,y+112,"Watchtowers",data.watchtowers(),0xFFAAAAAA);
+                drawCount(g,x+340,y+112,"Houses",data.living(),0xFF78C98A);
                 drawCount(g,x+18,y+146,"Watchtowers",data.watchtowers()+"/"+data.requiredWatchtowers(),0xFFE6B44C);
                 drawCount(g,x+180,y+146,"Defense slots",data.defenseStructures()+"/"+data.defenseCapacity(),0xFFAAAAAA);
                 g.drawString(font,"KINGDOM ADVANCEMENT REQUIREMENTS",x+18,y+180,0xFFFFD55F,true);
