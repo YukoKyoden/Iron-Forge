@@ -21,18 +21,19 @@ public final class InvitePlayersScreen extends Screen {
         name=new EditBox(font,x+12,y+34,136,20,Component.literal("Player name"));
         name.setMaxLength(16);
         name.setHint(Component.literal("Player name"));
-        name.setResponder(value->{});
+        
         addRenderableWidget(name);
         name.setEditable(data.canManage());
         Button invite=Button.builder(Component.literal("Invite"),b->invite()).bounds(x+154,y+34,52,20).build();
-        invite.active=data.canManage();
+        invite.active=false;
+        name.setResponder(value->invite.active=data.canManage()&&value.matches("[A-Za-z0-9_]{1,16}"));
         addRenderableWidget(invite);
         addRenderableWidget(Button.builder(Component.literal("Back"),b->onClose()).bounds(x+12,y+66,194,20).build());
         setInitialFocus(name);
     }
     private void invite(){
         String target=name.getValue().trim();
-        if(!data.canManage()||target.isEmpty())return;
+        if(!data.canManage()||!target.matches("[A-Za-z0-9_]{1,16}"))return;
         PacketDistributor.sendToServer(new SettlementNetworking.TownCenterActionC2S(2,data.coreX(),data.coreY(),data.coreZ(),target,false));
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
