@@ -81,19 +81,10 @@ public final class SettlementBlocks {
             .icon(() -> new ItemStack(CORE_ITEM.get()))
             .displayItems((parameters, output) -> {
                 output.accept(CORE_ITEM.get());
-                output.accept(DEFENSE_ITEM.get());
-                output.accept(INDUSTRY_ITEM.get());
                 output.accept(LIVING_ITEM.get());
                 output.accept(WATCHTOWER_ITEM.get());
-                output.accept(GATEHOUSE_ITEM.get());
                 output.accept(BALLISTA_ITEM.get());
-                output.accept(TRAP_ITEM.get());
-                output.accept(FARM_ITEM.get());
                 output.accept(BLACKSMITH_ITEM.get());
-                output.accept(MINE_ITEM.get());
-                output.accept(WORKSHOP_ITEM.get());
-                output.accept(BARRACKS_ITEM.get());
-                output.accept(PALACE_ITEM.get());
                 output.accept(SILVER_COIN.get());
                 output.accept(BUILDERS_WAND.get());
             }).build());
