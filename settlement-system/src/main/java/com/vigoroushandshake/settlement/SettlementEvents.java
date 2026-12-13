@@ -233,6 +233,7 @@ public final class SettlementEvents {
     }
 
     public static void onLivingDeath(LivingDeathEvent event) {
+        SettlementRaidManager.recordRaidDeath(event.getEntity());
         if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
         SettlementRaidManager.recordRecruitKill(killer, event.getEntity());
         SettlementEconomy economy = SettlementEconomy.get(killer.server);
