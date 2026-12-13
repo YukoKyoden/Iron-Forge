@@ -77,9 +77,9 @@ public final class SettlementCommands {
         java.util.List<net.minecraft.server.network.Filterable<Component>> pages=new java.util.ArrayList<>();
         for(String page : new String[]{
             "KINGDOM GUIDE\n\nPlace a Town Center to found a kingdom. Right-click to open shared storage and raid controls. Deposit upgrade materials and use Contribute.",
-            "DEFENSES\n\nDeposit 64 planks for each tower. Place a Watchtower or Ballista marker inside your territory. Ballistas attack raid enemies. Right-click an active Ballista to upgrade using your own inventory.",
-            "BUILDINGS\n\nPlace markers inside your kingdom. House: bed and light. Farm: four farmland and four crops. Mine: four stone blocks, ladder or rail, and storage.",
-            "BUILDINGS II\n\nBlacksmith: furnace, anvil, smithing table. Workshop: workstation and secondary workstation. Barracks: two beds and armory block. Palace: bell and four decorative blocks.",
+            "DEFENSES\n\nDeposit 64 planks for your first tower; each additional tower costs 32 more. Place a Watchtower or Ballista marker inside your territory. Ballistas attack raid enemies. Right-click an active Ballista to upgrade using your own inventory.",
+            "BUILDINGS\n\nPlace markers inside your kingdom. House: enclosed room with a bed, light, door and roof. More houses are required at higher tiers.",
+            "BUILDINGS II\n\nBlacksmith: upgrade your forge to unlock stronger gear and advanced enchantments.",
             "PROGRESSION\n\nHaven, Frontier, Ascent, Stronghold, Summit, Pinnacle. Open Requirements at the Core for your next milestones. Complete the requirements and win the promotion defense.",
             "MEMBERS\n\nInvite players from Town Members. Recruits must meet citizenship requirements. Use /settlement help for commands. Right-click a marker for its activation status."
         }) pages.add(net.minecraft.server.network.Filterable.passThrough(Component.literal(page)));
@@ -621,8 +621,7 @@ public final class SettlementCommands {
         SettlementBlueprintData.get(source.getServer()).remove(s.id);
         SettlementConstructionData.get(source.getServer()).cancel(s);
         if (level != null) {
-            for (String type : List.of("defense", "industry", "living", "farm", "blacksmith", "mine", "workshop",
-                    "barracks", "palace", "watchtower", "gatehouse", "ballista", "trap")) {
+            for (String type : List.of("living","blacksmith","watchtower","ballista")) {
                 for (BlockPos marker : s.registeredPositions(type)) level.removeBlock(marker, false);
             }
             if (level.getBlockState(s.center).is(SettlementBlocks.CORE.get())) level.removeBlock(s.center, false);
