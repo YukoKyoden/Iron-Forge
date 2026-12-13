@@ -571,7 +571,7 @@ public final class SettlementClient {
         drawVaultButton(g,mc,x+6,y+133,112,20,"Requirements",false,event.getMouseX(),event.getMouseY());
         drawVaultButton(g,mc,x+6,y+157,112,20,"Contribute",false,event.getMouseX(),event.getMouseY());
         g.drawString(mc.font,"Planks: "+d.corePlanks(),x+8,y+183,0xFFCCCCCC);
-        drawVaultButton(g,mc,x+6,y+196,112,20,"Town members >",false,event.getMouseX(),event.getMouseY());
+        drawVaultButton(g,mc,x+6,y+196,112,20,"Invite players >",false,event.getMouseX(),event.getMouseY());
     }
 
     private static void drawVaultPanel(GuiGraphics g, int x, int y, int w, int h, int fill) {
@@ -606,7 +606,7 @@ public final class SettlementClient {
         if(my>=43 && my<65 && d.canManage() && !d.raidActive()) sendVaultAction(d.owner()&&d.canUpgrade()?6:15);
         else if(my>=133 && my<153) { mc.player.closeContainer(); mc.setScreen(new KingdomProgressionScreen(d)); }
         else if(my>=157 && my<177) sendVaultAction(16);
-        else if(my>=196 && my<216) { mc.player.closeContainer(); mc.setScreen(new TownCenterScreen(d,5)); }
+        else if(my>=196 && my<216) { mc.player.closeContainer(); mc.setScreen(new InvitePlayersScreen(d)); }
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
