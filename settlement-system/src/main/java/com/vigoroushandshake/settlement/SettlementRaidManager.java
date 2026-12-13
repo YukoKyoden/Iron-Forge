@@ -122,7 +122,7 @@ public final class SettlementRaidManager {
             if (!hasNearbyMember(server, settlement)) continue;
             raid.activeTicks += 20L;
 
-            if (raid.activeTicks > 12000L) {
+            if (raid.activeTicks > 36000L) {
                 fail(server, data, settlement, raid, "The raid timed out. Repair the Town Center and try again.");
                 iterator.remove(); save(server); continue;
             }
@@ -147,14 +147,23 @@ public final class SettlementRaidManager {
             if (raid.wave > 0) {
                 List<Mob> mobs = activeMobs(level, settlement, raid);
                 runDefenses(level, settlement, raid, mobs, now);
-                boolean coreThreat = false;
+                float coreDamage = 0.0F;
                 for (Mob mob : mobs) {
                     if (!mob.isAlive()) continue;
                     double coreDistance = mob.distanceToSqr(settlement.center.getX() + 0.5D,
                         settlement.center.getY() + 0.5D, settlement.center.getZ() + 0.5D);
-                    if (coreDistance <= 16.0D) {
-                        coreThreat = true;
-                        if (mob.getTarget() == null || !mob.getTarget().isAlive()) mob.getNavigation().stop();
+                    if (coreDistance <= 9.0D && (mob.getTarget() == null || !mob.getTarget().isAlive())
+                        && level.clip(new net.minecraft.world.level.ClipContext(mob.getEyePosition(),
+                            net.minecraft.world.phys.Vec3.atCenterOf(settlement.center),
+                            net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, mob)).getBlockPos().equals(settlement.center)) {
+                        mob.getNavigation().stop();
+                        mob.getLookControl().setLookAt(settlement.center.getX()+0.5D, settlement.center.getY()+0.5D, settlement.center.getZ()+0.5D);
+                        if (now - raid.lastCoreHit >= 40L) {
+                            mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                            coreDamage += (2.0F + raid.targetTier * 0.65F)
+                                * (mob.getType()==EntityType.RAVAGER ? 2.5F : mob.getType()==EntityType.VINDICATOR ? 1.5F : 1.0F);
+                        }
                         continue;
                     }
                     if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
@@ -185,11 +194,13 @@ public final class SettlementRaidManager {
                         }
                     }
                 }
-                if (coreThreat && now - raid.lastCoreHit >= 40L) {
+                if (coreDamage > 0 && now - raid.lastCoreHit >= 40L) {
                     raid.lastCoreHit = now;
                     float before = settlement.coreIntegrity();
-                    boolean destroyed = data.damageCore(settlement, 4.0F + raid.targetTier * 2.0F);
+                    boolean destroyed = data.damageCore(settlement, Math.min(coreDamage, 18.0F + raid.targetTier * 5.0F));
                     float after = settlement.coreIntegrity();
+                    level.sendParticles(ParticleTypes.CRIT, settlement.center.getX()+0.5, settlement.center.getY()+0.8, settlement.center.getZ()+0.5, 12, 0.35, 0.35, 0.35, 0.08);
+                    level.playSound(null, settlement.center, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.35F, 0.85F);
                     if (before >= settlement.maxCoreIntegrity() - 0.01F) {
                         notifySettlement(server, settlement, "Raiders have reached the Town Center!");
                     } else if (before > settlement.maxCoreIntegrity() * 0.5F && after <= settlement.maxCoreIntegrity() * 0.5F) {
@@ -231,7 +242,7 @@ public final class SettlementRaidManager {
 
     private static SpawnResult spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
-        int requested = 1 + raid.wave + raid.targetTier / 2;
+        int requested = Math.min(34, 6 + raid.targetTier * 2 + (raid.wave - 1) * 3);
         int spawned = 0;
         SettlementData data = SettlementData.get(server);
         SpawnDiagnostics diagnostics = new SpawnDiagnostics();
@@ -311,7 +322,7 @@ public final class SettlementRaidManager {
 
         raid.waveSpawned = spawned;
         raid.routeFailures = 0;
-        notifySettlement(server, settlement, diagnostics.successMessage(requested, spawned));
+        notifySettlement(server, settlement, "Wave "+raid.wave+": "+spawned+" raiders approaching.");
         return new SpawnResult(spawned, "");
     }
 
@@ -554,8 +565,8 @@ public final class SettlementRaidManager {
             return (EntityType<? extends Mob>)EntityType.VINDICATOR;
         }
         if (finalWave && raid.targetTier >= 5 && index == 1) return (EntityType<? extends Mob>)EntityType.RAVAGER;
-        if (raid.targetTier >= 3 && raid.wave >= 2 && index % 3 == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
-        if (raid.targetTier >= 4 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
+        if (raid.wave >= 2 && index % (raid.targetTier >= 3 ? 3 : 5) == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
+        if (raid.targetTier >= 2 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
     }
 
