@@ -57,6 +57,11 @@ public final class SettlementClient {
     private static List<SettlementNetworking.KingdomInfo> kingdomMap = List.of();
     private static SettlementNetworking.BallistaDataS2C activeBallista;
     private static int ballistaRangeTicks;
+    private static SettlementNetworking.BuildingNeedsS2C buildingNeeds;
+    private static int buildingNeedsTicks;
+    public static void receive(SettlementNetworking.BuildingNeedsS2C payload) {
+        buildingNeeds=payload;buildingNeedsTicks=600;
+    }
     private static String noticeTitle = "";
     private static String noticeMessage = "";
     private static int noticeTone;
@@ -241,6 +246,7 @@ public final class SettlementClient {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
         if (noticeTicks > 0) noticeTicks--;
+        if(buildingNeedsTicks>0)buildingNeedsTicks--;else buildingNeeds=null;
         if (ballistaRangeTicks > 0) {
             if (minecraft.screen == null) ballistaRangeTicks--;
         } else activeBallista = null;
@@ -510,6 +516,26 @@ public final class SettlementClient {
             graphics.fill(barX,barY,barX+(int)(barW*ratio),barY+7,ratio>0.5F?0xFF55FF55:ratio>0.25F?0xFFFFAA00:0xFFFF5555);
             graphics.drawString(minecraft.font,"Town Center "+raidHud.coreHealth()+"/"+raidHud.maxCoreHealth(),barX,barY+10,0xFFE0E0E0,true);
         }
+        if(buildingNeeds!=null&&buildingNeedsTicks>0&&minecraft.screen==null&&!minecraft.options.hideGui){
+            int w=Math.min(166,screenWidth/2-12),h=42+buildingNeeds.needs().size()*22;
+            int x=screenWidth-w-8,y= Math.max(noticeTicks>0?68:8, (minecraft.getWindow().getGuiScaledHeight()-h)/2);
+            if(raidHud!=null)y=Math.max(y,106);
+            if(w>=100&&y+h<minecraft.getWindow().getGuiScaledHeight()-30){
+                SettlementGuiStyle.hud(graphics,x,y,w,h,buildingNeeds.complete()?0xFF80CF80:0xFFEBCB79);
+                graphics.drawString(minecraft.font,buildingNeeds.building().toUpperCase(java.util.Locale.ROOT),x+8,y+10,0xFFFFD55F);
+                graphics.drawString(minecraft.font,buildingNeeds.complete()?"Operational":"Building requirements",x+8,y+22,0xFFCCCCCC);
+                int rowY=y+34;
+                for(var need:buildingNeeds.needs()){
+                    var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(need.itemId()));
+                    graphics.renderItem(new net.minecraft.world.item.ItemStack(item),x+8,rowY);
+                    graphics.drawString(minecraft.font,minecraft.font.plainSubstrByWidth(need.label(),w-34),x+29,rowY,0xFFFFFFFF);
+                    graphics.drawString(minecraft.font,need.placed()+" / "+need.required()+" placed",x+29,rowY+10,need.placed()>=need.required()?0xFF80CF80:0xFFFF9988);
+                    rowY+=22;
+                }
+                graphics.fill(x+6,y+h-5,x+w-6,y+h-3,0xFF555555);
+                graphics.fill(x+6,y+h-5,x+6+(w-12)*buildingNeedsTicks/600,y+h-3,0xFFEBCB79);
+            }
+        }
         if (noticeTicks>0) {
             int width=Math.min(300,screenWidth-24),x=screenWidth-width-12,y=8;
             int accent=noticeTone==1?0xFF55FF55:noticeTone==2?0xFFFFAA00:noticeTone==3?0xFFFF5555:0xFFAAAAAA;
@@ -614,7 +640,7 @@ public final class SettlementClient {
     }
 
     private static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        gearStatus=null;
+        gearStatus=null; buildingNeeds=null; buildingNeedsTicks=0;
         clearPreview(); blueprintSummaries=List.of(); townCenterData=null; raidHud=null; activeBallista=null;
         ballistaRangeTicks=0; noticeTicks=0; vaultTab=0;
     }
