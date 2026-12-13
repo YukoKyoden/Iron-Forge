@@ -285,7 +285,7 @@ public final class BuildingRequirements {
         }
         for (int y = 1; y <= 5; y++) {
             BlockPos ladderPos = anchor.offset(0, y, -1);
-            if (!level.hasChunkAt(ladderPos) || !level.getBlockState(ladderPos).is(Blocks.LADDER)) return false;
+            if (!level.hasChunkAt(ladderPos) || !TowerScaffold.matches(level.getBlockState(ladderPos),Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING,net.minecraft.core.Direction.NORTH))) return false;
         }
 
         // 3x3 top deck: ladder exit at the front, ballista mount in the center.
