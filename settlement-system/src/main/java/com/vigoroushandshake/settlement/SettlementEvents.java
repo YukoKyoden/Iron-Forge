@@ -345,10 +345,16 @@ public final class SettlementEvents {
         if (home.count("industry") > 0) player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 40, 0, true, false, false));
     }
 
+    private static final Map<MinecraftServer, Set<UUID>> CORE_UPDATES = new java.util.WeakHashMap<>();
+    public static void queueCoreUpdate(MinecraftServer server, UUID id) {
+        CORE_UPDATES.computeIfAbsent(server, k -> new HashSet<>()).add(id);
+    }
+
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         SettlementData data = SettlementData.get(server);
-        Set<UUID> changedKingdoms = new HashSet<>();
+        Set<UUID> changedKingdoms = CORE_UPDATES.remove(server);
+        if (changedKingdoms == null) changedKingdoms = new HashSet<>();
         for (Map.Entry<ResourceLocation, Set<Long>> entry : PENDING_BUILDING_REFRESH.entrySet()) {
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.getKey()));
             if (level == null) continue;
