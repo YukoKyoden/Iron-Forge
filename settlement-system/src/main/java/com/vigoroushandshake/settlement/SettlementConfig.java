@@ -32,8 +32,8 @@ public final class SettlementConfig {
         ENABLE_GEAR_REQUIREMENTS = builder.define("enforce_kingdom_gear", true);
         XP_ASCENT = builder.defineInRange("ascent_enchant_xp", 40, 31, 200);
         XP_STRONGHOLD = builder.defineInRange("stronghold_enchant_xp", 50, 31, 200);
-        XP_SUMMIT = builder.defineInRange("summit_enchant_xp", 65, 31, 200);
-        XP_PINNACLE = builder.defineInRange("pinnacle_enchant_xp", 80, 31, 200);
+        XP_SUMMIT = builder.defineInRange("summit_enchant_xp", 45, 31, 200);
+        XP_PINNACLE = builder.defineInRange("pinnacle_enchant_xp", 60, 31, 200);
         COST_ASCENT = builder.defineInRange("ascent_anvil_cost", 8, 1, 100);
         COST_STRONGHOLD = builder.defineInRange("stronghold_anvil_cost", 12, 1, 100);
         COST_SUMMIT = builder.defineInRange("summit_anvil_cost", 16, 1, 100);
@@ -48,7 +48,7 @@ public final class SettlementConfig {
             .define("enable_elite_encounters", true);
         builder.pop();
         builder.push("settlement_defenses");
-        ENABLE_DEFENSE_AURA = builder.comment("Let nearby registered watchtowers, ballistas and traps suppress some natural hostile spawns around the Town Center.")
+        ENABLE_DEFENSE_AURA = builder.comment("Let nearby registered watchtowers and ballistas suppress some natural hostile spawns around the Town Center.")
             .define("enable_defense_aura", true);
         DEFENSE_AURA_RADIUS = builder.comment("Radius around the Town Center where registered defenses can suppress natural hostile spawns.")
             .defineInRange("defense_aura_radius", 48, 8, 128);
