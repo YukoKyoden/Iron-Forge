@@ -27,8 +27,8 @@ public final class BuildingRequirements {
         if (s == null) return;
         for (long key : s.buildings.keySet()) {
             BlockPos a = BlockPos.of(key);
-            if (Math.abs(a.getX()-changed.getX()) <= 5 && Math.abs(a.getY()-changed.getY()) <= 7
-                && Math.abs(a.getZ()-changed.getZ()) <= 5)
+            if (Math.abs(a.getX()-changed.getX()) <= 8 && Math.abs(a.getY()-changed.getY()) <= 7
+                && Math.abs(a.getZ()-changed.getZ()) <= 8)
                 dirty.computeIfAbsent(level, k -> new java.util.LinkedHashSet<>()).add(key);
         }
     }
@@ -193,7 +193,15 @@ public final class BuildingRequirements {
         var seen=new java.util.HashSet<BlockPos>();
         var queue=new java.util.ArrayDeque<BlockPos>();
         BlockPos start=anchor.above();
+        for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){
+            BlockPos candidate=anchor.relative(d);
+            if(level.hasChunkAt(candidate)&&level.getBlockState(candidate).getCollisionShape(level,candidate).isEmpty()
+                &&!level.getBlockState(candidate.below()).getCollisionShape(level,candidate.below()).isEmpty()){
+                start=candidate;break;
+            }
+        }
         queue.add(start);seen.add(start);
+        var floorColumns=new java.util.HashSet<Long>();
         int beds=0,lights=0,doors=0,floor=0;boolean enclosed=true;
         var doorPositions=new java.util.HashSet<BlockPos>();
         while(!queue.isEmpty()){
@@ -204,7 +212,7 @@ public final class BuildingRequirements {
             if(state.is(BlockTags.BEDS)&&state.hasProperty(net.minecraft.world.level.block.BedBlock.PART)
                 &&state.getValue(net.minecraft.world.level.block.BedBlock.PART)==net.minecraft.world.level.block.state.properties.BedPart.HEAD)beds++;
             if(state.getLightEmission()>=8)lights++;
-            if(p.getY()==anchor.getY()+1&&!level.getBlockState(p.below()).getCollisionShape(level,p.below()).isEmpty())floor++;
+            if(!state.is(BlockTags.BEDS)&&state.getCollisionShape(level,p).isEmpty() && !level.getBlockState(p.below()).getCollisionShape(level,p.below()).isEmpty())floorColumns.add(BlockPos.asLong(p.getX(),0,p.getZ()));
             for(var d:net.minecraft.core.Direction.values()){
                 BlockPos q=p.relative(d);if(!level.hasChunkAt(q)){enclosed=false;continue;}
                 BlockState s=level.getBlockState(q);
@@ -216,7 +224,7 @@ public final class BuildingRequirements {
                 }
             }
         }
-        doors=doorPositions.size();
+        doors=doorPositions.size();floor=floorColumns.size();
         var needs=List.of(need("white_bed","Bed",1,beds),need("torch","Light source",1,lights),
             need("oak_door","Door",1,doors),need("oak_planks","Enclosed floor tiles",9,floor),
             need("stone_bricks","Walls and roof",1,enclosed?1:0));
@@ -301,9 +309,9 @@ public final class BuildingRequirements {
             if (!settlement.dimension.equals(level.dimension().location())) continue;
             for (Map.Entry<Long, String> entry : settlement.buildings.entrySet()) {
                 BlockPos anchor = BlockPos.of(entry.getKey());
-                if (Math.abs(anchor.getX() - changed.getX()) > 5
+                if (Math.abs(anchor.getX() - changed.getX()) > 8
                     || Math.abs(anchor.getY() - changed.getY()) > 7
-                    || Math.abs(anchor.getZ() - changed.getZ()) > 5
+                    || Math.abs(anchor.getZ() - changed.getZ()) > 8
                     || !level.hasChunkAt(anchor)) continue;
                 Result result = evaluate(level, settlement, anchor, entry.getValue());
                 data.setBuildingActive(settlement, anchor, result.complete());
