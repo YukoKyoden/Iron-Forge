@@ -80,6 +80,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         }
         List<Placement> ordered = new ArrayList<>(unique.values());
         ordered.sort(Comparator.comparingInt((Placement p) -> BlockPos.of(p.pos()).getY())
+            .thenComparingInt(p -> p.blockId().equals("minecraft:ladder") ? 1 : 0)
             .thenComparingInt(p -> BlockPos.of(p.pos()).getZ())
             .thenComparingInt(p -> BlockPos.of(p.pos()).getX()));
         return List.copyOf(ordered);
@@ -157,6 +158,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
      * Places a built-in, resource-funded tower scaffold from one registration block.
      * The marker remains at ground level and becomes the tower's permanent identity.
      */
+    public static int towerCost(SettlementData.Settlement settlement) {
+        long count=settlement.buildings.values().stream().filter(t->t.equals("watchtower")||t.equals("ballista")).count();
+        return 64+32*(int)Math.max(0,count-1);
+    }
     public boolean startTower(ServerPlayer player, SettlementData.Settlement settlement,
                               BlockPos anchor, String type) {
         if (player == null || settlement == null || anchor == null
@@ -169,6 +174,7 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         SettlementData data = SettlementData.get(player.server);
         data.setTowerPlatformY(settlement, anchor, plan.platformY());
         if (plan.placements().isEmpty()) {
+            if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core) || core.withdrawPlanks(towerCost(settlement)).isEmpty()) return false;
             completedTowerBlocks.put(towerKey(settlement.dimension, anchor.asLong()), plan.structureBlocks());
             setDirty();
             BuildingRequirements.refreshNearby(level, anchor, data);
@@ -206,12 +212,12 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             toBuild.add(placement);
         }
         if (toBuild.isEmpty()) return false;
-        // Every defense tower costs exactly 64 planks, paid from the shared Town Center stock.
+        // Escalating tower cost is paid from the shared Town Center stock.
         // Any vanilla plank type is accepted; the withdrawn wood types are preserved for refunds.
         Map<String, Integer> required;
         if (plankCost) {
             if (!(level.getBlockEntity(settlement.center) instanceof SettlementCoreBlockEntity core)) return false;
-            required = core.withdrawPlanks(64);
+            required = core.withdrawPlanks(towerCost(settlement));
             if (required.isEmpty()) return false;
         } else {
             required = requirements(toBuild);
@@ -286,8 +292,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
         BlockState existing = level.getBlockState(pos);
         if (!existing.equals(state) && !existing.canBeReplaced()) return false;
         Placement planned = Placement.from(pos, state);
-        ownedBlocks.putIfAbsent(pos.asLong(), planned);
-        if (!existing.equals(state)) placements.putIfAbsent(pos.asLong(), planned);
+        if (!existing.equals(state)) {
+            ownedBlocks.putIfAbsent(pos.asLong(), planned);
+            placements.putIfAbsent(pos.asLong(), planned);
+        }
         return placements.size() <= MAX_PLACEMENTS;
     }
 
@@ -526,8 +534,10 @@ public final class SettlementBlueprintConstructionData extends SavedData {
             String itemId = placement.itemId();
             String reservedItemId = project.structureType.isEmpty() ? itemId : firstReservedPlank(project.reservedMaterials);
             if (existing.equals(desired)) {
-                refundProjectOne(project, server, level, settlement.center, reservedItemId);
-                decrement(project.reservedMaterials, reservedItemId);
+                if(project.structureType.isEmpty()) {
+                    refundProjectOne(project, server, level, settlement.center, reservedItemId);
+                    decrement(project.reservedMaterials, reservedItemId);
+                }
                 project.index++;
             } else if (!existing.canBeReplaced()) {
                 project.paused = true;
