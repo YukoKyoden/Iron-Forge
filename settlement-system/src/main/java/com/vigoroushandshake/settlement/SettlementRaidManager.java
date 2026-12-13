@@ -296,9 +296,22 @@ public final class SettlementRaidManager {
 
                 mob.addTag(raid.pendingRouteTag());
                 mob.setPersistenceRequired();
-                mob.setCustomName(Component.literal(raid.wave == raid.totalWaves
-                    ? "Raid Champion" : "Settlement Raider"));
-                mob.setCustomNameVisible(raid.wave == raid.totalWaves);
+                if (mob instanceof net.minecraft.world.entity.monster.Zombie || mob instanceof net.minecraft.world.entity.monster.AbstractSkeleton) {
+                    if (mob.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()) {
+                        mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHAINMAIL_HELMET));
+                        mob.setDropChance(net.minecraft.world.entity.EquipmentSlot.HEAD, 0.0F);
+                    }
+                }
+                if (raid.wave == raid.totalWaves && i == 0) {
+                    mob.setCustomName(Component.literal(styleName(raid)+" Commander"));
+                    mob.setCustomNameVisible(true);
+                    AttributeInstance commanderHealth = mob.getAttribute(Attributes.MAX_HEALTH);
+                    if (commanderHealth != null) {
+                        commanderHealth.setBaseValue(Math.min(180D, commanderHealth.getBaseValue()*1.5D));
+                        mob.setHealth((float)commanderHealth.getValue());
+                    }
+                }
 
                 if (!level.addFreshEntity(mob)) {
                     diagnostics.entityAddFailures++;
@@ -567,32 +580,48 @@ public final class SettlementRaidManager {
     }
 
     @SuppressWarnings("unchecked")
-    /** Stable, seed-driven composition; restarting the server never rerolls a wave. */
+    /** Stable seed-based assault rosters, with additional factions unlocked by tier. */
     private static int raidStyle(Raid raid) {
-        return Math.floorMod(raid.id.hashCode() + raid.wave + raid.campaignRank, 4);
+        int available = Math.min(8, 4 + raid.targetTier);
+        return Math.floorMod(raid.id.hashCode() + raid.wave + raid.campaignRank, available);
     }
     private static String styleName(Raid raid) {
         return switch(raidStyle(raid)) {
-            case 0 -> "Mass assault"; case 1 -> "Crossbow company";
-            case 2 -> "Shock troops"; default -> "Siege support";
+            case 0 -> "Undead horde";
+            case 1 -> "Illager company";
+            case 2 -> "Spider swarm";
+            case 3 -> "Bone legion";
+            case 4 -> "Mixed warband";
+            case 5 -> "Nether legion";
+            case 6 -> "Siege beasts";
+            default -> "Dark legion";
         };
     }
-
     private static EntityType<? extends Mob> mobFor(Raid raid, int index) {
+        int style = raidStyle(raid);
         boolean finalWave = raid.wave == raid.totalWaves;
         if (finalWave && index == 0) {
-            if (raid.targetTier >= 4) return (EntityType<? extends Mob>)EntityType.EVOKER;
-            if (raid.targetTier >= 3) return (EntityType<? extends Mob>)EntityType.RAVAGER;
-            return (EntityType<? extends Mob>)EntityType.VINDICATOR;
+            return switch(style) {
+                case 0 -> EntityType.HUSK;
+                case 1 -> raid.targetTier >= 4 ? EntityType.EVOKER : EntityType.VINDICATOR;
+                case 2 -> EntityType.SPIDER;
+                case 3 -> EntityType.SKELETON;
+                case 4 -> EntityType.VINDICATOR;
+                case 5 -> EntityType.WITHER_SKELETON;
+                case 6 -> EntityType.RAVAGER;
+                default -> EntityType.EVOKER;
+            };
         }
-        if (finalWave && raid.targetTier >= 5 && index == 1) return (EntityType<? extends Mob>)EntityType.RAVAGER;
-        if (raidStyle(raid)==2 && index%3==0) return EntityType.VINDICATOR;
-        if (raidStyle(raid)==3 && raid.targetTier>=1 && index%5==0) return EntityType.WITCH;
-        if (raidStyle(raid)==3 && raid.targetTier>=3 && index==1) return EntityType.RAVAGER;
-        if (raidStyle(raid)==1) return EntityType.PILLAGER;
-        if (raid.wave >= 2 && index % (raid.targetTier >= 3 ? 3 : 5) == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
-        if (raid.targetTier >= 2 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
-        return (EntityType<? extends Mob>)EntityType.PILLAGER;
+        return switch(style) {
+            case 0 -> index%5==0 ? EntityType.SKELETON : index%3==0 ? EntityType.HUSK : EntityType.ZOMBIE;
+            case 1 -> index%4==0 && raid.wave>=2 ? EntityType.VINDICATOR : EntityType.PILLAGER;
+            case 2 -> index%4==0 ? EntityType.SKELETON : index%5==0 && raid.targetTier>=1 ? EntityType.CAVE_SPIDER : EntityType.SPIDER;
+            case 3 -> index%4==0 ? EntityType.HUSK : raid.targetTier>=2 && index%5==0 ? EntityType.STRAY : EntityType.SKELETON;
+            case 4 -> switch(index%5) {case 0 -> EntityType.VINDICATOR;case 1 -> EntityType.HUSK;case 2 -> EntityType.SKELETON;case 3 -> EntityType.WITCH;default -> EntityType.PILLAGER;};
+            case 5 -> index%4==0 ? EntityType.WITHER_SKELETON : index%3==0 ? EntityType.ZOMBIE : EntityType.HUSK;
+            case 6 -> index%7==0 ? EntityType.RAVAGER : index%4==0 ? EntityType.VINDICATOR : EntityType.PILLAGER;
+            default -> index%8==0 ? EntityType.EVOKER : index%5==0 ? EntityType.WITCH : index%3==0 ? EntityType.WITHER_SKELETON : EntityType.STRAY;
+        };
     }
 
     private static boolean hasNearbyMember(MinecraftServer server, SettlementData.Settlement settlement) {
