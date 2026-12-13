@@ -58,6 +58,7 @@ public final class SettlementProgression {
                 missing.add("Upgraded ballistas " + upgradedBallistas + "/" + requiredUpgraded);
             }
         }
+        if(settlement.activeForgeLevel()<settlement.tier().ordinal()+1)missing.add("Forge level "+settlement.activeForgeLevel()+"/"+(settlement.tier().ordinal()+1));
         List<BlockPos> towers = settlement.positions("watchtower");
         int[] xs = towers.stream().mapToInt(BlockPos::getX).toArray();
         int[] zs = towers.stream().mapToInt(BlockPos::getZ).toArray();
@@ -124,6 +125,7 @@ public final class SettlementProgression {
             lines.add(check(spaced) + "Watchtower spacing  " + target.watchtowerSpacing + " blocks minimum");
         }
 
+        lines.add(check(settlement.activeForgeLevel()>=settlement.tier().ordinal()+1)+"Forge level "+settlement.activeForgeLevel()+" / "+(settlement.tier().ordinal()+1));
         int raidNeed = settlement.tier().standardRaidsRequired();
         lines.add(check(settlement.tierRaidVictories() >= raidNeed) + "Successful raids  "
             + settlement.tierRaidVictories() + " / " + raidNeed);
