@@ -508,7 +508,7 @@ public final class SettlementClient {
             int width=286,x=(screenWidth-width)/2,y=36;
             SettlementGuiStyle.hud(graphics,x,y,width,62,0xFFFF5555);
             graphics.drawCenteredString(minecraft.font,raidHud.settlement()+"  •  RAID",screenWidth/2,y+8,0xFFFFAA00);
-            String phase=raidHud.wave()==0?"Preparation: "+raidHud.seconds()+"s":"Wave "+raidHud.wave()+"/"+raidHud.totalWaves();
+            String phase=raidHud.seconds()>0?raidHud.phase()+": "+raidHud.seconds()+"s":"Wave "+raidHud.wave()+"/"+raidHud.totalWaves();
             graphics.drawCenteredString(minecraft.font,phase+"  •  "+raidHud.enemies()+" raiders",screenWidth/2,y+22,0xFFFFFFFF);
             int barX=x+12,barY=y+42,barW=width-24;
             graphics.fill(barX,barY,barX+barW,barY+7,0xFF555555);
@@ -584,6 +584,7 @@ public final class SettlementClient {
         g.fill(x+8,y+36,x+116,y+39,0xFF171714);
         g.fill(x+8,y+36,x+8+(int)(108*Math.max(0,Math.min(1,d.coreHealth()/(float)Math.max(1,d.maxCoreHealth())))),y+39,0xFF78C98A);
         drawVaultButton(g,mc,x+6,y+43,112,22,d.raidActive()?"Raid active":d.owner()&&d.canUpgrade()?"Promote":"Start raid "+(d.raidProgress()+1),false,event.getMouseX(),event.getMouseY());
+        g.drawString(mc.font,"Raids: "+d.raidProgress()+"/"+d.raidGoal(),x+8,y+67,0xFFCCCCCC);
         g.drawString(mc.font,"Next: "+d.nextTier(),x+8,y+77,0xFFFFD55F);
         int index=0;
         for(String part:d.promotionCost().split(", ")) {
