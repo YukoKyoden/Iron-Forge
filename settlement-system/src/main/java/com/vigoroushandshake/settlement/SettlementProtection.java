@@ -35,7 +35,21 @@ public final class SettlementProtection {
         SettlementData data = SettlementData.get(player.server);
         SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
         String type = settlement == null ? null : settlement.buildingTypeAt(pos);
+        if(type==null && settlement!=null && player.isShiftKeyDown() &&
+            (player.serverLevel().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.FURNACE)
+             ||player.serverLevel().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.BLAST_FURNACE))){
+            for(BlockPos forge:settlement.registeredPositions("blacksmith")){
+                if(Math.abs(pos.getX()-forge.getX())<=4&&Math.abs(pos.getZ()-forge.getZ())<=4
+                    &&pos.getY()>=forge.getY()-1&&pos.getY()<=forge.getY()+5){
+                    ForgeUpgrades.interact(player,settlement,forge,true);event.setCanceled(true);return;
+                }
+            }
+        }
         if (type == null) return;
+        if(type.equals("blacksmith")){
+            ForgeUpgrades.interact(player,settlement,pos,player.isShiftKeyDown());
+            event.setCanceled(true);return;
+        }
         SettlementNetworking.sendBuildingNeeds(player,settlement,pos);
         if (type.equals("ballista")) {
             SettlementNetworking.openBallista(player, pos);
