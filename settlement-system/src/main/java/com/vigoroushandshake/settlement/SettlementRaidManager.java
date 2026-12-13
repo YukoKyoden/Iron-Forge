@@ -57,6 +57,8 @@ public final class SettlementRaidManager {
         int towers = settlement.count("watchtower");
         Raid raid = new Raid(UUID.randomUUID(), settlement.id, player.getUUID(), settlement.dimension,
             now, 600L + towers * 200L, 0, waves, settlement.tier().ordinal(), false, 0L, 0L);
+        raid.campaignRank = Math.min(15, settlement.tier() == SettlementTier.PINNACLE
+            ? Math.max(0, settlement.raidWins() - 40) : settlement.tierRaidVictories());
         RAIDS.put(raid.id, raid);
         syncBossBar(server, settlement, raid);
         syncRaidHud(server, settlement, raid);
@@ -79,7 +81,7 @@ public final class SettlementRaidManager {
             || !SettlementCosts.contributionsComplete(settlement, settlement.tier().next())
             || RAIDS.values().stream().anyMatch(r -> r.settlement.equals(settlement.id))) return false;
         SettlementTier next = settlement.tier().next();
-        int waves = next.raidWaves;
+        int waves = next.raidWaves + 1;
         if (waves <= 0) return false;
         long now = server.overworld().getGameTime();
         int towers = settlement.count("watchtower");
@@ -242,7 +244,9 @@ public final class SettlementRaidManager {
 
     private static SpawnResult spawnWave(MinecraftServer server, ServerLevel level,
                                   SettlementData.Settlement settlement, Raid raid) {
-        int requested = Math.min(34, 6 + raid.targetTier * 2 + (raid.wave - 1) * 3);
+        int style = raidStyle(raid);
+        int requested = Math.min(40, 6 + raid.targetTier * 2 + (raid.wave - 1) * 3
+            + raid.campaignRank / 2 + (raid.promotion ? 3 : 0) + (style == 0 ? 3 : 0));
         int spawned = 0;
         SettlementData data = SettlementData.get(server);
         SpawnDiagnostics diagnostics = new SpawnDiagnostics();
@@ -272,6 +276,12 @@ public final class SettlementRaidManager {
                     MobSpawnType.EVENT, null);
                 SettlementDifficulty.applyRaidMob(mob, SettlementTier.values()[Math.max(0,
                     Math.min(SettlementTier.values().length - 1, raid.targetTier))]);
+                AttributeInstance campaignHealth = mob.getAttribute(Attributes.MAX_HEALTH);
+                if (campaignHealth != null) {
+                    campaignHealth.setBaseValue(Math.min(180D, campaignHealth.getBaseValue() *
+                        (1.0D + raid.campaignRank * 0.035D + (raid.promotion ? 0.18D : 0D))));
+                    mob.setHealth((float)campaignHealth.getValue());
+                }
                 AttributeInstance followRange = mob.getAttribute(Attributes.FOLLOW_RANGE);
                 if (followRange != null) followRange.setBaseValue(128.0D);
 
@@ -322,7 +332,7 @@ public final class SettlementRaidManager {
 
         raid.waveSpawned = spawned;
         raid.routeFailures = 0;
-        notifySettlement(server, settlement, "Wave "+raid.wave+": "+spawned+" raiders approaching.");
+        notifySettlement(server, settlement, "Wave "+raid.wave+": "+styleName(raid)+" — "+spawned+" raiders approaching.");
         return new SpawnResult(spawned, "");
     }
 
@@ -557,6 +567,17 @@ public final class SettlementRaidManager {
     }
 
     @SuppressWarnings("unchecked")
+    /** Stable, seed-driven composition; restarting the server never rerolls a wave. */
+    private static int raidStyle(Raid raid) {
+        return Math.floorMod(raid.id.hashCode() + raid.wave + raid.campaignRank, 4);
+    }
+    private static String styleName(Raid raid) {
+        return switch(raidStyle(raid)) {
+            case 0 -> "Mass assault"; case 1 -> "Crossbow company";
+            case 2 -> "Shock troops"; default -> "Siege support";
+        };
+    }
+
     private static EntityType<? extends Mob> mobFor(Raid raid, int index) {
         boolean finalWave = raid.wave == raid.totalWaves;
         if (finalWave && index == 0) {
@@ -565,6 +586,10 @@ public final class SettlementRaidManager {
             return (EntityType<? extends Mob>)EntityType.VINDICATOR;
         }
         if (finalWave && raid.targetTier >= 5 && index == 1) return (EntityType<? extends Mob>)EntityType.RAVAGER;
+        if (raidStyle(raid)==2 && index%3==0) return EntityType.VINDICATOR;
+        if (raidStyle(raid)==3 && raid.targetTier>=1 && index%5==0) return EntityType.WITCH;
+        if (raidStyle(raid)==3 && raid.targetTier>=3 && index==1) return EntityType.RAVAGER;
+        if (raidStyle(raid)==1) return EntityType.PILLAGER;
         if (raid.wave >= 2 && index % (raid.targetTier >= 3 ? 3 : 5) == 0) return (EntityType<? extends Mob>)EntityType.VINDICATOR;
         if (raid.targetTier >= 2 && raid.wave >= 3 && index % 4 == 0) return (EntityType<? extends Mob>)EntityType.WITCH;
         return (EntityType<? extends Mob>)EntityType.PILLAGER;
@@ -831,6 +856,7 @@ public final class SettlementRaidManager {
                 t.putLong("lastBallistaTick", r.lastBallistaTick); t.putLong("lastTrapTick", r.lastTrapTick);
                 t.putLong("activeTicks", r.activeTicks);
                 t.putInt("waveSpawned", r.waveSpawned);
+                t.putInt("campaignRank", r.campaignRank);
                 t.putInt("routeFailures", r.routeFailures);
                 list.add(t);
             }
@@ -859,6 +885,7 @@ public final class SettlementRaidManager {
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
                 r.activeTicks=t.getLong("activeTicks");
+                r.campaignRank=Math.max(0,Math.min(15,t.getInt("campaignRank")));
                 r.waveSpawned=t.getInt("waveSpawned"); r.routeFailures=t.getInt("routeFailures");
                 store.saved.put(r.id,r);
                 RAIDS.put(r.id,r);
@@ -876,7 +903,7 @@ public final class SettlementRaidManager {
         final int totalWaves, targetTier;
         final boolean promotion;
         long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick, activeTicks;
-        int waveSpawned, routeFailures;
+        int waveSpawned, routeFailures, campaignRank;
         Raid(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, long startedAt,
              long nextActionAt, int wave, int totalWaves, int targetTier, boolean promotion,
              long lastWaveSpawned, long lastCoreHit) {
