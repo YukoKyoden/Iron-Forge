@@ -216,7 +216,7 @@ public final class SettlementRaidManager {
                     }
                 }
                 if (mobs.isEmpty() && now - raid.lastWaveSpawned >= 40L) {
-                    if (raid.waveSpawned > 0 && raid.routeFailures >= raid.waveSpawned) {
+                    if (raid.waveSpawned > 0 && raid.routeFailures > 0) {
                         fail(server, data, settlement, raid,
                             "The raid failed because none of the spawned raiders could establish a safe ground route. "
                             + "The Town Center and settlement defenses were left intact.");
@@ -226,6 +226,13 @@ public final class SettlementRaidManager {
                         win(server, data, settlement, raid);
                         iterator.remove(); save(server); continue;
                     }
+                    if(raid.intermission==0){
+                        raid.intermission=400;
+                        notifySettlement(server,settlement,"Wave cleared. Next assault in 20 seconds.");
+                        save(server);continue;
+                    }
+                    raid.intermission=Math.max(0,raid.intermission-20);
+                    if(raid.intermission>0){save(server);continue;}
                     raid.wave++;
                     SpawnResult spawnResult = spawnWave(server, level, settlement, raid);
                     if (spawnResult.spawned() == 0) {
@@ -671,7 +678,7 @@ public final class SettlementRaidManager {
                     default -> 4.0F;
                 };
                 BlockPos firingPosition = new BlockPos(pos.getX(), settlement.towerPlatformY(pos) + 1, pos.getZ());
-                Mob target = nearestHorizontal(mobs, firingPosition, range);
+                Mob target = defenseTarget(level,mobs,firingPosition,settlement.center,range);
                 if (target != null) {
                     target.hurt(level.damageSources().magic(), damage);
                     level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 0.8D,
@@ -692,6 +699,21 @@ public final class SettlementRaidManager {
                 }
             }
         }
+    }
+
+    private static Mob defenseTarget(ServerLevel level,List<Mob> mobs,BlockPos firing,BlockPos core,double range) {
+        Mob best=null; double distance=Double.MAX_VALUE;
+        var origin=net.minecraft.world.phys.Vec3.atCenterOf(firing);
+        for(Mob mob:mobs){
+            if(!mob.isAlive()||mob.distanceToSqr(origin.x,origin.y,origin.z)>range*range)continue;
+            double d=mob.distanceToSqr(core.getX()+0.5,core.getY()+0.5,core.getZ()+0.5);
+            if(d>=distance)continue;
+            if(level.clip(new net.minecraft.world.level.ClipContext(origin,mob.getEyePosition(),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,mob)).getType()
+                !=net.minecraft.world.phys.HitResult.Type.MISS)continue;
+            best=mob;distance=d;
+        }
+        return best;
     }
 
     private static Mob nearestHorizontal(List<Mob> mobs, BlockPos pos, double range) {
@@ -734,7 +756,7 @@ public final class SettlementRaidManager {
         removeBossBar(raid);
         clearRaidHud(server, settlement);
         data.recordRaidVictory(settlement);
-        int coinReward = 2 + raid.targetTier * 2;
+        int coinReward = 3 + raid.targetTier * 3 + raid.campaignRank + (raid.promotion?8:0);
         for (java.util.UUID memberId : settlement.members.keySet()) {
             ServerPlayer member = server.getPlayerList().getPlayer(memberId);
             if (member != null && member.level().dimension().location().equals(settlement.dimension)
@@ -742,6 +764,7 @@ public final class SettlementRaidManager {
                         settlement.center.getZ() + 0.5D) <= 128.0D * 128.0D) {
                 data.recruitRaidWin(member, settlement, raid.id);
                 SettlementEconomy.giveCoins(member, coinReward);
+                member.giveExperiencePoints(8 + raid.targetTier*6 + raid.campaignRank*2);
                 KingdomGearEvents.raidReward(member, raid.targetTier);
             }
         }
@@ -818,8 +841,8 @@ public final class SettlementRaidManager {
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, raid.dimension));
         int enemies = level == null ? 0 : activeMobs(level, settlement, raid).size();
         long now = server.overworld().getGameTime();
-        String phase = raid.wave == 0 ? "Preparation" : "Wave " + raid.wave;
-        int seconds = raid.wave == 0 ? (int)Math.max(0L, raid.nextActionAt / 20L) : 0;
+        String phase = raid.wave == 0 ? "Preparation" : raid.intermission>0?"Intermission":"Wave " + raid.wave;
+        int seconds = raid.wave == 0 ? (int)Math.max(0L, raid.nextActionAt / 20L) : raid.intermission/20;
         SettlementNetworking.RaidHudS2C status = new SettlementNetworking.RaidHudS2C(true,
             settlement.name, phase, raid.wave, raid.totalWaves, Math.round(settlement.coreIntegrity()),
             Math.round(settlement.maxCoreIntegrity()), enemies, seconds);
@@ -885,7 +908,7 @@ public final class SettlementRaidManager {
                 t.putLong("lastBallistaTick", r.lastBallistaTick); t.putLong("lastTrapTick", r.lastTrapTick);
                 t.putLong("activeTicks", r.activeTicks);
                 t.putInt("waveSpawned", r.waveSpawned);
-                t.putInt("campaignRank", r.campaignRank);
+                t.putInt("campaignRank", r.campaignRank);t.putInt("intermission",r.intermission);
                 t.putInt("routeFailures", r.routeFailures);
                 list.add(t);
             }
@@ -914,6 +937,7 @@ public final class SettlementRaidManager {
                     t.getLong("lastWaveSpawned"),t.getLong("lastCoreHit"));
                 r.lastBallistaTick=t.getLong("lastBallistaTick"); r.lastTrapTick=t.getLong("lastTrapTick");
                 r.activeTicks=t.getLong("activeTicks");
+                r.intermission=Math.max(0,Math.min(400,t.getInt("intermission")));
                 r.campaignRank=Math.max(0,Math.min(15,t.getInt("campaignRank")));
                 r.waveSpawned=t.getInt("waveSpawned"); r.routeFailures=t.getInt("routeFailures");
                 store.saved.put(r.id,r);
@@ -932,7 +956,7 @@ public final class SettlementRaidManager {
         final int totalWaves, targetTier;
         final boolean promotion;
         long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick, activeTicks;
-        int waveSpawned, routeFailures, campaignRank;
+        int waveSpawned, routeFailures, campaignRank, intermission;
         Raid(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, long startedAt,
              long nextActionAt, int wave, int totalWaves, int targetTier, boolean promotion,
              long lastWaveSpawned, long lastCoreHit) {
