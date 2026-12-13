@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["PPP", "PBP", "PPP"],
+  "key": {
+    "P": {"item": "minecraft:oak_planks"},
+    "B": {"item": "minecraft:bed"}
+  },
+  "result": {"id": "settlement_system:living_marker", "count": 2}
+}

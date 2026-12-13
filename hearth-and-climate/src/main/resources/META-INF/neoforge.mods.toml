@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="hearthclimate"
+version="0.1.11"
+displayName="Hearth & Climate"
+description='''Temperature, hydration, fatigue and restorative sleep for survival.'''
+[[dependencies.hearthclimate]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.hearthclimate]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[mixins]]
+config="hearthclimate.mixins.json"
