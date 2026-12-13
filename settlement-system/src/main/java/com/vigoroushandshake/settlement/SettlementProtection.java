@@ -36,6 +36,7 @@ public final class SettlementProtection {
         SettlementData.Settlement settlement = data.findAt(player.level().dimension().location(), pos);
         String type = settlement == null ? null : settlement.buildingTypeAt(pos);
         if (type == null) return;
+        SettlementNetworking.sendBuildingNeeds(player,settlement,pos);
         if (type.equals("ballista")) {
             SettlementNetworking.openBallista(player, pos);
         } else {
