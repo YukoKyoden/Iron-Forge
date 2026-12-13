@@ -68,10 +68,8 @@ public final class SettlementDifficulty {
             .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= Math.pow(SettlementConfig.DEFENSE_AURA_RADIUS.get(), 2)).count();
         int nearbyBallistas = (int)settlement.positions("ballista").stream()
             .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= Math.pow(SettlementConfig.DEFENSE_AURA_RADIUS.get(), 2)).count();
-        int nearbyTraps = (int)settlement.positions("trap").stream()
-            .filter(pos -> mob.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= Math.pow(SettlementConfig.DEFENSE_AURA_RADIUS.get(), 2)).count();
         float suppression = (float)Math.min(SettlementConfig.MAX_DEFENSE_SPAWN_SUPPRESSION.get(),
-            nearbyTowers * 0.08D + nearbyBallistas * 0.12D + nearbyTraps * 0.05D);
+            nearbyTowers * 0.08D + nearbyBallistas * 0.12D);
         if (suppression > 0.0F && mob.getRandom().nextFloat() < suppression) {
             event.setSpawnCancelled(true);
             return true;
