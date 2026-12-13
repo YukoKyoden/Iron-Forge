@@ -390,10 +390,31 @@ public final class SettlementClient {
         }
     }
 
+    private static void renderTowerPreview(RenderLevelStageEvent event){
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.player==null||mc.level==null||mc.screen!=null||!(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return;
+        var held=mc.player.getMainHandItem();
+        boolean ballista=held.is(SettlementBlocks.BALLISTA_ITEM.get());
+        if(!ballista&&!held.is(SettlementBlocks.WATCHTOWER_ITEM.get()))return;
+        BlockPos origin=mc.level.getBlockState(hit.getBlockPos()).canBeReplaced()?hit.getBlockPos():hit.getBlockPos().relative(hit.getDirection());
+        var layout=TowerScaffold.layout(origin,ballista);
+        boolean valid=mc.level.hasChunkAt(origin)&&mc.level.getBlockState(origin).canBeReplaced();
+        for(var entry:layout.entrySet()){
+            BlockPos p=entry.getKey();
+            if(!mc.level.isInWorldBounds(p)||!mc.level.hasChunkAt(p)||(!mc.level.getBlockState(p).canBeReplaced()&&!TowerScaffold.matches(mc.level.getBlockState(p),entry.getValue()))){valid=false;break;}
+        }
+        PoseStack pose=event.getPoseStack();Vec3 camera=event.getCamera().getPosition();
+        var buffers=mc.renderBuffers().bufferSource();pose.pushPose();pose.translate(-camera.x,-camera.y,-camera.z);
+        var lines=buffers.getBuffer(RenderType.lines());
+        for(BlockPos p:layout.keySet())LevelRenderer.renderLineBox(pose,lines,new AABB(p).deflate(0.02D),valid?0.25F:1F,valid?0.95F:0.2F,0.3F,0.7F);
+        LevelRenderer.renderLineBox(pose,lines,new AABB(origin.offset(-1,0,-1),origin.offset(2,6,2)),valid?0.25F:1F,valid?0.95F:0.2F,0.3F,1F);
+        buffers.endBatch(RenderType.lines());pose.popPose();
+    }
+
     private static void renderWorld(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         if (activeBallista != null && ballistaRangeTicks > 0) renderBallistaRange(event);
-        if (activeBlueprint == null) return;
+        if (activeBlueprint == null) { renderTowerPreview(event); return; }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
         updateAnchorAndValidity();
