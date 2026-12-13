@@ -50,6 +50,9 @@ public final class SettlementProtection {
             ForgeUpgrades.interact(player,settlement,pos,player.isShiftKeyDown());
             event.setCanceled(true);return;
         }
+        if(player.isShiftKeyDown()&&(type.equals("ballista")||type.equals("watchtower"))){
+            TowerScaffold.repair(player,settlement,pos);event.setCanceled(true);return;
+        }
         SettlementNetworking.sendBuildingNeeds(player,settlement,pos);
         if (type.equals("ballista")) {
             SettlementNetworking.openBallista(player, pos);
