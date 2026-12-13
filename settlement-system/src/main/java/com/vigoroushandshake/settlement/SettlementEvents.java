@@ -108,6 +108,7 @@ public final class SettlementEvents {
         }
         BuildingRequirements.refreshNearby(level, pos, data);
         BuildingRequirements.Result needs = BuildingRequirements.evaluate(level, settlement, pos, type);
+        SettlementNetworking.sendBuildingNeeds(player,settlement,pos);
         player.sendSystemMessage(Component.literal(needs.complete()
             ? "Building activated: " + type + ". " + needs.message()
             : "Building registered but pending: " + type + ". " + needs.message()));
