@@ -19,41 +19,26 @@ public final class SettlementProgression {
             }
             case ASCENT -> {
                 required.put("blacksmith", 1);
-                required.put("workshop", 1);
-                required.put("mine", 1);
-                required.put("farm", 1);
                 required.put("watchtower", 2);
             }
             case STRONGHOLD -> {
                 required.put("blacksmith", 1);
-                required.put("workshop", 1);
-                required.put("mine", 1);
-                required.put("farm", 1);
-                required.put("barracks", 1);
                 required.put("watchtower", 3);
                 required.put("ballista", 1);
             }
             case SUMMIT -> {
                 required.put("blacksmith", 1);
-                required.put("workshop", 1);
-                required.put("mine", 1);
-                required.put("farm", 1);
-                required.put("barracks", 1);
                 required.put("watchtower", 4);
                 required.put("ballista", 2);
             }
             case PINNACLE -> {
                 required.put("blacksmith", 1);
-                required.put("workshop", 1);
-                required.put("mine", 1);
-                required.put("farm", 1);
-                required.put("barracks", 1);
-                required.put("palace", 1);
                 required.put("watchtower", 5);
                 required.put("ballista", 2);
             }
             default -> {}
         }
+        required.put("living",new int[]{2,4,6,10,15,20}[target.ordinal()]);
         return required;
     }
 
@@ -219,7 +204,7 @@ public final class SettlementProgression {
 
     private static String label(String id) {
         return switch (id) {
-            case "farm" -> "Farm";
+            case "living" -> "House";
             case "blacksmith" -> "Blacksmith";
             case "mine" -> "Mine";
             case "workshop" -> "Workshop";
