@@ -39,8 +39,9 @@ public final class SettlementProtection {
         if (type.equals("ballista")) {
             SettlementNetworking.openBallista(player, pos);
         } else {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                BuildingRequirements.describe(player.serverLevel(), settlement, pos)));
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                BuildingRequirements.describe(player.serverLevel(), settlement, pos)).withStyle(
+                    settlement.buildingActive(pos) ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.YELLOW), true);
         }
         event.setCanceled(true);
     }
