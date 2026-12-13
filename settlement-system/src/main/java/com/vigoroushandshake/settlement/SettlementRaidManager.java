@@ -66,9 +66,6 @@ public final class SettlementRaidManager {
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
         if (level != null) level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
-        if (settlement.positions("gatehouse").isEmpty()) {
-            notifySettlement(server, settlement, "Raiders will seek natural paths to the Town Center. If your walls fully enclose it, register a Gatehouse Marker in a clear entrance.");
-        }
         save(server);
         return true;
     }
@@ -94,9 +91,6 @@ public final class SettlementRaidManager {
             + " waves will test your Town Center. Preparation time: " + (30 + towers * 10) + " seconds.");
         ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, settlement.dimension));
         if (level != null) level.playSound(null, settlement.center, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1.0F, 1.0F);
-        if (settlement.positions("gatehouse").isEmpty()) {
-            notifySettlement(server, settlement, "Raiders will seek natural paths to the Town Center. If your walls fully enclose it, register a Gatehouse Marker in a clear entrance.");
-        }
         save(server);
         return true;
     }
@@ -686,19 +680,7 @@ public final class SettlementRaidManager {
                 }
             }
         }
-        if (now - raid.lastTrapTick >= 60L) {
-            raid.lastTrapTick = now;
-            for (BlockPos pos : settlement.positions("trap")) {
-                if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(SettlementBlocks.TRAP.get())) continue;
-                Mob target = nearest(mobs, pos, 3.5D);
-                if (target != null) {
-                    target.hurt(level.damageSources().magic(), 6.0F);
-                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1, false, true));
-                    level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 0.4D,
-                        target.getZ(), 6, 0.3D, 0.2D, 0.3D, 0.02D);
-                }
-            }
-        }
+
     }
 
     private static Mob defenseTarget(ServerLevel level,List<Mob> mobs,BlockPos firing,BlockPos core,double range) {
