@@ -555,9 +555,19 @@ public final class SettlementClient {
         SettlementGuiStyle.panel(g,x,y,124,222);
         g.drawString(mc.font,"Village: "+d.tier(),x+8,y+12,0xFFFFFFFF);
         g.drawString(mc.font,"Core: "+d.coreHealth()+"/"+d.maxCoreHealth(),x+8,y+27,0xFFCCCCCC);
-        drawVaultButton(g,mc,x+6,y+43,112,22,d.raidActive()?"Raid active":"Start raid "+(d.raidProgress()+1),false,event.getMouseX(),event.getMouseY());
+        drawVaultButton(g,mc,x+6,y+43,112,22,d.raidActive()?"Raid active":d.owner()&&d.canUpgrade()?"Promote":"Start raid "+(d.raidProgress()+1),false,event.getMouseX(),event.getMouseY());
         g.drawString(mc.font,"Next: "+d.nextTier(),x+8,y+77,0xFFFFD55F);
-        g.drawWordWrap(mc.font,Component.literal(d.promotionCost()),x+8,y+91,108,0xFFE0E0E0);
+        int index=0;
+        for(String part:d.promotionCost().split(", ")) {
+            if(index>=5) break;
+            String[] tokens=part.trim().split(" ",2);
+            if(tokens.length!=2 || !tokens[0].matches("[0-9]+")) continue;
+            var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse("minecraft:"+tokens[1].replace(' ','_')));
+            int ix=x+10+(index%3)*36, iy=y+88+(index/3)*22;
+            g.renderItem(new net.minecraft.world.item.ItemStack(item),ix,iy);
+            g.drawString(mc.font,tokens[0],ix+14,iy+8,0xFFFFFFFF,true);
+            index++;
+        }
         drawVaultButton(g,mc,x+6,y+133,112,20,"Requirements",false,event.getMouseX(),event.getMouseY());
         drawVaultButton(g,mc,x+6,y+157,112,20,"Contribute",false,event.getMouseX(),event.getMouseY());
         g.drawString(mc.font,"Planks: "+d.corePlanks(),x+8,y+183,0xFFCCCCCC);
@@ -593,7 +603,7 @@ public final class SettlementClient {
         if(x<0 || mx<6 || mx>=118 || my<0 || my>=222) return;
         event.setCanceled(true);
         var d=townCenterData;
-        if(my>=43 && my<65 && d.canManage() && !d.raidActive()) sendVaultAction(15);
+        if(my>=43 && my<65 && d.canManage() && !d.raidActive()) sendVaultAction(d.owner()&&d.canUpgrade()?6:15);
         else if(my>=133 && my<153) { mc.player.closeContainer(); mc.setScreen(new KingdomProgressionScreen(d)); }
         else if(my>=157 && my<177) sendVaultAction(16);
         else if(my>=196 && my<216) { mc.player.closeContainer(); mc.setScreen(new TownCenterScreen(d,5)); }
