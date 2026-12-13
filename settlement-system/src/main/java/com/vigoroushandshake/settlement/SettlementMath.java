@@ -36,14 +36,16 @@ public final class SettlementMath {
 
     public static boolean watchtowersSpaced(int[] xs, int[] zs, int required, int minDistance) {
         if (xs == null || zs == null || xs.length != zs.length || xs.length < required) return false;
-        long minSq = (long)minDistance * minDistance;
-        for (int i = 0; i < required; i++) {
-            for (int j = i + 1; j < required; j++) {
-                long dx = (long)xs[i] - xs[j], dz = (long)zs[i] - zs[j];
-                if (dx * dx + dz * dz < minSq) return false;
-            }
+        return spacedSubset(xs,zs,Math.max(0,required),(long)minDistance*minDistance,0,new int[Math.max(0,required)],0);
+    }
+    private static boolean spacedSubset(int[] xs,int[] zs,int required,long minSq,int start,int[] picked,int count) {
+        if(count==required)return true;
+        for(int i=start;i<=xs.length-(required-count);i++){
+            boolean valid=true;
+            for(int j=0;j<count;j++){long dx=(long)xs[i]-xs[picked[j]],dz=(long)zs[i]-zs[picked[j]];if(dx*dx+dz*dz<minSq){valid=false;break;}}
+            if(valid){picked[count]=i;if(spacedSubset(xs,zs,required,minSq,i+1,picked,count+1))return true;}
         }
-        return true;
+        return false;
     }
 
     /** Experience levels are intentionally not used as a kingdom currency. */
