@@ -91,7 +91,7 @@ public final class BuildingRequirements {
         }
 
         if(type.equals("living")) return house(level,settlement,anchor);
-        if(type.equals("blacksmith")) return forge(level,anchor,settlement.tier().ordinal()+1);
+        if(type.equals("blacksmith")) return forge(level,anchor,1);
         int beds = 0, lights = 0, storage = 0, furnaces = 0, workstations = 0;
         int armory = 0, gates = 0, triggers = 0, mechanisms = 0;
         int farmland = 0, crops = 0, mineBlocks = 0, laddersOrRails = 0, anvils = 0;
@@ -224,28 +224,13 @@ public final class BuildingRequirements {
         return new Result(complete,complete?"House registered.":"Requires a separate enclosed room, roof, door, bed, light and at least nine floor tiles.",needs);
     }
     public static Result forge(ServerLevel level,BlockPos anchor,int tier) {
-        int furnace=0,craft=0,blast=0,anvil=0,smith=0,table=0,shelves=0,obsidian=0,end=0;
+        int furnace=0;
         for(BlockPos p:BlockPos.betweenClosed(anchor.offset(-4,-1,-4),anchor.offset(4,5,4))){
-            if(!level.hasChunkAt(p))continue;BlockState s=level.getBlockState(p);
-            if(s.is(Blocks.FURNACE))furnace++;
-            if(s.is(Blocks.CRAFTING_TABLE))craft++;
-            if(s.is(Blocks.BLAST_FURNACE))blast++;
-            if(s.is(Blocks.ANVIL)||s.is(Blocks.CHIPPED_ANVIL)||s.is(Blocks.DAMAGED_ANVIL))anvil++;
-            if(s.is(Blocks.SMITHING_TABLE))smith++;
-            if(s.is(Blocks.ENCHANTING_TABLE))table++;
-            if(s.is(Blocks.BOOKSHELF))shelves++;
-            if(s.is(Blocks.OBSIDIAN))obsidian++;
-            if(s.is(Blocks.END_STONE_BRICKS))end++;
+            if(!level.hasChunkAt(p))continue;
+            if(level.getBlockState(p).is(Blocks.FURNACE)||level.getBlockState(p).is(Blocks.BLAST_FURNACE))furnace++;
         }
-        var needs=new ArrayList<Need>();
-        needs.add(need("furnace","Furnace",1,furnace));needs.add(need("crafting_table","Crafting table",1,craft));
-        if(tier>=2){needs.add(need("blast_furnace","Blast furnace",1,blast));needs.add(need("anvil","Anvil",1,anvil));}
-        if(tier>=3)needs.add(need("smithing_table","Smithing table",1,smith));
-        if(tier>=4)needs.add(need("obsidian","Forge reinforcement",8,obsidian));
-        if(tier>=5){needs.add(need("enchanting_table","Enchanting table",1,table));needs.add(need("bookshelf","Bookshelves",15,shelves));}
-        if(tier>=6)needs.add(need("end_stone_bricks","End forge reinforcement",16,end));
-        boolean complete=needs.stream().allMatch(n->n.placed()>=n.required());
-        return new Result(complete,complete?"Blacksmith level "+tier+" operational.":"Blacksmith level "+tier+" requirements incomplete.",needs);
+        return new Result(furnace>0,furnace>0?"Forge furnace ready.":"Place a furnace within four blocks of the blacksmith.",
+            List.of(need("furnace","Furnace / blast furnace",1,furnace)));
     }
 
     private static String missing(String... needs) {
