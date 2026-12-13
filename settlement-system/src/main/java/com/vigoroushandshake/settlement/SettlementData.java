@@ -53,7 +53,7 @@ public final class SettlementData extends SavedData {
 
     public SettlementTier equipmentTier(UUID player) {
         Settlement s = primaryForPlayer(player);
-        return s == null || s.recruits.containsKey(player) ? SettlementTier.HAVEN : s.tier();
+        return s == null || s.recruits.containsKey(player) ? SettlementTier.HAVEN : SettlementTier.values()[Math.max(0,Math.min(s.tier().ordinal(),s.activeForgeLevel()-1))];
     }
 
     public boolean isRecruit(Settlement s, UUID player) {
@@ -268,6 +268,7 @@ public final class SettlementData extends SavedData {
         if (s == null || s.buildings.containsKey(pos.asLong())) return false;
         BuildingType buildingType = BuildingType.fromId(type);
         if (buildingType == null || !BuildingType.supported(type)) return false;
+        if(type.equals("blacksmith") && !s.registeredPositions("blacksmith").isEmpty()) return false;
         if (buildingType.defensiveStructure) {
             if (s.registeredDefenseStructureCount() >= s.tier().defenseCapacity) return false;
         } else if (s.registeredBuildingCount() >= s.tier().buildingLimit) {
@@ -279,6 +280,14 @@ public final class SettlementData extends SavedData {
         if (type.equals("ballista")) s.ballistaLevels.put(pos.asLong(), 1);
         setDirty();
         return true;
+    }
+
+    public boolean upgradeForge(ServerPlayer player,Settlement s,BlockPos anchor) {
+        if(s==null||!canManage(s,player.getUUID())||!"blacksmith".equals(s.buildingTypeAt(anchor))
+            ||s.forgeLevel>=6||s.forgeLevel>=s.tier().ordinal()+1
+            ||!BuildingRequirements.forge(player.serverLevel(),anchor,1).complete())return false;
+        if(!SettlementBlueprintConstructionData.consumeMaterials(player.getInventory(),ForgeUpgrades.cost(s.forgeLevel+1)))return false;
+        s.forgeLevel++;setDirty();return true;
     }
 
     public boolean setBuildingActive(Settlement s, BlockPos pos, boolean active) {
@@ -511,6 +520,7 @@ public final class SettlementData extends SavedData {
             st.putLong("center", s.center.asLong()); st.putInt("tier", s.tier);
             st.putInt("territoryRadius", s.territoryRadius);
             st.putInt("tierRaidVictories", s.tierRaidVictories);
+            st.putInt("forgeLevel",s.forgeLevel);
             st.putInt("treasuryValue", s.treasuryValue);
             st.putFloat("coreIntegrity", s.coreIntegrity);
             st.putInt("promotionPaidTier", s.promotionPaidTier);
@@ -654,13 +664,14 @@ public final class SettlementData extends SavedData {
                 if (m.hasUUID("raid")) r.participatedRaid = m.getUUID("raid");
                 s.recruits.put(player, r);
             }
+            s.forgeLevel=Math.max(0,Math.min(6,st.getInt("forgeLevel")));
             ListTag buildings = st.getList("buildings", Tag.TAG_COMPOUND);
             for (int j = 0; j < buildings.size(); j++) {
                 CompoundTag b = buildings.getCompound(j);
-                if (BuildingType.supported(b.getString("type"))) s.buildings.put(b.getLong("pos"), b.getString("type"));
+                if (BuildingType.supported(b.getString("type")) && (!b.getString("type").equals("blacksmith") || !s.buildings.containsValue("blacksmith"))) s.buildings.put(b.getLong("pos"), b.getString("type"));
             }
             ListTag inactive = st.getList("inactiveBuildings", Tag.TAG_COMPOUND);
-            for (int j = 0; j < inactive.size(); j++) s.inactiveBuildings.add(inactive.getCompound(j).getLong("pos"));
+            for (int j = 0; j < inactive.size(); j++) { long p=inactive.getCompound(j).getLong("pos"); if(s.buildings.containsKey(p))s.inactiveBuildings.add(p); }
             ListTag ballistas = st.getList("ballistaLevels", Tag.TAG_COMPOUND);
             for (int j = 0; j < ballistas.size(); j++) {
                 CompoundTag b = ballistas.getCompound(j);
@@ -724,6 +735,7 @@ public final class SettlementData extends SavedData {
         int tier;
         int territoryRadius = SettlementTier.HAVEN.radius;
         int tierRaidVictories;
+        int forgeLevel;
         int treasuryValue;
         final Map<UUID, String> members = new LinkedHashMap<>();
         final Map<UUID, Recruit> recruits = new HashMap<>();
@@ -807,6 +819,8 @@ public final class SettlementData extends SavedData {
         public int pendingBuildingCount() { return inactiveBuildings.size(); }
         public float coreIntegrity() { return coreIntegrity; }
         public float maxCoreIntegrity() { return 100.0F + tier * 50.0F; }
+        public int activeForgeLevel() { return count("blacksmith")>0?forgeLevel:0; }
+        public int forgeLevel() { return forgeLevel; }
         public int count(String type) { return positions(type).size(); }
         public int pendingCount(String type) {
             int n = 0;
