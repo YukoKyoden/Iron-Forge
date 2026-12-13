@@ -84,7 +84,7 @@ public final class BuildingRequirements {
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             if (pos.equals(anchor) || !level.hasChunkAt(pos)) continue;
             BlockState state = level.getBlockState(pos);
-            if (state.is(BlockTags.BEDS)) beds++;
+            if (state.is(BlockTags.BEDS) && state.hasProperty(net.minecraft.world.level.block.BedBlock.PART) && state.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) beds++;
             if (state.getLightEmission() >= 8) lights++;
             if (state.is(Blocks.FARMLAND)) farmland++;
             if (state.is(Blocks.WHEAT) || state.is(Blocks.CARROTS) || state.is(Blocks.POTATOES)
@@ -114,32 +114,28 @@ public final class BuildingRequirements {
             case "living" -> beds > 0 && lights > 0
                 ? new Result(true, "Living building complete.")
                 : new Result(false, missing(beds == 0 ? "a bed" : null, lights == 0 ? "a light source" : null));
-            case "farm" -> farmland > 0 && crops > 0 && lights > 0
+            case "farm" -> farmland >= 4 && crops >= 4
                 ? new Result(true, "Farm plot complete.")
-                : new Result(false, missing(farmland == 0 ? "farmland" : null, crops == 0 ? "a planted crop" : null,
-                    lights == 0 ? "a light source" : null));
-            case "blacksmith" -> furnaces > 0 && anvils > 0 && smithingTables > 0 && storage > 0
+                : new Result(false, missing(farmland < 4 ? "four farmland blocks" : null, crops < 4 ? "four planted crops" : null));
+            case "blacksmith" -> furnaces > 0 && anvils > 0 && smithingTables > 0
                 ? new Result(true, "Blacksmith complete.")
                 : new Result(false, missing(furnaces == 0 ? "a furnace or blast furnace" : null,
-                    anvils == 0 ? "an anvil" : null, smithingTables == 0 ? "a smithing table" : null,
-                    storage == 0 ? "a chest or barrel" : null));
+                    anvils == 0 ? "an anvil" : null, smithingTables == 0 ? "a smithing table" : null));
             case "mine" -> mineBlocks >= 4 && laddersOrRails > 0 && storage > 0
                 ? new Result(true, "Mine entrance and workings complete.")
                 : new Result(false, missing(mineBlocks < 4 ? "four stone/deepslate blocks" : null,
                     laddersOrRails == 0 ? "a ladder or rail" : null, storage == 0 ? "a chest or barrel" : null));
-            case "workshop" -> workstations > 0 && secondaryWorkstations > 0 && storage > 0
+            case "workshop" -> workstations > 0 && secondaryWorkstations > 0
                 ? new Result(true, "Workshop complete.")
                 : new Result(false, missing(workstations == 0 ? "a crafting table" : null,
-                    secondaryWorkstations == 0 ? "a stonecutter, loom, or cartography table" : null,
-                    storage == 0 ? "a chest or barrel" : null));
-            case "barracks" -> beds >= 2 && storage > 0 && armory > 0
+                    secondaryWorkstations == 0 ? "a stonecutter, loom, or cartography table" : null));
+            case "barracks" -> beds >= 2 && armory > 0
                 ? new Result(true, "Barracks complete.")
                 : new Result(false, missing(beds < 2 ? "two beds" : null,
-                    storage == 0 ? "a chest or barrel" : null,
-                    armory == 0 ? "an anvil, grindstone, smithing table, iron bars, chain, or target" : null));
-            case "palace" -> bells > 0 && beds > 0 && palaceBlocks >= 4
+                    armory == 0 ? "an anvil, grindstone, smithing table, fletching table, or target" : null));
+            case "palace" -> bells > 0 && palaceBlocks >= 4
                 ? new Result(true, "Palace complete.")
-                : new Result(false, missing(bells == 0 ? "a bell" : null, beds == 0 ? "a bed" : null,
+                : new Result(false, missing(bells == 0 ? "a bell" : null,
                     palaceBlocks < 4 ? "four stone brick, quartz, polished andesite, or gold blocks" : null));
             case "industry" -> furnaces > 0 && workstations > 0 && storage > 0
                 ? new Result(true, "Industry building complete.")
