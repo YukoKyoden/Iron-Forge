@@ -143,6 +143,7 @@ public final class SettlementRaidManager {
             if (raid.wave > 0) {
                 List<Mob> mobs = activeMobs(level, settlement, raid);
                 runDefenses(level, settlement, raid, mobs, now);
+                if(raid.wave==raid.totalWaves&&raid.activeTicks%100==0)runCommanderAbility(level,settlement,raid,mobs);
                 float coreDamage = 0.0F;
                 for (Mob mob : mobs) {
                     if (!mob.isAlive()) continue;
@@ -209,10 +210,10 @@ public final class SettlementRaidManager {
                         iterator.remove(); save(server); continue;
                     }
                 }
-                if (mobs.isEmpty() && now - raid.lastWaveSpawned >= 40L) {
+                if (mobs.isEmpty() && now - raid.lastWaveSpawned >= 40L && raid.waveDeaths+raid.routeFailures>=raid.waveSpawned) {
                     if (raid.waveSpawned > 0 && raid.routeFailures > 0) {
                         fail(server, data, settlement, raid,
-                            "The raid failed because none of the spawned raiders could establish a safe ground route. "
+                            "The raid failed because one or more spawned raiders could not establish a safe ground route. "
                             + "The Town Center and settlement defenses were left intact.");
                         iterator.remove(); save(server); continue;
                     }
@@ -305,6 +306,7 @@ public final class SettlementRaidManager {
                     }
                 }
                 if (raid.wave == raid.totalWaves && i == 0) {
+                    mob.addTag(raid.tag()+"_commander");
                     mob.setCustomName(Component.literal(styleName(raid)+" Commander"));
                     mob.setCustomNameVisible(true);
                     AttributeInstance commanderHealth = mob.getAttribute(Attributes.MAX_HEALTH);
@@ -345,6 +347,7 @@ public final class SettlementRaidManager {
         }
 
         raid.waveSpawned = spawned;
+        raid.waveDeaths = 0;
         raid.routeFailures = 0;
         notifySettlement(server, settlement, "Wave "+raid.wave+": "+styleName(raid)+" — "+spawned+" raiders approaching.");
         return new SpawnResult(spawned, "");
@@ -658,6 +661,7 @@ public final class SettlementRaidManager {
             raid.lastBallistaTick = now;
             for (BlockPos pos : ballistas) {
                 if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(SettlementBlocks.BALLISTA.get())) continue;
+                if(!BuildingRequirements.evaluate(level,settlement,pos,"ballista").complete())continue;
                 int upgrade = settlement.ballistaLevel(pos);
                 double range = switch (upgrade) {
                     case 2 -> 26.0D;
@@ -681,6 +685,52 @@ public final class SettlementRaidManager {
             }
         }
 
+    }
+
+    private static void runCommanderAbility(ServerLevel level,SettlementData.Settlement s,Raid raid,List<Mob> mobs){
+        for(Mob commander:mobs){
+            if(!commander.isAlive()||!commander.getTags().contains(raid.tag()+"_commander"))continue;
+            int style=raidStyle(raid);
+            int affected=0;
+            for(Mob ally:mobs){
+                if(!ally.isAlive()||ally.distanceToSqr(commander)>144D||affected>=12)continue;
+                switch(style){
+                    case 0 -> ally.heal(2F+raid.targetTier*0.5F);
+                    case 1 -> ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST,100,0));
+                    case 2 -> ally.addEffect(new MobEffectInstance(MobEffects.JUMP,100,0));
+                    case 3 -> ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,0));
+                    case 4 -> ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,100,0));
+                    case 5 -> ally.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,120,0));
+                    case 6 -> ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,1));
+                    default -> ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION,100,1));
+                }
+                affected++;
+            }
+            if(style==2||style==5||style==6||style==7){
+                for(ServerPlayer p:level.players()){
+                    if(!s.isMember(p.getUUID())||p.isCreative()||p.isSpectator()||p.distanceToSqr(commander)>36D||!commander.hasLineOfSight(p))continue;
+                    switch(style){
+                        case 2 -> p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,60,0));
+                        case 5 -> p.addEffect(new MobEffectInstance(MobEffects.WITHER,60,0));
+                        case 6 -> p.knockback(0.75D,commander.getX()-p.getX(),commander.getZ()-p.getZ());
+                        default -> p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,80,0));
+                    }
+                }
+            }
+            level.sendParticles(ParticleTypes.ENCHANT,commander.getX(),commander.getY()+1,commander.getZ(),24,1,0.8,1,0.1);
+        }
+    }
+
+    public static void recordRaidDeath(net.minecraft.world.entity.LivingEntity entity){
+        if(!(entity.level() instanceof ServerLevel level)||!entity.getTags().contains(SettlementDifficulty.RAID_TAG))return;
+        RaidStore.get(level.getServer());
+        for(Raid raid:RAIDS.values()){
+            if(!entity.getTags().contains(raid.tag()))continue;
+            if(entity.getTags().contains(raid.tag()+"_death_counted"))return;
+            entity.addTag(raid.tag()+"_death_counted");
+            raid.waveDeaths=Math.min(raid.waveSpawned,raid.waveDeaths+1);
+            save(level.getServer());return;
+        }
     }
 
     private static Mob defenseTarget(ServerLevel level,List<Mob> mobs,BlockPos firing,BlockPos core,double range) {
@@ -789,7 +839,7 @@ public final class SettlementRaidManager {
         ServerBossEvent bar = BARS.computeIfAbsent(raid.id, id -> new ServerBossEvent(
             Component.literal(settlement.name + " — Raid approaching"),
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
-        String phase = raid.wave == 0 ? "Preparation (" + Math.max(0L, raid.nextActionAt / 20L) + "s)" : "Wave " + raid.wave + "/" + raid.totalWaves;
+        String phase = raid.wave == 0 ? "Preparation (" + Math.max(0L, raid.nextActionAt / 20L) + "s)" : raid.intermission>0?"Next wave in "+raid.intermission/20+"s":"Wave " + raid.wave + "/" + raid.totalWaves;
         bar.setName(Component.literal(settlement.name + " — " + phase + " — Town Center "
             + Math.round(settlement.coreIntegrity()) + "/" + Math.round(settlement.maxCoreIntegrity())));
         bar.setProgress(Math.max(0.0F, Math.min(1.0F, settlement.coreIntegrity() / settlement.maxCoreIntegrity())));
@@ -889,7 +939,7 @@ public final class SettlementRaidManager {
                 t.putLong("lastWaveSpawned", r.lastWaveSpawned); t.putLong("lastCoreHit", r.lastCoreHit);
                 t.putLong("lastBallistaTick", r.lastBallistaTick); t.putLong("lastTrapTick", r.lastTrapTick);
                 t.putLong("activeTicks", r.activeTicks);
-                t.putInt("waveSpawned", r.waveSpawned);
+                t.putInt("waveSpawned", r.waveSpawned);t.putInt("waveDeaths",r.waveDeaths);
                 t.putInt("campaignRank", r.campaignRank);t.putInt("intermission",r.intermission);
                 t.putInt("routeFailures", r.routeFailures);
                 list.add(t);
@@ -921,7 +971,7 @@ public final class SettlementRaidManager {
                 r.activeTicks=t.getLong("activeTicks");
                 r.intermission=Math.max(0,Math.min(400,t.getInt("intermission")));
                 r.campaignRank=Math.max(0,Math.min(15,t.getInt("campaignRank")));
-                r.waveSpawned=t.getInt("waveSpawned"); r.routeFailures=t.getInt("routeFailures");
+                r.waveSpawned=t.getInt("waveSpawned"); r.waveDeaths=t.getInt("waveDeaths"); r.routeFailures=t.getInt("routeFailures");
                 store.saved.put(r.id,r);
                 RAIDS.put(r.id,r);
             }
@@ -938,7 +988,7 @@ public final class SettlementRaidManager {
         final int totalWaves, targetTier;
         final boolean promotion;
         long lastWaveSpawned, lastCoreHit, lastBallistaTick, lastTrapTick, activeTicks;
-        int waveSpawned, routeFailures, campaignRank, intermission;
+        int waveSpawned, waveDeaths, routeFailures, campaignRank, intermission;
         Raid(UUID id, UUID settlement, UUID owner, ResourceLocation dimension, long startedAt,
              long nextActionAt, int wave, int totalWaves, int targetTier, boolean promotion,
              long lastWaveSpawned, long lastCoreHit) {
