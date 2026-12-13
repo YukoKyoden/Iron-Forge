@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class SettlementNetworking {
-    private static final String NETWORK_VERSION = "7";
+    private static final String NETWORK_VERSION = "8";
     private static Consumer<CustomPacketPayload> clientPayloadHandler = payload -> {};
 
     private SettlementNetworking() {}
@@ -75,6 +75,8 @@ public final class SettlementNetworking {
         registrar.playToClient(KingdomMapDataS2C.TYPE, KingdomMapDataS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(RaidHudS2C.TYPE, RaidHudS2C.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
+        registrar.playToClient(BuildingNeedsS2C.TYPE, BuildingNeedsS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
         registrar.playToClient(NoticeS2C.TYPE, NoticeS2C.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> clientPayloadHandler.accept(payload)));
@@ -856,6 +858,27 @@ public final class SettlementNetworking {
                 b->new RaidHudS2C(b.readBoolean(),b.readUtf(64),b.readUtf(48),b.readVarInt(),b.readVarInt(),
                     b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt()));
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public static void sendBuildingNeeds(ServerPlayer player, SettlementData.Settlement s, BlockPos pos) {
+        String type=s.buildingTypeAt(pos);
+        if(type==null)return;
+        BuildingRequirements.Result result=BuildingRequirements.evaluate(player.serverLevel(),s,pos,type);
+        PacketDistributor.sendToPlayer(player,new BuildingNeedsS2C(type,result.needs(),result.complete()));
+    }
+    public record BuildingNeedsS2C(String building,List<BuildingRequirements.Need> needs,boolean complete) implements CustomPacketPayload {
+        public static final Type<BuildingNeedsS2C> TYPE=new Type<>(id("building_needs"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,BuildingNeedsS2C> STREAM_CODEC=StreamCodec.of((b,v)->{
+            b.writeUtf(v.building(),32);b.writeBoolean(v.complete());b.writeVarInt(v.needs().size());
+            for(var n:v.needs()){b.writeUtf(n.itemId(),128);b.writeUtf(n.label(),64);b.writeVarInt(n.required());b.writeVarInt(n.placed());}
+        },b->{
+            String name=b.readUtf(32);boolean complete=b.readBoolean();int count=b.readVarInt();
+            if(count<0||count>16)throw new IllegalArgumentException("Invalid building requirements");
+            List<BuildingRequirements.Need> rows=new ArrayList<>();
+            for(int i=0;i<count;i++)rows.add(new BuildingRequirements.Need(b.readUtf(128),b.readUtf(64),b.readVarInt(),b.readVarInt()));
+            return new BuildingNeedsS2C(name,List.copyOf(rows),complete);
+        });
+        @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
 
     public record NoticeS2C(String title, String message, int tone) implements CustomPacketPayload {
