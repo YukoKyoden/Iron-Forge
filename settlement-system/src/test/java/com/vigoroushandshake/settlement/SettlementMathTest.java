@@ -22,27 +22,27 @@ public final class SettlementMathTest {
         check(SettlementTier.STRONGHOLD.buildingLimit == 12, "Stronghold building capacity");
         check(SettlementTier.SUMMIT.buildingLimit == 18, "Summit building capacity");
         check(SettlementTier.PINNACLE.buildingLimit == 24, "Pinnacle building capacity");
-        check(SettlementTier.HAVEN.raidWaves == 2, "Haven raid waves");
-        check(SettlementTier.FRONTIER.raidWaves == 2, "Frontier raid waves");
-        check(SettlementTier.ASCENT.raidWaves == 3, "Ascent raid waves");
-        check(SettlementTier.STRONGHOLD.raidWaves == 3, "Stronghold raid waves");
-        check(SettlementTier.SUMMIT.raidWaves == 4, "Summit raid waves");
-        check(SettlementTier.PINNACLE.raidWaves == 5, "Pinnacle raid waves");
+        check(SettlementTier.HAVEN.raidWaves == 3, "Haven raid waves");
+        check(SettlementTier.FRONTIER.raidWaves == 4, "Frontier raid waves");
+        check(SettlementTier.ASCENT.raidWaves == 5, "Ascent raid waves");
+        check(SettlementTier.STRONGHOLD.raidWaves == 5, "Stronghold raid waves");
+        check(SettlementTier.SUMMIT.raidWaves == 6, "Summit raid waves");
+        check(SettlementTier.PINNACLE.raidWaves == 7, "Pinnacle raid waves");
         check(SettlementTier.HAVEN.requiredWatchtowers == 0, "Haven tower requirement");
         check(SettlementTier.FRONTIER.requiredWatchtowers == 1, "Frontier tower requirement");
         check(SettlementTier.ASCENT.requiredWatchtowers == 2, "Ascent tower requirement");
         check(SettlementTier.STRONGHOLD.requiredWatchtowers == 3, "Stronghold tower requirement");
         check(SettlementTier.SUMMIT.requiredWatchtowers == 4, "Summit tower requirement");
         check(SettlementTier.PINNACLE.requiredWatchtowers == 5, "Pinnacle tower requirement");
-        check(SettlementTier.HAVEN.raidWinsRequired == 1, "first promotion raid counts as first win");
-        check(SettlementTier.FRONTIER.raidWinsRequired == 2, "Frontier requires two total wins");
-        check(SettlementTier.ASCENT.raidWinsRequired == 2, "Ascent requires two total wins");
-        check(SettlementTier.STRONGHOLD.raidWinsRequired == 2, "Stronghold requires two total wins");
-        check(SettlementTier.SUMMIT.raidWinsRequired == 3, "Summit requires three total wins");
-        check(SettlementTier.PINNACLE.raidWinsRequired == 0, "Pinnacle has no next-tier raid requirement");
-        check(SettlementTier.HAVEN.standardRaidsRequired() == 0, "Haven uses promotion raid as first win");
-        check(SettlementTier.FRONTIER.standardRaidsRequired() == 1, "Frontier preparation raid count");
-        check(SettlementTier.SUMMIT.standardRaidsRequired() == 2, "Summit preparation raid count");
+        check(SettlementTier.HAVEN.raidWinsRequired == 4, "HAVEN total campaign victories");
+        check(SettlementTier.FRONTIER.raidWinsRequired == 6, "FRONTIER total campaign victories");
+        check(SettlementTier.ASCENT.raidWinsRequired == 8, "ASCENT total campaign victories");
+        check(SettlementTier.STRONGHOLD.raidWinsRequired == 11, "STRONGHOLD total campaign victories");
+        check(SettlementTier.SUMMIT.raidWinsRequired == 16, "SUMMIT total campaign victories");
+        check(SettlementTier.PINNACLE.raidWinsRequired == 0, "PINNACLE total campaign victories");
+        check(SettlementTier.HAVEN.standardRaidsRequired() == 3, "HAVEN preparation victories");
+        check(SettlementTier.FRONTIER.standardRaidsRequired() == 5, "FRONTIER preparation victories");
+        check(SettlementTier.SUMMIT.standardRaidsRequired() == 15, "SUMMIT preparation victories");
         check(SettlementTier.HAVEN.next() == SettlementTier.FRONTIER, "Haven next tier");
         check(SettlementTier.PINNACLE.next() == SettlementTier.PINNACLE, "Pinnacle is maximum");
         check(SettlementTier.fromLegacyOrdinal(0) == SettlementTier.HAVEN, "legacy Outpost migration");
@@ -74,7 +74,7 @@ public final class SettlementMathTest {
         check(approaches.length == 24, "24 ground-aware town center approaches");
         for (int i = 0; i < approaches.length; i++) {
             int distanceSquared = approaches[i][0] * approaches[i][0] + approaches[i][1] * approaches[i][1];
-            check(distanceSquared >= 9 && distanceSquared <= 50, "approach is on one of three perimeter rings " + i);
+            check(distanceSquared >= 1 && distanceSquared <= 18, "approach is on one of three perimeter rings " + i);
             for (int j = i + 1; j < approaches.length; j++) {
                 check(approaches[i][0] != approaches[j][0] || approaches[i][1] != approaches[j][1],
                     "approach offsets are unique " + i + "/" + j);
@@ -83,6 +83,7 @@ public final class SettlementMathTest {
         check(SettlementMath.watchtowersSpaced(new int[]{0, 20}, new int[]{0, 0}, 2, 16), "spaced watchtowers");
         check(!SettlementMath.watchtowersSpaced(new int[]{0, 10}, new int[]{0, 0}, 2, 16), "clustered watchtowers");
         check(SettlementMath.watchtowersSpaced(new int[]{0}, new int[]{0}, 0, 16), "no tower requirement");
+        check(SettlementMath.watchtowersSpaced(new int[]{0, 1, 40}, new int[]{0,0,0},2,16),"alternate valid tower group");
         System.out.println("PASS: " + checks + " settlement assertions");
     }
 }
