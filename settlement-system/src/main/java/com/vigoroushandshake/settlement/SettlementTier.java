@@ -2,11 +2,11 @@ package com.vigoroushandshake.settlement;
 
 /** Permanent kingdom tiers. Legacy 0.6.x tiers are migrated in SettlementData.load. */
 public enum SettlementTier {
-    HAVEN("Haven", "Outpost", "A safe beginning. The world remains close to vanilla.", 32, 4, 3, 0, 2, 3, 0, 4),
-    FRONTIER("Frontier", "Village", "Better-equipped patrols and larger hostile groups.", 64, 8, 5, 1, 3, 4, 16, 6),
-    ASCENT("Ascent", "Established Town", "Iron-equipped enemies and tougher encounters.", 96, 12, 8, 2, 4, 5, 24, 8),
-    STRONGHOLD("Stronghold", "Fortified Town", "Elite enemies and occasional enchanted equipment.", 128, 16, 12, 3, 6, 5, 32, 11),
-    SUMMIT("Summit", "City", "Diamond-equipped champions and dangerous invaders.", 192, 24, 18, 4, 8, 6, 40, 16),
+    HAVEN("Haven", "Outpost", "A safe beginning. The world remains close to vanilla.", 32, 4, 5, 0, 2, 3, 0, 4),
+    FRONTIER("Frontier", "Village", "Better-equipped patrols and larger hostile groups.", 64, 8, 7, 1, 3, 4, 16, 6),
+    ASCENT("Ascent", "Established Town", "Iron-equipped enemies and tougher encounters.", 96, 12, 11, 2, 4, 5, 24, 8),
+    STRONGHOLD("Stronghold", "Fortified Town", "Elite enemies and occasional enchanted equipment.", 128, 16, 16, 3, 6, 5, 32, 11),
+    SUMMIT("Summit", "City", "Diamond-equipped champions and dangerous invaders.", 192, 24, 21, 4, 8, 6, 40, 16),
     PINNACLE("Pinnacle", "Kingdom", "Rare legendary enemies and the strongest invaders.", 256, 32, 24, 5, 12, 7, 48, 0);
 
     public final String label;
@@ -71,12 +71,12 @@ public enum SettlementTier {
 
     public String unlockSummary() {
         return switch (this) {
-            case HAVEN -> "Basic crafting, starter cooking, first protected territory";
-            case FRONTIER -> "Blacksmith, basic Epic Knights armor, common Simply Swords weapons";
-            case ASCENT -> "Diamond equipment, advanced workshop recipes and farm/cooking development";
-            case STRONGHOLD -> "Ballista defenses, specialized weapons and Nether progression";
-            case SUMMIT -> "Rare Simply Swords weapons, champion encounters and Wither progression";
-            case PINNACLE -> "Netherite equipment, legendary crafting and Endgame content";
+            case HAVEN -> "Iron gear with a basic blacksmith; first protected territory";
+            case FRONTIER -> "Diamond mining tools; expanded housing";
+            case ASCENT -> "Diamond weapons and armor; advanced blacksmith";
+            case STRONGHOLD -> "Netherite gear, ballista defenses and Nether progression";
+            case SUMMIT -> "Enhanced enchantments; Wither progression";
+            case PINNACLE -> "Maximum enchantments and Endgame content";
         };
     }
 
