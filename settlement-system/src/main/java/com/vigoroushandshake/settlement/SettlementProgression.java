@@ -32,7 +32,6 @@ public final class SettlementProgression {
                 required.put("barracks", 1);
                 required.put("watchtower", 3);
                 required.put("ballista", 1);
-                required.put("gatehouse", 1);
             }
             case SUMMIT -> {
                 required.put("blacksmith", 1);
@@ -42,7 +41,6 @@ public final class SettlementProgression {
                 required.put("barracks", 1);
                 required.put("watchtower", 4);
                 required.put("ballista", 2);
-                required.put("gatehouse", 2);
             }
             case PINNACLE -> {
                 required.put("blacksmith", 1);
@@ -53,7 +51,6 @@ public final class SettlementProgression {
                 required.put("palace", 1);
                 required.put("watchtower", 5);
                 required.put("ballista", 2);
-                required.put("gatehouse", 3);
             }
             default -> {}
         }
