@@ -140,42 +140,9 @@ public final class TownCenterScreen extends Screen {
     }
 
     private void initMembers(int x,int y) {
-        if(data.canManage()){
-            textInput=new EditBox(this.font,x+18,y+94,220,20,Component.literal("Online player name"));
-            textInput.setMaxLength(32); textInput.setHint(Component.literal("Player to invite"));
-            this.addRenderableWidget(textInput);
-            this.addRenderableWidget(Button.builder(Component.literal("Invite"),b->{
-                if(textInput!=null&&!textInput.getValue().trim().isEmpty()) action(2,textInput.getValue().trim(),false);
-            }).bounds(x+246,y+94,76,20).build());
-        }
-        List<SettlementNetworking.MemberInfo> members=data.members();
-        int pages=Math.max(1,(members.size()+PAGE_SIZE-1)/PAGE_SIZE);
-        memberPage=Math.max(0,Math.min(memberPage,pages-1));
-        int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
-        for(int i=start;i<end;i++){
-            SettlementNetworking.MemberInfo member=members.get(i);
-            if(member.role().equals("OWNER")) continue;
-            int row=i-start, ry=y+130+row*26;
-            if(data.owner() && !member.role().equals("RECRUIT")){
-                this.addRenderableWidget(Button.builder(Component.literal(member.role().equals("STEWARD")?"Demote":"Make steward"),
-                    b->action(4,member.uuid(),!member.role().equals("STEWARD")))
-                    .bounds(x+310,ry,92,20).build());
-            }
-            if(data.canManage() && (data.owner()||!member.role().equals("STEWARD"))){
-                this.addRenderableWidget(Button.builder(Component.literal("Remove"),b->action(3,member.uuid(),false))
-                    .bounds(x+408,ry,76,20).build());
-            }
-        }
-        this.addRenderableWidget(Button.builder(Component.literal("‹"),b->{memberPage=Math.max(0,memberPage-1);rebuildWidgets();})
-            .bounds(x+18,y+292,30,20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("›"),b->{memberPage=Math.min(pages-1,memberPage+1);rebuildWidgets();})
-            .bounds(x+54,y+292,30,20).build());
-        if(!data.owner()){
-            this.addRenderableWidget(Button.builder(Component.literal(confirmLeave?"Confirm leave?":"Leave settlement"),b->{
-                if(!confirmLeave){confirmLeave=true;rebuildWidgets();}
-                else action(14,"",false);
-            }).bounds(x+104,y+292,132,20).build());
-        }
+        this.addRenderableWidget(Button.builder(Component.literal("Invite players"),b->{
+            Minecraft.getInstance().setScreen(new InvitePlayersScreen(data));
+        }).bounds(x+18,y+110,150,20).build()).active=data.canManage();
     }
 
     private void action(int action,String target,boolean enabled) {
@@ -196,7 +163,6 @@ public final class TownCenterScreen extends Screen {
         SettlementGuiStyle.panel(g,x,y,PANEL_W,PANEL_H);
         SettlementGuiStyle.section(g,x+10,y+8,PANEL_W-20,34);
         SettlementGuiStyle.section(g,x+10,y+74,PANEL_W-20,PANEL_H-86);
-        if(data!=null && tab==5) renderMemberRowBackgrounds(g,x,y);
         super.render(g,mouseX,mouseY,partialTick);
         // Draw custom copy after widgets so it stays in the crisp foreground GUI layer.
         g.renderItem(new net.minecraft.world.item.ItemStack(SettlementBlocks.SILVER_COIN.get()),x+17,y+11);
@@ -243,7 +209,6 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Cost  64 planks per tower",x+310,y+139,0xFFFFD55F);
                 g.drawWordWrap(font,Component.literal(data.difficultyDescription()),x+310,y+158,190,0xFFCCCCCC);
                 g.drawString(font,"Raid record  "+data.raidWins()+" wins  •  "+data.raidDefenses()+" defenses",x+18,y+207,0xFFAAAAAA);
-                if(data.owner()) g.drawString(font,"Rename your kingdom below.",x+18,y+211,0xFFAAAAAA);
             }
             case 1 -> {
                 g.drawString(font,"CURRENT KINGDOM PROJECT",x+18,y+88,0xFFFFD55F,true);
@@ -277,7 +242,7 @@ public final class TownCenterScreen extends Screen {
                 g.drawString(font,"Next: "+data.nextTier()+"  •  "+data.promotionCost(),x+18,y+190,0xFFE0E0E0);
                 g.drawString(font,"World threat: "+data.difficultyDescription(),x+18,y+207,0xFFAAAAAA);
                 g.drawString(font,"Ordinary raids can be repeated for renown and citizenship.",x+18,y+224,0xFFFFAA00);
-                g.drawString(font,"Contribute materials from personal inventory at the Town Center.",x+18,y+236,0xFFAAAAAA);
+                g.drawString(font,"Deposit materials in the shared Town Center inventory.",x+18,y+236,0xFFAAAAAA);
             }
             case 4 -> {
                 SettlementTier tier=currentTier();
@@ -293,16 +258,7 @@ public final class TownCenterScreen extends Screen {
                 g.drawWordWrap(font,Component.literal(tier.unlockSummary()),x+18,y+295,470,0xFFE0E0E0);
             }
             case 5 -> {
-                g.drawString(font,"SETTLEMENT MEMBERS  •  "+data.memberCount()+" / "+data.memberLimit(),x+18,y+84,0xFFFFD55F,true);
-                List<SettlementNetworking.MemberInfo> members=data.members();
-                int start=memberPage*PAGE_SIZE,end=Math.min(members.size(),start+PAGE_SIZE);
-                for(int i=start;i<end;i++){
-                    SettlementNetworking.MemberInfo member=members.get(i);
-                    int ry=y+130+(i-start)*26;
-                    g.drawString(font,member.name(),x+24,ry+2,0xFFFFFFFF);
-                    g.drawString(font,member.role(),x+190,ry+2,member.role().equals("OWNER")?0xFFFFAA00:0xFFAAAAAA);
-                }
-                g.drawString(font,"Owner manages roles. Stewards can invite and manage construction.",x+18,y+286,0xFFAAAAAA);
+                g.drawString(font,"Invite players",x+18,y+88,0xFFFFD55F,true);
             }
             default -> {}
         }
