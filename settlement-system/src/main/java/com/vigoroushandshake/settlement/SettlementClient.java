@@ -553,8 +553,10 @@ public final class SettlementClient {
         int y = (mc.getWindow().getGuiScaledHeight()-222)/2;
         if (x < 0) return;
         SettlementGuiStyle.panel(g,x,y,124,222);
-        g.drawString(mc.font,"Village: "+d.tier(),x+8,y+12,0xFFFFFFFF);
-        g.drawString(mc.font,"Core: "+d.coreHealth()+"/"+d.maxCoreHealth(),x+8,y+27,0xFFCCCCCC);
+        g.drawString(mc.font,"Kingdom: "+d.tier(),x+8,y+12,0xFFFFFFFF);
+        g.drawString(mc.font,"Core: "+d.coreHealth()+"/"+d.maxCoreHealth(),x+8,y+25,0xFFCCCCCC);
+        g.fill(x+8,y+36,x+116,y+39,0xFF171714);
+        g.fill(x+8,y+36,x+8+(int)(108*Math.max(0,Math.min(1,d.coreHealth()/(float)Math.max(1,d.maxCoreHealth())))),y+39,0xFF78C98A);
         drawVaultButton(g,mc,x+6,y+43,112,22,d.raidActive()?"Raid active":d.owner()&&d.canUpgrade()?"Promote":"Start raid "+(d.raidProgress()+1),false,event.getMouseX(),event.getMouseY());
         g.drawString(mc.font,"Next: "+d.nextTier(),x+8,y+77,0xFFFFD55F);
         int index=0;
@@ -566,12 +568,14 @@ public final class SettlementClient {
             int ix=x+10+(index%3)*36, iy=y+88+(index/3)*22;
             g.renderItem(new net.minecraft.world.item.ItemStack(item),ix,iy);
             g.drawString(mc.font,tokens[0],ix+14,iy+8,0xFFFFFFFF,true);
+            if(event.getMouseX()>=ix&&event.getMouseX()<ix+32&&event.getMouseY()>=iy&&event.getMouseY()<iy+20)
+                g.renderTooltip(mc.font,Component.literal(tokens[0]+" "+tokens[1]),event.getMouseX(),event.getMouseY());
             index++;
         }
         drawVaultButton(g,mc,x+6,y+133,112,20,"Requirements",false,event.getMouseX(),event.getMouseY());
-        drawVaultButton(g,mc,x+6,y+157,112,20,"Contribute",false,event.getMouseX(),event.getMouseY());
+        drawVaultButton(g,mc,x+6,y+157,112,20,"Deposit materials",false,event.getMouseX(),event.getMouseY());
         g.drawString(mc.font,"Planks: "+d.corePlanks(),x+8,y+183,0xFFCCCCCC);
-        drawVaultButton(g,mc,x+6,y+196,112,20,"Invite players >",false,event.getMouseX(),event.getMouseY());
+        drawVaultButton(g,mc,x+6,y+196,112,20,"Invite players",false,event.getMouseX(),event.getMouseY());
     }
 
     private static void drawVaultPanel(GuiGraphics g, int x, int y, int w, int h, int fill) {
