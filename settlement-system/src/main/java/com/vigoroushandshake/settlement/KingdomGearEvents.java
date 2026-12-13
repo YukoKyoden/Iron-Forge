@@ -42,14 +42,21 @@ public final class KingdomGearEvents {
     }; }
     public static boolean allowed(ServerPlayer p,ItemStack s) {
         return p.isCreative()||p.isSpectator()||!SettlementConfig.ENABLE_GEAR_REQUIREMENTS.get()
-            ||KingdomGear.required(s)<=SettlementData.get(p.server).equipmentTier(p.getUUID()).ordinal();
+            ||hasForgeAccess(p,s);
+    }
+    private static boolean hasForgeAccess(ServerPlayer p,ItemStack stack) {
+        SettlementData data=SettlementData.get(p.server);
+        SettlementData.Settlement kingdom=data.primaryForPlayer(p.getUUID());
+        int required=KingdomGear.requiredForge(stack);
+        return required==0 || kingdom!=null && kingdom.activeForgeLevel()>=required
+            && data.equipmentTier(p.getUUID()).ordinal()>=KingdomGear.required(stack);
     }
     private static boolean denied(ServerPlayer p,ItemStack s) {
         if(allowed(p,s)) return false;
         Integer old=LAST_NOTICE.get(p.getUUID());
         if(old==null||p.tickCount-old>=40||p.tickCount<old) {
             LAST_NOTICE.put(p.getUUID(),p.tickCount);
-            p.displayClientMessage(Component.literal("Requires "+KingdomGear.label(KingdomGear.required(s))+" kingdom equipment access.").withStyle(ChatFormatting.RED),true);
+            p.displayClientMessage(Component.literal("Requires forge level "+KingdomGear.requiredForge(s)+" and "+KingdomGear.label(KingdomGear.required(s))+" equipment access.").withStyle(ChatFormatting.RED),true);
         }
         return true;
     }
