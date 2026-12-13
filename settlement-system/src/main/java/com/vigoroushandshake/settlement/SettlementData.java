@@ -267,7 +267,7 @@ public final class SettlementData extends SavedData {
     public boolean addBuilding(Settlement s, BlockPos pos, String type) {
         if (s == null || s.buildings.containsKey(pos.asLong())) return false;
         BuildingType buildingType = BuildingType.fromId(type);
-        if (buildingType == null) return false;
+        if (buildingType == null || !BuildingType.supported(type)) return false;
         if (buildingType.defensiveStructure) {
             if (s.registeredDefenseStructureCount() >= s.tier().defenseCapacity) return false;
         } else if (s.registeredBuildingCount() >= s.tier().buildingLimit) {
@@ -478,7 +478,7 @@ public final class SettlementData extends SavedData {
             if (defender.members.containsKey(player.getUUID())) defenders++;
         }
         activeRaid.progress += (attackers - defenders) * 10;
-        int threshold = SettlementMath.raidThreshold(defender.count("defense"));
+        int threshold = SettlementMath.raidThreshold(0);
         if (activeRaid.progress >= threshold) finishRaid(server, attacker, defender, true);
         else if (activeRaid.progress <= -threshold) finishRaid(server, attacker, defender, false);
         else if (now - activeRaid.startedAt >= 6000) finishRaid(server, attacker, defender, activeRaid.progress > 0);
@@ -657,7 +657,7 @@ public final class SettlementData extends SavedData {
             ListTag buildings = st.getList("buildings", Tag.TAG_COMPOUND);
             for (int j = 0; j < buildings.size(); j++) {
                 CompoundTag b = buildings.getCompound(j);
-                s.buildings.put(b.getLong("pos"), b.getString("type"));
+                if (BuildingType.supported(b.getString("type"))) s.buildings.put(b.getLong("pos"), b.getString("type"));
             }
             ListTag inactive = st.getList("inactiveBuildings", Tag.TAG_COMPOUND);
             for (int j = 0; j < inactive.size(); j++) s.inactiveBuildings.add(inactive.getCompound(j).getLong("pos"));
