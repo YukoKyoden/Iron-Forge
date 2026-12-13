@@ -25,6 +25,7 @@ public final class SettlementCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("settlement")
             .then(Commands.literal("help").executes(ctx -> help(ctx.getSource())))
+            .then(Commands.literal("guide").executes(ctx -> guide(ctx.getSource())))
             .then(Commands.literal("info").executes(ctx -> info(ctx.getSource())))
             .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
             .then(Commands.literal("rename").then(Commands.argument("name", StringArgumentType.greedyString())
@@ -70,10 +71,29 @@ public final class SettlementCommands {
         );
     }
 
+    private static int guide(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p=source.getPlayerOrException();
+        var book=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WRITTEN_BOOK);
+        java.util.List<net.minecraft.server.network.Filterable<Component>> pages=new java.util.ArrayList<>();
+        for(String page : new String[]{
+            "KINGDOM GUIDE\n\nPlace a Town Center to found a kingdom. Right-click to open shared storage and raid controls. Deposit upgrade materials and use Contribute.",
+            "DEFENSES\n\nDeposit 64 planks for each tower. Place a Watchtower or Ballista marker inside your territory. Ballistas attack raid enemies. Right-click an active Ballista to upgrade using your own inventory.",
+            "BUILDINGS\n\nPlace markers inside your kingdom. House: bed and light. Farm: four farmland and four crops. Mine: four stone blocks, ladder or rail, and storage.",
+            "BUILDINGS II\n\nBlacksmith: furnace, anvil, smithing table. Workshop: workstation and secondary workstation. Barracks: two beds and armory block. Palace: bell and four decorative blocks.",
+            "PROGRESSION\n\nHaven, Frontier, Ascent, Stronghold, Summit, Pinnacle. Open Requirements at the Core for your next milestones. Complete the requirements and win the promotion defense.",
+            "MEMBERS\n\nInvite players from Town Members. Recruits must meet citizenship requirements. Use /settlement help for commands. Right-click a marker for its activation status."
+        }) pages.add(net.minecraft.server.network.Filterable.passThrough(Component.literal(page)));
+        book.set(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT,
+            new net.minecraft.world.item.component.WrittenBookContent(
+                net.minecraft.server.network.Filterable.passThrough("Kingdom Guide"),"The Vigorous Handshake",0,pages,true));
+        if (!p.getInventory().add(book)) p.drop(book,false);
+        return 1;
+    }
+
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("The Vigorous Handshake — Settlement Help"), false);
         source.sendSuccess(() -> Component.literal("Right-click the Town Center for its control panel. Press M to open settlement management anywhere in your claim."), false);
-        source.sendSuccess(() -> Component.literal("During preview: R rotates, right-click starts construction, X cancels. The Town Center UI has Overview, Project, Buildings, Raids, Threat and Members tabs."), false);
+        source.sendSuccess(() -> Component.literal("Use /settlement guide for the in-game handbook. The Core inventory includes raid and upgrade controls."), false);
         source.sendSuccess(() -> Component.literal("Useful commands: /settlement info, /settlement raid start, /settlement upgrade, /settlement core repair, /settlement contract list, /settlement bounty list."), false);
         source.sendSuccess(() -> Component.literal("Contracts reward physical Silver Coins. Use coins for player-to-player trades and player-run shops; there is no bank or currency exchange."), false);
         return 1;
