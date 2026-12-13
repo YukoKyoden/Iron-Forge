@@ -86,7 +86,7 @@ public final class SettlementMath {
         };
         int[][] offsets = new int[directions.length * 3][2];
         int index = 0;
-        for (int radius = 3; radius <= 5; radius++) {
+        for (int radius = 1; radius <= 3; radius++) {
             for (int[] direction : directions) {
                 offsets[index][0] = direction[0] * radius;
                 offsets[index][1] = direction[1] * radius;
