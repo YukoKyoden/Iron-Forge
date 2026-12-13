@@ -34,11 +34,12 @@ public final class BallistaUpgradeScreen extends InventoryScreen {
         int x=panelX(), y=panelY();
         if (x<0) return;
         SettlementGuiStyle.panel(g,x,y,134,166);
-        g.drawString(font,"Tower - Level "+data.level(),x+7,y+8,0xFFFFD55F);
+        g.renderItem(new ItemStack(Items.CROSSBOW),x+7,y+4);
+        g.drawString(font,"Tower - Level "+data.level(),x+27,y+8,0xFFFFD55F);
         g.drawString(font,"Damage: "+data.damage()+" HP",x+7,y+24,0xFFFFFFFF);
         g.drawString(font,"Range: "+data.range()+" blocks",x+7,y+37,0xFFFFFFFF);
         if(data.level()<data.maxLevel()){
-            g.drawString(font,"Next: "+data.nextDamage()+" HP / "+data.nextRange()+"m",x+7,y+51,0xFFCCCCCC);
+            g.drawString(font,"Next: "+data.nextDamage()+" HP / "+data.nextRange()+" range",x+7,y+51,0xFFCCCCCC);
             g.drawString(font,"Upgrade materials",x+7,y+68,0xFFFFD55F);
             ItemStack first=new ItemStack(data.level()==3?Items.GOLD_INGOT:Items.IRON_INGOT);
             ItemStack second=new ItemStack(data.level()==1?Items.COPPER_INGOT:data.level()==2?Items.GOLD_INGOT:Items.DIAMOND);
