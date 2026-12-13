@@ -90,6 +90,8 @@ public final class BuildingRequirements {
             return new Result(complete,complete?"Tower operational.":"Complete or repair the tower frame.",needs);
         }
 
+        if(type.equals("living")) return house(level,settlement,anchor);
+        if(type.equals("blacksmith")) return forge(level,anchor,settlement.tier().ordinal()+1);
         int beds = 0, lights = 0, storage = 0, furnaces = 0, workstations = 0;
         int armory = 0, gates = 0, triggers = 0, mechanisms = 0;
         int farmland = 0, crops = 0, mineBlocks = 0, laddersOrRails = 0, anvils = 0;
@@ -184,6 +186,66 @@ public final class BuildingRequirements {
             default -> List.of();
         };
         return new Result(status.complete(),status.message(),needs);
+    }
+
+    private static Result house(ServerLevel level,SettlementData.Settlement settlement,BlockPos anchor) {
+        // Marker must be inside a single enclosed room; closed or open doors form the boundary.
+        var seen=new java.util.HashSet<BlockPos>();
+        var queue=new java.util.ArrayDeque<BlockPos>();
+        BlockPos start=anchor.above();
+        queue.add(start);seen.add(start);
+        int beds=0,lights=0,doors=0,floor=0;boolean enclosed=true;
+        var doorPositions=new java.util.HashSet<BlockPos>();
+        while(!queue.isEmpty()){
+            BlockPos p=queue.remove();
+            if(!level.hasChunkAt(p)||Math.abs(p.getX()-anchor.getX())>7||Math.abs(p.getZ()-anchor.getZ())>7
+                ||p.getY()<anchor.getY()||p.getY()>anchor.getY()+5||seen.size()>384){enclosed=false;break;}
+            BlockState state=level.getBlockState(p);
+            if(state.is(BlockTags.BEDS)&&state.hasProperty(net.minecraft.world.level.block.BedBlock.PART)
+                &&state.getValue(net.minecraft.world.level.block.BedBlock.PART)==net.minecraft.world.level.block.state.properties.BedPart.HEAD)beds++;
+            if(state.getLightEmission()>=8)lights++;
+            if(p.getY()==anchor.getY()+1&&!level.getBlockState(p.below()).getCollisionShape(level,p.below()).isEmpty())floor++;
+            for(var d:net.minecraft.core.Direction.values()){
+                BlockPos q=p.relative(d);if(!level.hasChunkAt(q)){enclosed=false;continue;}
+                BlockState s=level.getBlockState(q);
+                if(s.is(BlockTags.DOORS)){doorPositions.add(q);continue;}
+                if(s.getLightEmission()>=8)lights++;
+                if(s.is(SettlementBlocks.LIVING.get())&&!q.equals(anchor))enclosed=false;
+                if(s.is(BlockTags.BEDS)||s.getCollisionShape(level,q).isEmpty()){
+                    if(seen.add(q))queue.add(q);
+                }
+            }
+        }
+        doors=doorPositions.size();
+        var needs=List.of(need("white_bed","Bed",1,beds),need("torch","Light source",1,lights),
+            need("oak_door","Door",1,doors),need("oak_planks","Enclosed floor tiles",9,floor),
+            need("stone_bricks","Walls and roof",1,enclosed?1:0));
+        boolean complete=enclosed&&beds>0&&lights>0&&doors>0&&floor>=9;
+        return new Result(complete,complete?"House registered.":"Requires a separate enclosed room, roof, door, bed, light and at least nine floor tiles.",needs);
+    }
+    public static Result forge(ServerLevel level,BlockPos anchor,int tier) {
+        int furnace=0,craft=0,blast=0,anvil=0,smith=0,table=0,shelves=0,obsidian=0,end=0;
+        for(BlockPos p:BlockPos.betweenClosed(anchor.offset(-4,-1,-4),anchor.offset(4,5,4))){
+            if(!level.hasChunkAt(p))continue;BlockState s=level.getBlockState(p);
+            if(s.is(Blocks.FURNACE))furnace++;
+            if(s.is(Blocks.CRAFTING_TABLE))craft++;
+            if(s.is(Blocks.BLAST_FURNACE))blast++;
+            if(s.is(Blocks.ANVIL)||s.is(Blocks.CHIPPED_ANVIL)||s.is(Blocks.DAMAGED_ANVIL))anvil++;
+            if(s.is(Blocks.SMITHING_TABLE))smith++;
+            if(s.is(Blocks.ENCHANTING_TABLE))table++;
+            if(s.is(Blocks.BOOKSHELF))shelves++;
+            if(s.is(Blocks.OBSIDIAN))obsidian++;
+            if(s.is(Blocks.END_STONE_BRICKS))end++;
+        }
+        var needs=new ArrayList<Need>();
+        needs.add(need("furnace","Furnace",1,furnace));needs.add(need("crafting_table","Crafting table",1,craft));
+        if(tier>=2){needs.add(need("blast_furnace","Blast furnace",1,blast));needs.add(need("anvil","Anvil",1,anvil));}
+        if(tier>=3)needs.add(need("smithing_table","Smithing table",1,smith));
+        if(tier>=4)needs.add(need("obsidian","Forge reinforcement",8,obsidian));
+        if(tier>=5){needs.add(need("enchanting_table","Enchanting table",1,table));needs.add(need("bookshelf","Bookshelves",15,shelves));}
+        if(tier>=6)needs.add(need("end_stone_bricks","End forge reinforcement",16,end));
+        boolean complete=needs.stream().allMatch(n->n.placed()>=n.required());
+        return new Result(complete,complete?"Blacksmith level "+tier+" operational.":"Blacksmith level "+tier+" requirements incomplete.",needs);
     }
 
     private static String missing(String... needs) {
