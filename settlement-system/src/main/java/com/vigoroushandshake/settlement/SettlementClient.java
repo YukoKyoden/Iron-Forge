@@ -522,14 +522,14 @@ public final class SettlementClient {
             if(raidHud!=null)y=Math.max(y,106);
             if(w>=100&&y+h<minecraft.getWindow().getGuiScaledHeight()-30){
                 SettlementGuiStyle.hud(graphics,x,y,w,h,buildingNeeds.complete()?0xFF80CF80:0xFFEBCB79);
-                graphics.drawString(minecraft.font,buildingNeeds.building().toUpperCase(java.util.Locale.ROOT),x+8,y+10,0xFFFFD55F);
+                graphics.drawString(minecraft.font,minecraft.font.plainSubstrByWidth(buildingNeeds.building().equals("living")?"HOUSE":buildingNeeds.building().toUpperCase(java.util.Locale.ROOT),w-16),x+8,y+10,0xFFFFD55F);
                 graphics.drawString(minecraft.font,buildingNeeds.complete()?"Operational":"Building requirements",x+8,y+22,0xFFCCCCCC);
                 int rowY=y+34;
                 for(var need:buildingNeeds.needs()){
                     var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(need.itemId()));
                     graphics.renderItem(new net.minecraft.world.item.ItemStack(item),x+8,rowY);
                     graphics.drawString(minecraft.font,minecraft.font.plainSubstrByWidth(need.label(),w-34),x+29,rowY,0xFFFFFFFF);
-                    graphics.drawString(minecraft.font,need.placed()+" / "+need.required()+" placed",x+29,rowY+10,need.placed()>=need.required()?0xFF80CF80:0xFFFF9988);
+                    graphics.drawString(minecraft.font,need.placed()+" / "+need.required(),x+29,rowY+10,need.placed()>=need.required()?0xFF80CF80:0xFFFF9988);
                     rowY+=22;
                 }
                 graphics.fill(x+6,y+h-5,x+w-6,y+h-3,0xFF555555);
