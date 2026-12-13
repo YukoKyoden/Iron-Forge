@@ -404,7 +404,7 @@ public final class SettlementNetworking {
             settlement.territoryRadius(), settlement.memberCount(), settlement.tier().memberLimit,
             settlement.buildingCount(), settlement.tier().buildingLimit,
             settlement.defenseStructureCount(), settlement.tier().defenseCapacity,
-            settlement.count("defense"), settlement.count("industry"), settlement.count("living"),
+            settlement.forgeLevel(), 0, settlement.count("living"),
             settlement.count("watchtower"), settlement.tier().requiredWatchtowers,
             Math.round(settlement.coreIntegrity()), Math.round(settlement.maxCoreIntegrity()),
             settlement.raidWins(), settlement.raidDefenses(), settlement.tierRaidVictories(),
