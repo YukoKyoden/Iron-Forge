@@ -207,7 +207,8 @@ public final class SettlementDifficulty {
         }
         addAttribute(mob, Attributes.ARMOR, armorBonus);
         if (tag.equals(ELITE_TAG)) {
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 60 * 20, 0, true, false));
+            // Pillagers retain their vanilla movement speed at every world tier.
+            if (!(mob instanceof Pillager)) mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 60 * 20, 0, true, false));
         } else if (tag.equals(CHAMPION_TAG)) {
             mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 60 * 20, tier.ordinal() >= 5 ? 1 : 0, true, false));
         } else if (tag.equals(INVADER_TAG)) {
